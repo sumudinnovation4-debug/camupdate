@@ -1429,6 +1429,14 @@ document.getElementById('joinCodeBtn').addEventListener('click', async () => {
   window.location.href = `group-thread.html?id=${group.id}`;
 });
 
+// Invite links (groups.html?join=CODE): fill the code and join once the user is ready.
+(function () {
+  const j = new URLSearchParams(window.location.search).get('join');
+  if (!j) return;
+  document.getElementById('inviteCodeInput').value = j;
+  document.addEventListener('cp-ready', () => document.getElementById('joinCodeBtn').click(), { once: true });
+})();
+
 // ---- Create group ----
 document.getElementById('createGroupBtn').addEventListener('click', () => { document.getElementById('createGroupOverlay').style.display = 'flex'; });
 document.getElementById('cancelCreateGroup').addEventListener('click', () => { document.getElementById('createGroupOverlay').style.display = 'none'; });

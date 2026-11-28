@@ -2302,7 +2302,7 @@ async function confirmDelivery(data, runner, entered) {
   // Correct PIN = proof of delivery -> auto-release escrow to the runner (minus 5% commission), no buyer tap needed.
   const { data: escrow } = await window.sb.from('escrow_orders').select('*').eq('swift_order_id', data.id).maybeSingle();
   if (escrow && escrow.status === 'paid_escrow') {
-    try { await window.CPPay.swiftAutoRelease(escrow.id); }
+    try { await window.CPPay.swiftAutoRelease(escrow.id, entered); }
     catch (err) { console.error('Auto-payout failed:', err); alert('Delivery confirmed, but payout failed — this order was flagged for manual payout.'); }
   }
   loadRunnerActiveOrder(runner);

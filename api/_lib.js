@@ -263,12 +263,7 @@ async function payAmbassadorCommission(sb, { buyerId, amountKobo, orderType, ord
   const ambassadorCut = Math.round(platformCommission * AMBASSADOR_SHARE);
   if (ambassadorCut <= 0) return;
 
-  const { data: wallet } = await sb.from('wallets').select('balance_kobo').eq('user_id', ambassador.user_id).maybeSingle();
-  const currentBalance = wallet?.balance_kobo || 0;
-
-  await sb.from('wallets').upsert({
-    user_id: ambassador.user_id, balance_kobo: currentBalance + ambassadorCut, updated_at: new Date().toISOString(),
-  });
+  await adjustWallet(sb, ambassador.user_id, ambassadorCut);
   await sb.from('wallet_transactions').insert({
     user_id: ambassador.user_id, type: 'ambassador_commission', amount_kobo: ambassadorCut,
     note: `20% referral commission on a student's ${orderType === 'food' ? 'food order' : 'purchase'}`,
@@ -369,4 +364,30 @@ async function canActOnOrder(sb, order, userId) {
   return isAdminUser(sb, userId);
 }
 
-module.exports = { supabaseAdmin, paystack, computeCommission, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };
+// Adds (delta > 0) or removes (delta < 0) money from a wallet using
+// compare-and-swap, so two requests at the same moment can never both spend
+// the same balance. Throws an error with code 'INSUFFICIENT' if a debit would
+// take the balance below zero. Returns the new balance.
+async function adjustWallet(sb, userId, delta) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { data: wallet, error } = await sb.from('wallets').select('balance_kobo').eq('user_id', userId).maybeSingle();
+    if (error) throw new Error(`Could not read wallet: ${error.message}`);
+    const current = wallet?.balance_kobo || 0;
+    const next = current + delta;
+    if (next < 0) throw Object.assign(new Error('Insufficient wallet balance'), { code: 'INSUFFICIENT', balance_kobo: current });
+
+    if (!wallet) {
+      const { error: insErr } = await sb.from('wallets').insert({ user_id: userId, balance_kobo: next, updated_at: new Date().toISOString() });
+      if (!insErr) return next;
+      continue; // someone created it first — read again
+    }
+    const { data: updated, error: updErr } = await sb.from('wallets')
+      .update({ balance_kobo: next, updated_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('balance_kobo', current).select('balance_kobo');
+    if (updErr) throw new Error(`Could not update wallet: ${updErr.message}`);
+    if (updated && updated.length) return next;
+  }
+  throw new Error('Your wallet is busy — please try again in a moment.');
+}
+
+module.exports = { adjustWallet, supabaseAdmin, paystack, computeCommission, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };

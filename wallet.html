@@ -315,8 +315,11 @@ document.getElementById('withdrawSubmitBtn').addEventListener('click', async (e)
     if (!amount) throw new Error('Enter an amount');
     const userId = await ensureUserId();
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
-    await window.CPPay.withdraw({ userId, amountKobo: window.CPPay.nairaToKobo(amount) });
-    alert('Withdrawal initiated — it should land in your bank shortly.'); closeModal('withdrawModal'); refreshWallet();
+    const result = await window.CPPay.withdraw({ userId, amountKobo: window.CPPay.nairaToKobo(amount) });
+    alert(result.status === 'success'
+      ? `Withdrawal sent! ${window.CP.fmtNaira(result.payout_kobo / 100)} is on its way to your bank account.`
+      : `Withdrawal sent to your bank — ${window.CP.fmtNaira(result.payout_kobo / 100)} should arrive within a few minutes.`);
+    closeModal('withdrawModal'); refreshWallet();
   } catch (err) {
     const raw = String((err && err.message) || '');
     let msg = raw || 'Withdrawal failed';

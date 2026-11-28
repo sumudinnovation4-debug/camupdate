@@ -77,8 +77,8 @@ window.CPPay = (function () {
   }
   // Called the moment a Swift runner enters the buyer's delivery PIN correctly —
   // auto-releases to the runner, no buyer tap needed.
-  async function swiftAutoRelease(escrowOrderId) {
-    return post('paystack/release', { order_type: 'escrow', order_id: escrowOrderId });
+  async function swiftAutoRelease(escrowOrderId, deliveryPin) {
+    return post('paystack/release', { order_type: 'escrow', order_id: escrowOrderId, pin: deliveryPin });
   }
 
   // Pays for an already-created escrow/food order straight out of the

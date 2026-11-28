@@ -532,3 +532,13 @@ and `.well-known/assetlinks.json`.
 - **Calls in a TWA** use the same WebRTC stack as the browser, so the TURN setup
   covers it. An incoming call still won't ring if the app is fully closed —
   that also needs push.
+
+## Payments hardening & instant withdrawals
+
+- Every money endpoint (`/api/paystack/*`, `/api/wallet/*`) requires the signed-in user's Supabase access token (`Authorization: Bearer …`); `payments.js` attaches it. The token decides who is calling — user ids in request bodies are ignored.
+- Release rules: the buyer can release; a food vendor can mark delivered; a Swift runner can release only by sending the buyer's correct delivery PIN; admins can always release. Refunds: the order's buyer, its seller/vendor, or an admin.
+- Wallet changes use compare-and-swap, so double taps / parallel requests can never spend or credit the same balance twice. One Paystack payment can pay only one order **or** one wallet top-up.
+- **Withdrawals are instant:** the wallet is debited, then `POST /transfer` (source: balance) is sent right away. If Paystack rejects it the wallet is refunded immediately; if Paystack later reports failure/reversal, the webhook refunds it once.
+- **Paystack dashboard setup:** keep Transfers enabled with OTP confirmation OFF, keep enough NGN balance for payouts, and set the webhook URL to `https://<your-domain>/api/paystack-webhook` (Settings → API Keys & Webhooks).
+- `/api/debug/*` is off unless the env var `DEBUG_ENDPOINTS_ENABLED=true` is set in Vercel.
+- `/api/lookup-email-by-phone` (used by phone login in `auth.html`) was missing and has been added.

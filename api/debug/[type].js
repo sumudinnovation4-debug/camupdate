@@ -14,6 +14,9 @@ const handlers = {
 };
 
 module.exports = async (req, res) => {
+  // These endpoints expose environment/order details, so they stay OFF unless
+  // DEBUG_ENDPOINTS_ENABLED=true is set in Vercel.
+  if (process.env.DEBUG_ENDPOINTS_ENABLED !== 'true') return res.status(404).json({ error: 'Not found' });
   const { type } = req.query;
   const handler = handlers[type];
   if (!handler) {

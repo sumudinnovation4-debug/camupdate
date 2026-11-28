@@ -2155,9 +2155,9 @@ async function loadMessages() {
   if (unreadAnchorId) {
     const sep = document.getElementById('unreadSep');
     if (sep) { sep.scrollIntoView({ block: 'center' }); updateUnreadPill(); }
-    else scroller.toBottom(false);
+    else scroller?.toBottom(false);
   } else {
-    scroller.toBottom(false);
+    scroller?.toBottom(false);
   }
   markRead();
 }
@@ -2262,7 +2262,7 @@ async function sendMessage(extra = {}) {
   const optimistic = decorate(Object.assign({ id: tempId, _pending: true }, payload));
   messages.push(optimistic); byId.set(tempId, optimistic);
   clearReplyBar(); setAnnounce(false);
-  render(); scroller.toBottom(true);
+  render(); scroller?.toBottom(true);
 
   let { data: sent, error } = await window.sb.from('group_messages').insert(payload).select('*').single();
 
@@ -2283,7 +2283,7 @@ async function sendMessage(extra = {}) {
 
   if (i !== -1) { messages.splice(i, 1); byId.delete(tempId); }
   if (!byId.has(sent.id)) { byId.set(sent.id, sent); messages.push(decorate(sent)); }
-  render(); scroller.toBottom(true);
+  render(); scroller?.toBottom(true);
 
   const preview = content || (payload.media_type?.startsWith('image') ? '📷 Photo'
     : payload.media_type?.startsWith('audio') ? '🎤 Voice note' : '📎 Attachment');
@@ -2782,7 +2782,7 @@ $('groupSearchBtn').addEventListener('click', () => {
 $('searchCloseBtn').addEventListener('click', () => {
   searchOn = false; searchTerm = ''; searchHits = []; searchIdx = 0;
   $('searchTop').classList.remove('show'); $('searchHits').textContent = '';
-  render(); scroller.toBottom(false);
+  render(); scroller?.toBottom(false);
 });
 $('searchInput').addEventListener('input', () => {
   searchTerm = $('searchInput').value.trim();
@@ -3351,7 +3351,7 @@ async function loadGroup(userId) {
         const names = [...typingNow.values()];
         el.classList.add('typing');
         el.textContent = names.length === 1 ? `${names[0]} is typing…` : `${names.length} people are typing…`;
-        if (row) { row.style.display = 'flex'; scroller.nearBottom() && scroller.toBottom(true); }
+        if (row) { row.style.display = 'flex'; scroller?.nearBottom() && scroller?.toBottom(true); }
         setTimeout(() => {
           typingNow.delete(p.userId);
           if (!typingNow.size) { el.classList.remove('typing'); paintHeaderCount(); if (row) row.style.display = 'none'; }
@@ -3465,7 +3465,7 @@ window.addEventListener('popstate', () => {
 history.pushState(null, '');
 
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', () => { scroller?.nearBottom() && scroller.toBottom(false); });
+  window.visualViewport.addEventListener('resize', () => { scroller?.nearBottom() && scroller?.toBottom(false); });
 }
 </script>
 

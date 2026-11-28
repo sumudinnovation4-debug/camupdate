@@ -1,0 +1,44 @@
+name: Upload (unzip)
+
+# Run from the Actions tab: put camplugie-fixed.zip in the repo root first,
+# then "Run workflow". It unzips over the repo, deletes the zip and commits.
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Zip file in the repo root"
+        default: "camplugie-fixed.zip"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip over the repo
+        run: |
+          set -e
+          Z="${{ github.event.inputs.zip_path }}"
+          test -f "$Z" || { echo "::error::$Z not found in repo root"; exit 1; }
+          rm -rf /tmp/unz && mkdir /tmp/unz
+          unzip -q -o "$Z" -d /tmp/unz
+          SRC=/tmp/unz
+          if [ "$(ls -A /tmp/unz | wc -l)" = "1" ] && [ -d "/tmp/unz/$(ls /tmp/unz)" ]; then
+            SRC="/tmp/unz/$(ls /tmp/unz)"
+          fi
+          # .github is skipped: a workflow cannot overwrite workflow files with the default token
+          rsync -a --exclude '.github' "$SRC"/ ./
+          rm -f "$Z"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "No changes to commit"; exit 0; }
+          git commit -m "Apply fixes from uploaded zip"
+          git push

@@ -764,38 +764,6 @@ img { max-width: 100%; display: block; }
 .pin-entry-row button { flex-shrink: 0; }
 
 </style>
-<style id="landing-v3">
-
-/* ===== Landing — new purple hero (follows the new mockup) ===== */
-html, body { background: #4C1D95; }
-body { background: linear-gradient(180deg, #7C3AED 0%, #5B21B6 55%, #4C1D95 100%) fixed; color: #fff; }
-.lp { max-width: 480px; margin: 0 auto; font-family: "Satoshi", -apple-system, BlinkMacSystemFont, sans-serif; }
-.lp-hero { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 56px) 22px calc(var(--safe-bottom) + 28px); }
-.lp-brand { text-align: center; font-family: "Clash Display","Satoshi",sans-serif; font-size: 44px; font-weight: 700; letter-spacing: -0.03em; position: relative; width: fit-content; margin: 0 auto; }
-.lp-brand i { position: absolute; top: 4px; right: -12px; width: 11px; height: 11px; border-radius: 50%; background: #FBBF24; }
-.lp-copy { margin-top: auto; padding-top: 40px; }
-.lp-copy h1 { font-size: 46px; line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; }
-.lp-copy p { margin: 18px 0 0; font-size: 18px; line-height: 1.4; color: rgba(233,222,255,.92); font-weight: 500; }
-.lp-cta { display: flex; align-items: center; justify-content: center; margin-top: 30px; height: 68px; border-radius: 26px; background: #fff; color: #0B0B12; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; box-shadow: 0 16px 40px rgba(0,0,0,.28); }
-.lp-cta:active { transform: scale(.985); }
-.lp-signin { display: block; text-align: center; margin-top: 22px; color: #FCD34D; font-size: 17px; font-weight: 700; }
-.lp-browse { display: block; text-align: center; margin-top: 12px; color: rgba(233,222,255,.75); font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.lp-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 36px; }
-.lp-card { background: rgba(20,10,50,.38); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; padding: 18px 10px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); min-height: 150px; justify-content: center; }
-.lp-card-ic { width: 36px; height: 36px; color: #C4B5FD; display: flex; align-items: center; justify-content: center; }
-.lp-card-ic svg { width: 32px; height: 32px; }
-.lp-card b { font-size: 17px; line-height: 1.15; font-weight: 800; }
-.lp-card span { font-size: 13.5px; color: #C4B5FD; }
-.lp-more { padding: 10px 22px calc(var(--safe-bottom) + 40px); }
-.lp-more h2 { font-size: 24px; font-weight: 700; margin: 6px 0 14px; }
-.lp-feature { display: flex; align-items: center; gap: 14px; background: rgba(20,10,50,.34); border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 14px 16px; margin-bottom: 10px; }
-.lp-fi { width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
-.lp-feature b { display: block; font-size: 16px; }
-.lp-feature span { display: block; font-size: 13.5px; color: #D8CCFF; margin-top: 2px; }
-#cpThemeToggle { display: none !important; }
-@media (max-height: 700px) { .lp-copy h1 { font-size: 42px; } .lp-hero { padding-top: calc(var(--safe-top) + 36px); } }
-
-</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -808,42 +776,55 @@ body { background: linear-gradient(180deg, #7C3AED 0%, #5B21B6 55%, #4C1D95 100%
 </head>
 <body>
 
-<div class="lp">
-  <div class="lp-hero">
-    <div class="lp-brand">Camplugie<i></i></div>
+<div class="landing">
 
-    <div class="lp-copy">
-      <h1>Your Campus,<br>Your Marketplace</h1>
-      <p>Buy, sell, and trade safely with students on your campus</p>
+  <nav class="landing-nav">
+    <div class="landing-pill">⚡ Campus marketplace</div>
+  </nav>
 
-      <a class="lp-cta" href="auth.html?view=signup">Get Started</a>
-      <a class="lp-signin" href="auth.html?view=login">Already have an account? Sign in</a>
-      <a class="lp-browse" href="browse.html">Just looking? Browse listings</a>
-    </div>
-
-    <div class="lp-cards">
-      <div class="lp-card">
-        <div class="lp-card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></div>
-        <b>0% listing fees</b><span>Free to list</span>
-      </div>
-      <div class="lp-card">
-        <div class="lp-card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-        <b>24/7</b><span>Always open</span>
-      </div>
-      <div class="lp-card">
-        <div class="lp-card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></div>
-        <b>Escrow safe</b><span>Safe &amp; trusted</span>
-      </div>
-    </div>
+  <div class="landing-hero">
+    <div class="landing-logo-tile" role="img" aria-label="Camplugie"><span class="landing-logo-inner">🪝</span></div>
+    <div class="landing-wordmark">camplugie</div>
   </div>
 
-  <div class="lp-more">
-    <h2>What you get</h2>
-    <div class="lp-feature"><div class="lp-fi">🛍️</div><div><b>Buy &amp; sell on campus</b><span>Textbooks, gadgets, fashion &amp; more</span></div></div>
-    <div class="lp-feature"><div class="lp-fi">🎓</div><div><b>The Yard, your campus feed</b><span>Gist, ask questions, and connect</span></div></div>
-    <div class="lp-feature"><div class="lp-fi">💬</div><div><b>Chat straight to the seller</b><span>No middlemen, no waiting</span></div></div>
-    <div class="lp-feature"><div class="lp-fi">🔒</div><div><b>Escrow-protected payments</b><span>Money is held until you confirm you got your item</span></div></div>
+  <h1 class="landing-headline">Everything your campus is<br>buying, selling &amp; gisting.</h1>
+  <p class="landing-sub">Camplugie is the marketplace built for your school. Find deals from students next door, message the seller, and get it delivered — all in one app.</p>
+
+  <div class="landing-cta-row">
+    <a class="landing-cta landing-cta-browse" href="browse.html">Browse</a>
+    <a class="landing-cta landing-cta-signup" href="auth.html?view=signup">Sign up</a>
+    <a class="landing-cta landing-cta-signin" href="auth.html?view=login">Sign in</a>
   </div>
+
+  <div class="landing-stats">
+    <div class="landing-stat"><b>Your</b><span>campus</span></div>
+    <div class="landing-stat"><b>0%</b><span>listing fees</span></div>
+    <div class="landing-stat"><b>24/7</b><span>open market</span></div>
+  </div>
+
+  <h2 class="landing-section-title">What you get</h2>
+
+  <div class="landing-feature">
+    <div class="landing-feature-icon">🛍️</div>
+    <div class="landing-feature-text"><b>Buy &amp; sell on campus</b><span>Textbooks, gadgets, fashion &amp; more</span></div>
+  </div>
+  <div class="landing-feature">
+    <div class="landing-feature-icon">🎓</div>
+    <div class="landing-feature-text"><b>The Yard, your campus feed</b><span>Gist, ask questions, and connect</span></div>
+  </div>
+  <div class="landing-feature">
+    <div class="landing-feature-icon">💬</div>
+    <div class="landing-feature-text"><b>Chat straight to the seller</b><span>No middlemen, no waiting</span></div>
+  </div>
+  <div class="landing-feature">
+    <div class="landing-feature-icon">✅</div>
+    <div class="landing-feature-text"><b>Verified, your-school-only</b><span>Every listing is from someone on your campus</span></div>
+  </div>
+
+  <div class="landing-foot">
+    <a href="auth.html">Already have an account? Log in</a>
+  </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>

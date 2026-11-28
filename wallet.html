@@ -1,28 +1,51 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t!=='light')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Wallet</title>
 <link rel="stylesheet" href="style.css">
 <style>
-.wallet-balance-card { margin: 16px; padding: 22px; border-radius: var(--radius); background: linear-gradient(135deg, var(--brand-dark), var(--brand) 130%); color: #fff; }
-.wallet-balance-card span { font-size: 12.5px; opacity: .85; }
-.wallet-balance-card b { display: block; font-size: 30px; margin-top: 4px; }
-.wallet-actions { display: flex; gap: 10px; margin-top: 16px; }
-.wallet-actions button { flex: 1; background: rgba(255,255,255,0.16); border: none; color: #fff; font-weight: 700; font-size: 13px; padding: 11px; border-radius: 10px; cursor: pointer; }
-.wallet-section { margin: 20px 16px; }
-.wallet-section h3 { font-size: 14px; margin: 0 0 10px; }
-.tx-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-.tx-row .tx-note { color: var(--text3); font-size: 11.5px; display: block; margin-top: 2px; }
-.tx-amt.pos { color: var(--money); font-weight: 700; }
-.tx-amt.neg { color: var(--danger); font-weight: 700; }
+/* ===== Wallet — matches the new Camplugie wallet mockup ===== */
+.wallet-top { display:flex; align-items:center; justify-content:space-between; padding: calc(var(--safe-top) + 18px) 18px 6px; }
+.wallet-top h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.wallet-balance-card { position:relative; overflow:hidden; margin: 14px 16px 0; padding: 22px 22px 20px; border-radius: 24px; color:#fff;
+  background: linear-gradient(135deg, #7C3AED 0%, #6D32DD 55%, #8B5CF6 120%); box-shadow: 0 18px 44px rgba(124,58,237,.38); }
+.wallet-balance-card::after { content:""; position:absolute; right:-60px; bottom:-90px; width:260px; height:200px; border-radius:50%; background:rgba(255,255,255,.12); filter: blur(6px); }
+.wallet-balance-head { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:1; }
+.wallet-balance-head span { font-size: 15px; opacity:.8; font-weight:500; }
+.wallet-eye { background:none; border:none; color:#fff; opacity:.85; cursor:pointer; padding:4px; display:flex; }
+.wallet-eye svg { width:24px; height:24px; }
+.wallet-balance-card b { position:relative; z-index:1; display:block; font-family:'Clash Display','Satoshi',sans-serif; font-size: 40px; font-weight:700; margin-top: 10px; letter-spacing:-0.02em; }
+.wallet-balance-sub { position:relative; z-index:1; margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,.22); font-size:13px; color:rgba(255,255,255,.82); }
+.wallet-actions { display:grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 22px 16px 0; }
+.wallet-action { display:flex; flex-direction:column; align-items:center; gap:9px; background:none; border:none; cursor:pointer; color: var(--text); font-weight:600; font-size:13px; padding:0; }
+.wallet-action .wa-circle { width:64px; height:64px; border-radius:50%; background: #FBBF24; color:#1E1B4B; display:flex; align-items:center; justify-content:center; box-shadow: 0 8px 20px rgba(251,191,36,.25); transition: transform .12s; }
+.wallet-action:active .wa-circle { transform: scale(.94); }
+.wallet-action svg { width:28px; height:28px; }
+.wallet-section { margin: 26px 16px 0; }
+.wallet-section-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
+.wallet-section h3 { font-size: 22px; font-weight:700; margin: 0; }
+.payout-card { background: var(--surface2); border:1px solid var(--border); border-radius: 18px; padding: 14px 16px; font-size:13.5px; color: var(--text2); }
+.tx-row { display:flex; align-items:center; gap:14px; background: var(--surface2); border:1px solid var(--border); border-radius: 20px; padding: 14px 14px; margin-bottom: 12px; }
+.tx-ico { width:46px; height:46px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background: var(--surface3); }
+.tx-ico svg { width:22px; height:22px; }
+.tx-ico.pos { color: var(--money); } .tx-ico.neg { color: var(--danger); }
+.tx-main { flex:1; min-width:0; }
+.tx-main b { display:block; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tx-note { color: var(--text3); font-size: 12.5px; display:block; margin-top:3px; }
+.tx-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0; }
+.tx-amt { font-size:16px; font-weight:800; }
+.tx-amt.pos { color: var(--money); } .tx-amt.neg { color: var(--danger); }
+.tx-copy { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--border); color: #D97706; font-size:12px; font-weight:700; border-radius:10px; padding:5px 9px; cursor:pointer; }
+.tx-copy svg { width:13px; height:13px; }
+.tx-copy.done { color: var(--money); }
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
 .modal-overlay.open { display: flex; }
-.modal-sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
+.modal-sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
 .modal-sheet h3 { margin: 0 0 14px; }
-.modal-close { float: right; background: none; border: none; color: var(--text3); font-size: 20px; cursor: pointer; }
+.modal-close { float: right; background: none; border: none; color: var(--text3); font-size: 22px; cursor: pointer; }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
@@ -37,32 +60,34 @@
 <body>
 
 <div class="app-shell" style="padding-bottom:30px">
-  <header class="cp-page-header">
-    <a class="icon-btn" href="profile.html" aria-label="Back">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-    </a>
+  <div class="wallet-top">
     <h1>Wallet</h1>
-    <span style="width:38px"></span>
-  </header>
+    <a class="icon-btn" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+  </div>
 
   <div class="wallet-balance-card">
-    <span>Wallet balance</span>
-    <b id="walletBalance">₦0.00</b>
-    <div class="wallet-actions">
-      <button id="openFundBtn">Fund wallet</button>
-      <button id="openSendBtn">Send to a user</button>
-      <button id="openWithdrawBtn">Withdraw</button>
-      <button id="openBankBtn">Bank account</button>
+    <div class="wallet-balance-head">
+      <span>Total Balance</span>
+      <button class="wallet-eye" id="walletEyeBtn" aria-label="Show or hide balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
+    <b id="walletBalance">₦0.00</b>
+    <div class="wallet-balance-sub">Escrow payouts, refunds and transfers land here</div>
+  </div>
+
+  <div class="wallet-actions">
+    <button class="wallet-action" id="openFundBtn"><span class="wa-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>Fund</button>
+    <button class="wallet-action" id="openSendBtn"><span class="wa-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>Send</button>
+    <button class="wallet-action" id="openWithdrawBtn"><span class="wa-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><line x1="5" y1="21" x2="19" y2="21"/></svg></span>Withdraw</button>
+    <button class="wallet-action" id="openBankBtn"><span class="wa-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><line x1="5" y1="10" x2="5" y2="18"/><line x1="10" y1="10" x2="10" y2="18"/><line x1="14" y1="10" x2="14" y2="18"/><line x1="19" y1="10" x2="19" y2="18"/><line x1="3" y1="21" x2="21" y2="21"/></svg></span>Bank</button>
   </div>
 
   <div class="wallet-section">
-    <h3>Payout account</h3>
-    <div id="payoutAccountInfo" style="font-size:13px;color:var(--text2);">Loading…</div>
+    <div class="wallet-section-head"><h3>Payout account</h3></div>
+    <div class="payout-card" id="payoutAccountInfo">Loading…</div>
   </div>
 
   <div class="wallet-section">
-    <h3>Recent activity</h3>
+    <div class="wallet-section-head"><h3>Transactions</h3></div>
     <div id="txList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
   </div>
 </div>
@@ -198,13 +223,37 @@ document.getElementById('openBankBtn').addEventListener('click', async () => {
   openModal('bankModal');
 });
 
+// Hide / show balance (remembered on this device)
+let _balHidden = false;
+try { _balHidden = localStorage.getItem('cp-hide-balance') === '1'; } catch (_) {}
+function applyBalanceVisibility() {
+  const el = document.getElementById('walletBalance');
+  if (!el || window._walletBalanceText == null) return;
+  el.textContent = _balHidden ? '₦ ••••••' : window._walletBalanceText;
+}
+document.getElementById('walletEyeBtn').addEventListener('click', () => {
+  _balHidden = !_balHidden;
+  try { localStorage.setItem('cp-hide-balance', _balHidden ? '1' : '0'); } catch (_) {}
+  applyBalanceVisibility();
+});
+// Copy a transaction reference
+document.getElementById('txList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.tx-copy');
+  if (!btn) return;
+  const ref = btn.dataset.ref;
+  try { await navigator.clipboard.writeText(ref); }
+  catch (_) { const ta = document.createElement('textarea'); ta.value = ref; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove(); }
+  const old = btn.innerHTML; btn.classList.add('done'); btn.textContent = 'Copied ✓';
+  setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = old; }, 1400);
+});
+
 async function refreshWallet() {
   const balanceEl = document.getElementById('walletBalance');
   const list = document.getElementById('txList');
 
   try {
     const balance = await window.CPPay.getWalletBalance(myUserId);
-    balanceEl.textContent = window.CPPay.fmtNaira(balance);
+    window._walletBalanceText = window.CPPay.fmtNaira(balance); applyBalanceVisibility();
   } catch (err) {
     console.error('Wallet balance load error:', err);
     balanceEl.textContent = '⚠️ Error';
@@ -214,12 +263,23 @@ async function refreshWallet() {
   try {
     const txs = await window.CPPay.getTransactions(myUserId);
     if (!txs.length) { list.innerHTML = `<p style="color:var(--text3);font-size:13px;">No activity yet.</p>`; return; }
-    list.innerHTML = txs.map(t => `
+    const ARROW_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+    const ARROW_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    list.innerHTML = txs.map(t => {
+      const pos = t.amount_kobo >= 0;
+      const ref = t.reference || t.paystack_reference || t.id || '';
+      const when = new Date(t.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+      return `
       <div class="tx-row">
-        <div><b>${labelFor(t.type)}</b><span class="tx-note">${CP.esc(t.note || '')} · ${window.CP.timeAgoShort ? window.CP.timeAgoShort(t.created_at) : new Date(t.created_at).toLocaleDateString()}</span></div>
-        <span class="tx-amt ${t.amount_kobo >= 0 ? 'pos' : 'neg'}">${t.amount_kobo >= 0 ? '+' : ''}${window.CPPay.fmtNaira(t.amount_kobo)}</span>
-      </div>
-    `).join('');
+        <div class="tx-ico ${pos ? 'pos' : 'neg'}">${pos ? ARROW_IN : ARROW_OUT}</div>
+        <div class="tx-main"><b>${labelFor(t.type)}</b><span class="tx-note">${when}${t.note ? ' · ' + CP.esc(t.note) : ''}</span></div>
+        <div class="tx-side">
+          <span class="tx-amt ${pos ? 'pos' : 'neg'}">${pos ? '+' : ''}${window.CPPay.fmtNaira(t.amount_kobo)}</span>
+          ${ref ? `<button class="tx-copy" data-ref="${CP.esc(String(ref))}">${COPY} Copy reference</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
   } catch (err) {
     console.error('Wallet activity load error:', err);
     list.innerHTML = `<p style="color:var(--danger);font-size:13px;">Couldn't load wallet activity: ${CP.esc(err.message)}</p>`;

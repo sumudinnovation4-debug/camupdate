@@ -1112,6 +1112,49 @@ img { max-width: 100%; display: block; }
 .incoming-call .row { display: flex; gap: 60px; margin-top: 46px; }
 
 </style>
+<style id="chats-v3">
+
+/* ===== Floating pill nav (new look) ===== */
+:root { --bottom-h: 76px; }
+.cp-bottom-nav { left:50%; transform:translateX(-50%); bottom: calc(10px + var(--safe-bottom)); width: calc(100% - 28px); max-width: 452px; height: 72px; padding: 0 6px; border-radius: 30px; background: var(--surface2); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0,0,0,.45); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
+.cp-nav-item { font-size: 13px; font-weight: 700; gap: 4px; flex: 1; padding: 6px 0; }
+.cp-nav-item svg { width: 28px; height: 28px; }
+.cp-nav-item.active { color: var(--accent); }
+.cp-nav-item.active svg { fill: none; }
+.cp-nav-item.active[data-tab="home"] svg, .cp-nav-item.active[data-tab="profile"] svg, .cp-nav-item.active[data-tab="chats"] svg { fill: var(--accent); }
+.cp-nav-fab { width: 66px; height: 66px; border-radius: 50%; margin-top: -34px; border: none; box-shadow: 0 10px 26px rgba(251,191,36,.45); flex-shrink:0; }
+.cp-nav-fab svg { width: 32px; height: 32px; }
+.cp-nav-fab-label { position:absolute; bottom: 8px; font-size:13px; font-weight:700; color: var(--accent); }
+.cp-nav-fabwrap { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; height:100%; justify-content:center; }
+.cp-nav-fabwrap .cp-nav-fab { position:relative; top: -4px; }
+.app-shell { padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 28px); }
+@media (min-width: 481px) { .cp-bottom-nav { border-radius: 30px; } }
+
+/* ===== Chats — new card look ===== */
+.nx-head { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; padding: calc(var(--safe-top) + 18px) 18px 6px; }
+.nx-head h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; }
+.nx-head .icon-btn { background: transparent; border: none; }
+.nx-head .icon-btn svg { width: 24px; height: 24px; }
+.notif-tabs { padding: 8px 18px 4px; gap: 8px; }
+.notif-tab { flex: 0 0 auto; border-radius: 999px; padding: 10px 18px; font-size: 14.5px; background: var(--surface2); border: 1px solid var(--border); }
+.notif-tab.active { background: var(--accent); color: #1A1200; border-color: var(--accent); }
+.notif-tab.active .tab-count { background: rgba(26,18,0,.2); color: #1A1200; }
+.chat-search-wrap { padding: 12px 18px 6px !important; }
+.chat-search-wrap .cp-search { height: 52px; border-radius: 18px; background: var(--surface2); }
+.chat-list { padding: 8px 18px 12px; }
+.chat-row { margin-top: 12px; padding: 16px; gap: 14px; border: 0; border-radius: 24px; background: var(--surface2); align-items: center; }
+.chat-row:active { background: var(--surface3); }
+.chat-row .avatar { width: 64px; height: 64px; font-size: 20px; }
+.chat-row-top .name { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.chat-row-top .time { font-size: 14px; }
+.chat-row-bottom { margin-top: 5px; }
+.chat-row-bottom .preview { font-size: 16px; color: var(--text2); }
+.chat-row.unread .chat-row-bottom .preview { color: var(--text); }
+.chat-unread-badge { background: var(--accent); color: #1A1200; min-width: 22px; height: 22px; font-size: 12px; }
+.chat-order-chip { display: inline-block; max-width: 100%; margin: 7px 0 6px; padding: 6px 14px; border-radius: 999px; background: var(--brand-soft); color: var(--accent); font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-listing-tag { font-size: 12.5px; }
+
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1127,7 +1170,7 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell">
 
-  <header class="cp-page-header">
+  <header class="cp-page-header nx-head">
     <h1>Chats</h1>
     <button class="icon-btn" id="markAllReadBtn" aria-label="Mark all read" style="margin-left:auto">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 7 5 11 12.5 2"/><polyline points="7 10.6 8.2 11.8 16.8 2"/></svg>
@@ -1197,15 +1240,16 @@ img { max-width: 100%; display: block; }
     Home
   </a>
   <a class="cp-nav-item" href="yard.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>
     Yard
   </a>
-  <a class="cp-nav-fab" href="create.html" aria-label="Sell">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-  </a>
-  <button class="cp-nav-item active" data-tab="notifications" style="position:relative">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-    Notifications
+  <div class="cp-nav-fabwrap">
+    <a class="cp-nav-fab" href="create.html" aria-label="Add listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></a>
+    <span class="cp-nav-fab-label">Add</span>
+  </div>
+  <button class="cp-nav-item active" data-tab="chats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+    Chats
   </button>
   <a class="cp-nav-item" href="profile.html">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1441,7 +1485,7 @@ function renderChatRow(c) {
           <span class="preview">${ticks}<span class="txt">${esc(c.last_message || 'Say hi 👋')}</span></span>
           ${unread ? `<span class="chat-unread-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
         </div>
-        ${c.listings?.title ? `<div class="chat-listing-tag">🛍 ${esc(c.listings.title)}</div>` : ''}
+        ${c._order ? `<div class="chat-order-chip">Order • ${esc(c._order.amount)} • ${esc(c._order.label)}</div>` : (c.listings?.title ? `<div class="chat-listing-tag">🛍 ${esc(c.listings.title)}</div>` : '')}
       </div>
     </div>`;
 }
@@ -1498,6 +1542,23 @@ async function loadChats(userId) {
       c._lastDelivered = !!last?.delivered_at;
     });
   }
+
+  // Attach the latest escrow order (if any) so the row can show "Order • ₦1,000 • In progress".
+  try {
+    if (allChats.length) {
+      const { data: orders } = await window.sb.from('escrow_orders')
+        .select('conversation_id, status, amount_kobo, created_at')
+        .in('conversation_id', allChats.map(c => c.id))
+        .order('created_at', { ascending: false });
+      const LABELS = { awaiting_payment: 'Awaiting payment', paid_escrow: 'In progress', released: 'Completed', refunded: 'Refunded', cancelled: 'Cancelled' };
+      const seen = {};
+      (orders || []).forEach(o => { if (!seen[o.conversation_id]) seen[o.conversation_id] = o; });
+      allChats.forEach(c => {
+        const o = seen[c.id];
+        c._order = o ? { amount: window.CP.fmtNaira((o.amount_kobo || 0) / 100), label: LABELS[o.status] || o.status } : null;
+      });
+    }
+  } catch (err) { console.warn('Order chips skipped:', err); }
 
   applyConvoSearch();
 }

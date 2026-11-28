@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t!=='light')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — The Yard</title>
@@ -1312,6 +1312,79 @@ img { max-width: 100%; display: block; }
 .yx-sheet button.danger { color: var(--danger); }
 #yxToast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom-h) + var(--safe-bottom) + 24px); background: var(--surface3); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 18px; font-size: 13.5px; font-weight: 700; z-index: 130; box-shadow: var(--shadow-lg); max-width: 90%; }
 </style>
+<style id="yard-v3">
+
+/* ===== Floating pill nav (new look) ===== */
+:root { --bottom-h: 76px; }
+.cp-bottom-nav { left:50%; transform:translateX(-50%); bottom: calc(10px + var(--safe-bottom)); width: calc(100% - 28px); max-width: 452px; height: 72px; padding: 0 6px; border-radius: 30px; background: var(--surface2); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0,0,0,.45); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
+.cp-nav-item { font-size: 13px; font-weight: 700; gap: 4px; flex: 1; padding: 6px 0; }
+.cp-nav-item svg { width: 28px; height: 28px; }
+.cp-nav-item.active { color: var(--accent); }
+.cp-nav-item.active svg { fill: none; }
+.cp-nav-item.active[data-tab="home"] svg, .cp-nav-item.active[data-tab="profile"] svg, .cp-nav-item.active[data-tab="chats"] svg { fill: var(--accent); }
+.cp-nav-fab { width: 66px; height: 66px; border-radius: 50%; margin-top: -34px; border: none; box-shadow: 0 10px 26px rgba(251,191,36,.45); flex-shrink:0; }
+.cp-nav-fab svg { width: 32px; height: 32px; }
+.cp-nav-fab-label { position:absolute; bottom: 8px; font-size:13px; font-weight:700; color: var(--accent); }
+.cp-nav-fabwrap { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; height:100%; justify-content:center; }
+.cp-nav-fabwrap .cp-nav-fab { position:relative; top: -4px; }
+.app-shell { padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 28px); }
+@media (min-width: 481px) { .cp-bottom-nav { border-radius: 30px; } }
+
+/* ===== Yard — new card look (follows the new mockups) ===== */
+.app-shell { border-left: 0; border-right: 0; max-width: 480px; }
+.cp-bottom-nav { max-width: 452px; }
+.yx-header { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; }
+.yx-top { padding: 18px 18px 6px; }
+.yx-me { display: none; }
+.yx-title h1 { font-size: 46px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.yx-title .brand-sub { font-size: 13px; margin-top: 2px; }
+.yx-top .icon-btn { width: 44px; height: 44px; background: transparent; border: none; }
+.yx-top .icon-btn svg { width: 28px; height: 28px; color: var(--text2); }
+.yx-tabs { padding: 4px 18px 0; gap: 8px; }
+.yx-tab { flex: 0 0 auto; border-radius: 999px; padding: 9px 16px; font-size: 14px; background: var(--surface2); color: var(--text2); margin-right: 0; }
+.yx-tab.active { background: var(--accent); color: #1A1200; }
+.yx-tab.active::after { display: none; }
+.yx-tab:hover { background: var(--surface3); }
+.yx-tab.active:hover { background: var(--accent); }
+
+/* Composer = rounded card with yellow Post */
+.yx-composer { margin: 14px 18px 4px; padding: 16px; border: 0; border-radius: 26px; background: var(--surface2); align-items: flex-start; }
+.yx-composer .avatar { width: 60px; height: 60px; font-size: 20px; }
+.yx-composer-input { font-size: 19px; font-weight: 600; padding: 4px 0 12px; color: var(--text3); line-height: 1.3; }
+.yx-composer-bar { border-top: 1px solid var(--border); padding-top: 10px; }
+.yx-ic { color: var(--brand); }
+.yx-post-btn { background: var(--accent); color: #1A1200; border-radius: 16px; padding: 12px 26px; font-size: 17px; font-weight: 800; }
+.yx-post-btn:hover { background: var(--accent); filter: brightness(1.06); }
+
+/* Feed cards */
+#feed { padding: 6px 0 8px; }
+.yx-card, .post-card.yx-card { margin: 14px 18px 0; padding: 18px; border: 0; border-radius: 26px; background: var(--surface2); gap: 14px; }
+.yx-card:hover { background: var(--surface2); }
+.yx-card .avatar, .yx-av { width: 60px; height: 60px; font-size: 20px; }
+.yx-av { height: 60px; }
+.post-header-row { flex-wrap: wrap; row-gap: 0; }
+.post-header-row .post-name { font-size: 19px; font-weight: 800; max-width: 100%; flex-basis: 100%; letter-spacing: -0.01em; }
+.post-header-row .post-handle { font-size: 15.5px; }
+.post-header-row .post-time { font-size: 15.5px; }
+.post-header-row .yx-more { position: absolute; right: 12px; top: 12px; }
+.post-main { position: relative; min-width: 0; flex: 1; }
+.post-body { font-size: 17px; line-height: 1.4; font-weight: 600; margin-top: 8px; }
+.post-media-wrap, .post-media-single img, .yx-lmedia { border-radius: 18px; }
+.post-media-single img { max-height: 340px; }
+.post-actions { margin: 14px 0 0 -4px; justify-content: space-between; padding-top: 12px; border-top: 0; }
+.post-action { font-size: 17px; font-weight: 800; color: var(--text); gap: 8px; padding: 6px 8px; border-radius: 12px; }
+.post-action svg { width: 26px; height: 26px; color: var(--text3); }
+.post-action .count, .post-action .zap-count { font-size: 17px; }
+.post-action.zap-btn.liked svg { color: var(--danger); fill: var(--danger); }
+.post-action.zap-btn.liked, .post-action.zap-btn.liked .zap-count { color: var(--text); }
+.post-action.zap-btn:hover, .post-action:hover { background: transparent; }
+.post-card.pinned.yx-card { background: linear-gradient(135deg, rgba(124,58,237,.30), var(--surface2) 70%); border-radius: 26px; margin: 14px 18px 0; padding: 18px; border: 1px solid rgba(167,139,250,.25); }
+.yx-skel { margin: 14px 18px 0; border-radius: 26px; background: var(--surface2); border: 0; }
+.yx-ltitle { font-size: 19px; }
+.yx-btn { border-radius: 16px; }
+.cp-fab { bottom: calc(var(--bottom-h) + var(--safe-bottom) + 30px); right: 24px; border-radius: 18px; }
+
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1330,10 +1403,13 @@ img { max-width: 100%; display: block; }
     <div class="yx-top">
       <a class="yx-me" href="profile.html" aria-label="Your profile"><span class="avatar" id="yxMeAvatar">U</span></a>
       <div class="yx-title">
-        <h1>The Yard</h1>
+        <h1>Yard</h1>
         <div class="brand-sub" id="uniName" data-uni-name>Your campus</div>
       </div>
       <div class="cp-header-actions">
+        <a class="icon-btn" href="market.html" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </a>
         <a class="icon-btn" href="notifications.html" aria-label="Notifications">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </a>
@@ -1414,15 +1490,16 @@ img { max-width: 100%; display: block; }
     Home
   </a>
   <button class="cp-nav-item active" data-tab="yard">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>
     Yard
   </button>
-  <a class="cp-nav-fab" href="create.html" aria-label="Sell">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-  </a>
-  <a class="cp-nav-item" href="notifications.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-    Notifications
+  <div class="cp-nav-fabwrap">
+    <a class="cp-nav-fab" href="create.html" aria-label="Add listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></a>
+    <span class="cp-nav-fab-label">Add</span>
+  </div>
+  <a class="cp-nav-item" href="notifications.html" style="position:relative">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+    Chats
   </a>
   <a class="cp-nav-item" href="profile.html">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t!=='light')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Profile</title>
@@ -1211,6 +1211,66 @@ img { max-width: 100%; display: block; }
 .incoming-call .row { display: flex; gap: 60px; margin-top: 46px; }
 
 </style>
+<style id="profile-v3">
+
+/* ===== Floating pill nav (new look) ===== */
+:root { --bottom-h: 76px; }
+.cp-bottom-nav { left:50%; transform:translateX(-50%); bottom: calc(10px + var(--safe-bottom)); width: calc(100% - 28px); max-width: 452px; height: 72px; padding: 0 6px; border-radius: 30px; background: var(--surface2); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0,0,0,.45); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
+.cp-nav-item { font-size: 13px; font-weight: 700; gap: 4px; flex: 1; padding: 6px 0; }
+.cp-nav-item svg { width: 28px; height: 28px; }
+.cp-nav-item.active { color: var(--accent); }
+.cp-nav-item.active svg { fill: none; }
+.cp-nav-item.active[data-tab="home"] svg, .cp-nav-item.active[data-tab="profile"] svg, .cp-nav-item.active[data-tab="chats"] svg { fill: var(--accent); }
+.cp-nav-fab { width: 66px; height: 66px; border-radius: 50%; margin-top: -34px; border: none; box-shadow: 0 10px 26px rgba(251,191,36,.45); flex-shrink:0; }
+.cp-nav-fab svg { width: 32px; height: 32px; }
+.cp-nav-fab-label { position:absolute; bottom: 8px; font-size:13px; font-weight:700; color: var(--accent); }
+.cp-nav-fabwrap { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; height:100%; justify-content:center; }
+.cp-nav-fabwrap .cp-nav-fab { position:relative; top: -4px; }
+.app-shell { padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 28px); }
+@media (min-width: 481px) { .cp-bottom-nav { border-radius: 30px; } }
+
+/* ===== Profile — new card look ===== */
+.pf-head { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; padding: calc(var(--safe-top) + 14px) 18px 6px; }
+.pf-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.pf-head .icon-btn { background: transparent; border: none; width: 44px; height: 44px; }
+.pf-head .icon-btn svg { width: 24px; height: 24px; }
+.profile-head { margin: 10px 18px 0; padding: 26px 18px 16px; text-align: center; background: var(--surface2); border-radius: 28px 28px 0 0; display: flex; flex-direction: column; align-items: center; }
+.profile-avatar { width: 112px; height: 112px; font-size: 34px; border: 3px solid var(--surface3); }
+.profile-name-row { justify-content: center; margin-top: 14px; }
+.profile-name-row h2 { font-size: 27px; font-weight: 700; letter-spacing: -0.02em; }
+.verified-badge { width: 20px; height: 20px; font-size: 11px; }
+.profile-handle { font-size: 16px; margin-top: 4px; }
+.seller-pill { margin-top: 12px; background: var(--accent); color: #1A1200; font-weight: 800; font-size: 14px; padding: 7px 18px; border-radius: 999px; }
+.profile-bio { font-size: 14.5px; text-align: center; }
+.profile-stats { margin: 0 18px; padding: 8px 12px 22px; justify-content: space-around; gap: 0; background: var(--surface2); border-radius: 0 0 28px 28px; }
+.profile-stat { text-align: center; flex: 1; }
+.profile-stat b { font-size: 26px; font-weight: 800; }
+.profile-stat span { font-size: 14px; }
+.profile-actions { padding: 14px 18px 4px; gap: 12px; }
+.btn { border-radius: 16px; padding: 16px 14px; font-size: 18px; }
+.btn-primary { background: #7C3AED; }
+.btn-ghost { flex: 1; background: var(--surface2); color: var(--text2); border: 0; }
+.pf-section-head { display: flex; justify-content: space-between; align-items: baseline; padding: 26px 18px 12px; }
+.pf-section-head h3 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.pf-section-head a { font-size: 17px; font-weight: 700; color: var(--brand); }
+.pf-listings { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 18px; }
+.pf-lcard { background: var(--surface2); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pf-lmedia { aspect-ratio: 1/1; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 44px; background: var(--surface3); }
+.pf-lmedia img { width: 100%; height: 100%; object-fit: cover; }
+.pf-ltitle { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-lrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pf-lprice { font-family: "Clash Display","Satoshi",sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
+.pf-lheart { display: inline-flex; align-items: center; gap: 5px; background: var(--surface3); color: var(--text2); font-size: 14px; font-weight: 700; padding: 5px 9px; border-radius: 12px; }
+.pf-lheart svg { width: 16px; height: 16px; }
+.pf-empty { grid-column: 1 / -1; background: var(--surface2); border-radius: 20px; padding: 18px; text-align: center; color: var(--text3); font-size: 14px; }
+.pf-more-title { text-align: center; font-family: "Clash Display","Satoshi",sans-serif; font-size: 24px; font-weight: 700; padding: 26px 18px 0; }
+.profile-menu { padding: 14px 18px 8px; gap: 10px; }
+.profile-menu-item { background: var(--surface2); border: 0; border-radius: 16px; padding: 18px 16px; font-size: 18px; font-weight: 700; gap: 14px; }
+.profile-menu-item svg { width: 26px; height: 26px; }
+#adminMenuItem { border: 0 !important; border-left: 5px solid var(--accent) !important; color: var(--text) !important; }
+#adminMenuItem > svg:first-child { color: var(--accent); }
+
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1225,8 +1285,9 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell">
 
-  <header class="cp-page-header" style="position:absolute; background:none; border:none; backdrop-filter:none; width:100%;">
-    <span></span>
+  <header class="cp-page-header pf-head">
+    <span style="width:44px"></span>
+    <h1>Profile</h1>
     <a class="icon-btn" href="settings.html" aria-label="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </a>
@@ -1240,13 +1301,14 @@ img { max-width: 100%; display: block; }
       <span class="verified-badge" id="verifiedBadge">✓</span>
     </div>
     <div class="profile-handle">@chidinma · Obafemi Awolowo University</div>
+    <span class="seller-pill" id="sellerPill">New Seller</span>
     <div class="profile-bio">Selling textbooks &amp; gadgets I no longer need 📚 · Chemistry, 300L</div>
   </div>
 
   <div class="profile-stats">
     <div class="profile-stat"><b>14</b><span>Listings</span></div>
-    <div class="profile-stat"><b>132</b><span>Plugs</span></div>
     <div class="profile-stat"><b>4.9★</b><span>Rating</span></div>
+    <div class="profile-stat"><b>132</b><span>Plugs</span></div>
   </div>
 
   <div class="profile-actions">
@@ -1271,6 +1333,13 @@ img { max-width: 100%; display: block; }
     <button type="button" id="skipVerifyBtn" style="width:100%;background:none;border:none;color:var(--text3);font-size:12.5px;font-weight:700;padding:10px;cursor:pointer">Skip for now</button>
   </div>
 
+  <div class="pf-section-head">
+    <h3>My Listings</h3>
+    <a href="market.html?tab=mine">See all</a>
+  </div>
+  <div class="pf-listings" id="pfListings"></div>
+
+  <div class="pf-more-title">More</div>
   <div class="profile-menu">
     <a class="profile-menu-item" href="admin.html" id="adminMenuItem" style="display:none;border:1px solid var(--brand);color:var(--brand)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v6c0 5 4 9 9 9s9-4 9-9V7z"/></svg>
@@ -1342,15 +1411,16 @@ img { max-width: 100%; display: block; }
     Home
   </a>
   <a class="cp-nav-item" href="yard.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>
     Yard
   </a>
-  <a class="cp-nav-fab" href="create.html" aria-label="Sell">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-  </a>
-  <a class="cp-nav-item" href="notifications.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-    Notifications
+  <div class="cp-nav-fabwrap">
+    <a class="cp-nav-fab" href="create.html" aria-label="Add listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></a>
+    <span class="cp-nav-fab-label">Add</span>
+  </div>
+  <a class="cp-nav-item" href="notifications.html" style="position:relative">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+    Chats
   </a>
   <button class="cp-nav-item active" data-tab="profile">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1659,8 +1729,46 @@ async function loadProfile(profile, userId) {
 
   const stats = document.querySelectorAll('.profile-stat b');
   if (stats[0]) stats[0].textContent = listingsCount ?? 0;
-  if (stats[1]) stats[1].textContent = plugsCount ?? 0;
-  if (stats[2]) stats[2].textContent = profile?.rating ? `${profile.rating}★` : '—';
+  if (stats[1]) stats[1].textContent = profile?.rating ? `${profile.rating}★` : '—';
+  if (stats[2]) stats[2].textContent = plugsCount ?? 0;
+
+  const pill = document.getElementById('sellerPill');
+  if (pill) pill.textContent = profile?.is_verified ? 'Verified Seller' : 'New Seller';
+
+  loadMyListings(userId);
+}
+
+async function loadMyListings(userId) {
+  const box = document.getElementById('pfListings');
+  if (!box) return;
+  try {
+    const { data, error } = await window.sb.from('listings').select('id, title, price, media_urls, category')
+      .eq('seller_id', userId).order('created_at', { ascending: false }).limit(4);
+    if (error) throw error;
+    if (!data || !data.length) {
+      box.innerHTML = `<a class="pf-empty" href="create.html">You haven't listed anything yet — tap to sell your first item</a>`;
+      return;
+    }
+    // Heart counts (best effort)
+    const likes = {};
+    try {
+      const { data: lk } = await window.sb.from('listing_likes').select('listing_id').in('listing_id', data.map(l => l.id));
+      (lk || []).forEach(r => { likes[r.listing_id] = (likes[r.listing_id] || 0) + 1; });
+    } catch (_) {}
+    const EMO = { textbooks: '📚', electronics: '💻', fashion: '👕', services: '🛠', food: '🍱' };
+    box.innerHTML = data.map(l => `
+      <a class="pf-lcard" href="listing.html?id=${l.id}">
+        <div class="pf-lmedia">${l.media_urls?.[0] ? `<img src="${l.media_urls[0]}" alt="" loading="lazy">` : (EMO[(l.category || '').toLowerCase()] || '🛍')}</div>
+        <div class="pf-ltitle">${CP.esc(l.title)}</div>
+        <div class="pf-lrow">
+          <span class="pf-lprice">${window.CP.fmtNaira(l.price)}</span>
+          <span class="pf-lheart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>${likes[l.id] || 0}</span>
+        </div>
+      </a>`).join('');
+  } catch (err) {
+    console.error('My listings load error:', err);
+    box.innerHTML = '';
+  }
 }
 
 document.addEventListener('cp-ready', (e) => {

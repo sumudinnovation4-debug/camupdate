@@ -1270,6 +1270,17 @@ img { max-width: 100%; display: block; }
 @media (min-width: 481px) { .cp-bottom-nav { border-radius: 20px; } }
 
 </style>
+<style id="pb-bar">
+/* ===== Shared page bar: logo + Camplugie (same as Wallet) ===== */
+.pb-bar { justify-content: flex-start; gap: 10px; padding: calc(var(--safe-top) + 10px) 12px 8px; }
+.pb-bar .icon-btn { width: 38px; height: 38px; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); }
+.pb-brand { display:flex; align-items:center; gap:8px; margin: 0 auto 0 2px; min-width:0; color: var(--text); }
+.pb-brand img { width:30px; height:30px; border-radius:9px; flex-shrink:0; }
+.pb-brand span { font-family:'Clash Display','Satoshi',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:2px; line-height:1.1; }
+.pb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
+.pb-brand small { display:block; font-family:'Satoshi',sans-serif; font-size:10.5px; font-weight:700; color: var(--text3); letter-spacing:0; margin-top:1px; }
+.pb-title { font-family:'Clash Display','Satoshi',sans-serif; font-size: 22px; font-weight: 800; padding: 14px 16px 0; margin: 0; color: var(--text); }
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1284,13 +1295,12 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell">
 
-  <header class="cp-page-header pf-head">
-    <span style="width:44px"></span>
-    <h1>Profile</h1>
-    <a class="icon-btn" href="settings.html" aria-label="Settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </a>
+  <header class="cp-page-header pb-bar">
+    <a class="icon-btn" href="home.html" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></a>
+    <a class="pb-brand" href="home.html" aria-label="Camplugie home"><img src="camplugie-mark.svg" alt="" width="30" height="30"><span>Camplugie<i></i></span></a>
+    <a class="icon-btn" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </header>
+  <h1 class="pb-title">Profile</h1>
 
   <div class="profile-head">
     <div class="profile-avatar" id="profileAvatar" style="cursor:pointer">CO</div>

@@ -1358,6 +1358,25 @@ img { max-width: 100%; display: block; }
 @media (min-width: 481px) { .cp-bottom-nav { border-radius: 20px; } }
 
 </style>
+<style id="pb-bar">
+/* ===== Shared page bar: logo + Camplugie (same as Wallet) ===== */
+.pb-bar { justify-content: flex-start; gap: 10px; padding: calc(var(--safe-top) + 10px) 12px 8px; }
+.pb-bar .icon-btn { width: 38px; height: 38px; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); }
+.pb-brand { display:flex; align-items:center; gap:8px; margin: 0 auto 0 2px; min-width:0; color: var(--text); }
+.pb-brand img { width:30px; height:30px; border-radius:9px; flex-shrink:0; }
+.pb-brand span { font-family:'Clash Display','Satoshi',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:2px; line-height:1.1; }
+.pb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
+.pb-brand small { display:block; font-family:'Satoshi',sans-serif; font-size:10.5px; font-weight:700; color: var(--text3); letter-spacing:0; margin-top:1px; }
+.pb-title { font-family:'Clash Display','Satoshi',sans-serif; font-size: 22px; font-weight: 800; padding: 14px 16px 0; margin: 0; color: var(--text); }
+
+.pb-barrow { padding: 10px 12px 4px; gap: 10px; align-items: center; }
+.pb-barrow .icon-btn { width: 38px; height: 38px; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); }
+.pb-barrow .icon-btn svg { width: 19px; height: 19px; }
+.pb-barrow .cp-header-actions { gap: 8px; }
+.yx-top .yx-me { display: none; }
+.yx-titlerow { padding: 6px 16px 6px; }
+.yx-titlerow .yx-title h1 { font-size: 22px; font-weight: 800; }
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1373,12 +1392,9 @@ img { max-width: 100%; display: block; }
 <div class="app-shell">
 
   <header class="yx-header">
-    <div class="yx-top">
-      <a class="yx-me" href="profile.html" aria-label="Your profile"><span class="avatar" id="yxMeAvatar">U</span></a>
-      <div class="yx-title">
-        <h1>Yard</h1>
-        <div class="brand-sub" id="uniName" data-uni-name>Your campus</div>
-      </div>
+    <div class="yx-top pb-barrow">
+      <a class="icon-btn" href="home.html" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></a>
+      <a class="pb-brand" href="home.html" aria-label="Camplugie home"><img src="camplugie-mark.svg" alt="" width="30" height="30"><span>Camplugie<i></i></span></a>
       <div class="cp-header-actions">
         <a class="icon-btn" href="market.html" aria-label="Search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -1387,7 +1403,9 @@ img { max-width: 100%; display: block; }
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </a>
       </div>
+      <a class="yx-me" href="profile.html" aria-label="Your profile"><span class="avatar" id="yxMeAvatar">U</span></a>
     </div>
+    <div class="yx-titlerow"><div class="yx-title"><h1>Yard</h1><div class="brand-sub" id="uniName" data-uni-name>Your campus</div></div></div>
     <div class="yx-tabs" role="tablist">
       <button class="yx-tab active" data-feed="all" role="tab">For you</button>
       <button class="yx-tab" data-feed="posts" role="tab">Posts</button>

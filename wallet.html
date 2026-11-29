@@ -43,6 +43,21 @@
 .modal-sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
 .modal-sheet h3 { margin: 0 0 14px; }
 .modal-close { float: right; background: none; border: none; color: var(--text3); font-size: 22px; cursor: pointer; }
+
+.wallet-bar { position: sticky; top: 0; z-index: 20; display:flex; align-items:center; gap:10px; padding: calc(var(--safe-top) + 10px) 12px 8px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+.wb-back, .wb-set { width:38px; height:38px; flex-shrink:0; }
+.wb-brand { display:flex; align-items:center; gap:8px; margin: 0 auto 0 2px; min-width:0; }
+.wb-brand img { width:30px; height:30px; border-radius:9px; }
+.wb-brand span { font-family:'Clash Display','Satoshi',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:2px; }
+.wb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
+.wallet-title { font-size: 22px; font-weight: 800; padding: 14px 14px 0; }
+.wallet-balance-card { margin-top: 10px; }
+/* Deep purple instead of black in dark mode */
+:root[data-theme="dark"] {
+  --bg:#1D1346; --bg-gradient: radial-gradient(circle at 20% -10%, rgba(167,139,250,0.30), transparent 40%), linear-gradient(180deg,#25185A 0%,#1D1346 100%);
+  --surface:#2B1E68; --surface2:#33257A; --surface3:#3F2F8F; --glass:rgba(29,19,70,.9); --glass-strong:rgba(43,30,104,.95);
+  --border:rgba(255,255,255,.12); --text2:#D4C9F5; --text3:#A99BD6;
+}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
@@ -57,10 +72,17 @@
 <body>
 
 <div class="app-shell" style="padding-bottom:30px">
-  <div class="wallet-top">
-    <h1>Wallet</h1>
-    <a class="icon-btn" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
-  </div>
+  <header class="wallet-bar">
+    <a class="icon-btn wb-back" href="profile.html" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </a>
+    <a class="wb-brand" href="home.html" aria-label="Camplugie home">
+      <img src="camplugie-mark.svg" alt="" width="30" height="30">
+      <span>Camplugie<i></i></span>
+    </a>
+    <a class="icon-btn wb-set" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+  </header>
+  <h1 class="wallet-title">Wallet</h1>
 
   <div class="wallet-balance-card">
     <div class="wallet-balance-head">

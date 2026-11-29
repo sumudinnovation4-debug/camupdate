@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script>(function(){var m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function a(){document.documentElement.setAttribute('data-theme',m&&m.matches?'dark':'light');}a();if(m&&m.addEventListener)m.addEventListener('change',a);})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — The Yard</title>
@@ -1312,6 +1312,52 @@ img { max-width: 100%; display: block; }
 .yx-sheet button.danger { color: var(--danger); }
 #yxToast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom-h) + var(--safe-bottom) + 24px); background: var(--surface3); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 18px; font-size: 13.5px; font-weight: 700; z-index: 130; box-shadow: var(--shadow-lg); max-width: 90%; }
 </style>
+<style id="yard-v3">
+
+.app-shell { max-width: 480px; border-left: 0; border-right: 0; }
+.cp-bottom-nav { max-width: 456px; }
+.yx-top { padding: 10px 14px 2px; }
+.yx-me { display: block; }
+.yx-me .avatar { width: 32px; height: 32px; }
+.yx-title h1 { font-size: 19px; font-weight: 800; }
+.yx-top .icon-btn { width: 36px; height: 36px; background: transparent; border: none; }
+.yx-top .icon-btn svg { width: 20px; height: 20px; }
+.yx-tab { font-size: 14px; padding: 11px 4px 12px; }
+.yx-composer { margin: 10px 12px 2px; padding: 12px; border: 0; border-radius: 16px; background: var(--surface2); }
+.yx-composer .avatar { width: 40px; height: 40px; font-size: 14px; }
+.yx-composer-input { font-size: 15.5px; padding: 8px 0 10px; }
+.yx-post-btn { background: var(--accent); color: #1A1200; border-radius: 999px; padding: 7px 18px; font-size: 14px; }
+.yx-post-btn:hover { background: var(--accent); }
+.yx-card, .post-card.yx-card { margin: 8px 12px 0; padding: 12px; border: 0; border-radius: 16px; background: var(--surface2); gap: 10px; }
+.yx-card:hover { background: var(--surface2); }
+.post-card.pinned.yx-card { border-radius: 16px; margin: 8px 12px 0; padding: 12px; background: rgba(167,139,250,.12); border: 0; }
+.yx-card .avatar, .yx-av { width: 40px; height: 40px; font-size: 14px; }
+.yx-av { height: 40px; }
+.post-header-row .post-name { font-size: 15px; }
+.post-body { font-size: 15px; }
+.post-actions { margin: 8px 0 0 -6px; }
+.post-action { font-size: 13px; gap: 4px; }
+.post-action svg { width: 17px; height: 17px; }
+.yx-skel { margin: 8px 12px 0; border-radius: 16px; background: var(--surface2); border: 0; }
+.cp-fab { bottom: calc(var(--bottom-h) + var(--safe-bottom) + 18px); right: 18px; width: 48px; height: 48px; }
+
+/* ===== Compact floating nav ===== */
+:root { --bottom-h: 60px; }
+.cp-bottom-nav { left:50%; transform:translateX(-50%); bottom: calc(8px + var(--safe-bottom)); width: calc(100% - 24px); max-width: 456px; height: 56px; padding: 0 4px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.cp-nav-item { font-size: 10.5px; font-weight: 600; gap: 2px; flex: 1; padding: 4px 0; }
+.cp-nav-item svg { width: 22px; height: 22px; }
+.cp-nav-item.active { color: var(--accent); }
+.cp-nav-item.active svg { fill: none; }
+.cp-nav-item.active[data-tab="home"] svg, .cp-nav-item.active[data-tab="profile"] svg, .cp-nav-item.active[data-tab="chats"] svg { fill: var(--accent); }
+.cp-nav-fab { width: 46px; height: 46px; border-radius: 50%; margin-top: -22px; border: none; box-shadow: 0 6px 16px rgba(251,191,36,.4); flex-shrink:0; }
+.cp-nav-fab svg { width: 24px; height: 24px; }
+.cp-nav-fab-label { position:absolute; bottom: 4px; font-size:10.5px; font-weight:600; color: var(--accent); }
+.cp-nav-fabwrap { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; height:100%; justify-content:center; }
+.cp-nav-fabwrap .cp-nav-fab { position:relative; top: -2px; }
+.app-shell { padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 20px); }
+@media (min-width: 481px) { .cp-bottom-nav { border-radius: 20px; } }
+
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1330,10 +1376,13 @@ img { max-width: 100%; display: block; }
     <div class="yx-top">
       <a class="yx-me" href="profile.html" aria-label="Your profile"><span class="avatar" id="yxMeAvatar">U</span></a>
       <div class="yx-title">
-        <h1>The Yard</h1>
+        <h1>Yard</h1>
         <div class="brand-sub" id="uniName" data-uni-name>Your campus</div>
       </div>
       <div class="cp-header-actions">
+        <a class="icon-btn" href="market.html" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </a>
         <a class="icon-btn" href="notifications.html" aria-label="Notifications">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </a>
@@ -1414,15 +1463,16 @@ img { max-width: 100%; display: block; }
     Home
   </a>
   <button class="cp-nav-item active" data-tab="yard">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>
     Yard
   </button>
-  <a class="cp-nav-fab" href="create.html" aria-label="Sell">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-  </a>
-  <a class="cp-nav-item" href="notifications.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-    Notifications
+  <div class="cp-nav-fabwrap">
+    <a class="cp-nav-fab" href="create.html" aria-label="Add listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></a>
+    <span class="cp-nav-fab-label">Add</span>
+  </div>
+  <a class="cp-nav-item" href="notifications.html" style="position:relative">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+    Chats
   </a>
   <a class="cp-nav-item" href="profile.html">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -2518,20 +2568,5 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<button id="cpThemeToggle" aria-label="Toggle dark mode" style="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);right:14px;z-index:999;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);font-size:16px;line-height:1;">🌙</button>
-<script>(function(){
-  var btn = document.getElementById('cpThemeToggle');
-  if (!btn) return;
-  function isDark(){ return document.documentElement.getAttribute('data-theme') === 'dark'; }
-  function sync(){ btn.textContent = isDark() ? '☀️' : '🌙'; }
-  sync();
-  btn.addEventListener('click', function(){
-    var next = isDark() ? '' : 'dark';
-    if (next) { document.documentElement.setAttribute('data-theme','dark'); }
-    else { document.documentElement.removeAttribute('data-theme'); }
-    try { localStorage.setItem('cp-theme', next || 'light'); } catch(e){}
-    sync();
-  });
-})();</script>
 </body>
 </html>

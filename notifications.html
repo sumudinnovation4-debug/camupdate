@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>(function(){var m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function a(){document.documentElement.setAttribute('data-theme',m&&m.matches?'dark':'light');}a();if(m&&m.addEventListener)m.addEventListener('change',a);})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Notifications</title>
@@ -1112,6 +1113,56 @@ img { max-width: 100%; display: block; }
 .incoming-call .row { display: flex; gap: 60px; margin-top: 46px; }
 
 </style>
+<style id="chats-v3">
+
+.nx-head { padding: calc(var(--safe-top) + 12px) 14px 4px; }
+.nx-head h1 { font-size: 22px; font-weight: 800; }
+.nx-head .icon-btn { background: transparent; border: none; }
+.notif-tabs { padding: 8px 14px 2px; gap: 6px; }
+.notif-tab { flex: 0 0 auto; border-radius: 999px; padding: 8px 14px; font-size: 13px; }
+.notif-tab.active { background: var(--accent); color: #1A1200; border-color: var(--accent); }
+.notif-tab.active .tab-count { background: rgba(26,18,0,.2); color: #1A1200; }
+.chat-search-wrap { padding: 8px 14px 4px !important; }
+.chat-search-wrap .cp-search { height: 40px; border-radius: 12px; }
+.chat-list { padding: 4px 12px 12px; }
+.chat-row { margin-top: 8px; padding: 10px 12px; gap: 12px; border: 0; border-radius: 14px; background: var(--surface2); }
+.chat-row .avatar { width: 46px; height: 46px; font-size: 15px; }
+.chat-row-top .name { font-size: 15px; font-weight: 700; }
+.chat-row-top .time { font-size: 11.5px; }
+.chat-row-bottom .preview { font-size: 13.5px; color: var(--text2); }
+.chat-unread-badge { background: var(--accent); color: #1A1200; min-width: 18px; height: 18px; font-size: 11px; }
+.chat-order-chip { display: inline-block; max-width: 100%; margin: 4px 0 2px; padding: 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== Compact floating nav ===== */
+:root { --bottom-h: 60px; }
+.cp-bottom-nav { left:50%; transform:translateX(-50%); bottom: calc(8px + var(--safe-bottom)); width: calc(100% - 24px); max-width: 456px; height: 56px; padding: 0 4px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.cp-nav-item { font-size: 10.5px; font-weight: 600; gap: 2px; flex: 1; padding: 4px 0; }
+.cp-nav-item svg { width: 22px; height: 22px; }
+.cp-nav-item.active { color: var(--accent); }
+.cp-nav-item.active svg { fill: none; }
+.cp-nav-item.active[data-tab="home"] svg, .cp-nav-item.active[data-tab="profile"] svg, .cp-nav-item.active[data-tab="chats"] svg { fill: var(--accent); }
+.cp-nav-fab { width: 46px; height: 46px; border-radius: 50%; margin-top: -22px; border: none; box-shadow: 0 6px 16px rgba(251,191,36,.4); flex-shrink:0; }
+.cp-nav-fab svg { width: 24px; height: 24px; }
+.cp-nav-fab-label { position:absolute; bottom: 4px; font-size:10.5px; font-weight:600; color: var(--accent); }
+.cp-nav-fabwrap { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; height:100%; justify-content:center; }
+.cp-nav-fabwrap .cp-nav-fab { position:relative; top: -2px; }
+.app-shell { padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 20px); }
+@media (min-width: 481px) { .cp-bottom-nav { border-radius: 20px; } }
+
+
+/* ===== Light theme when the phone is in light mode (home/chats were dark-only) ===== */
+:root[data-theme="light"] {
+  --brand:#7C3AED; --brand-dark:#5B21B6; --brand-soft:rgba(124,58,237,0.10);
+  --accent:#F59E0B; --accent-soft:rgba(245,158,11,0.14); --money:#059669; --danger:#E11D48;
+  --bg:#FAFAFC; --bg-gradient: linear-gradient(180deg,#FFFFFF 0%,#FAFAFC 100%);
+  --surface:#FFFFFF; --surface2:#F1F0F6; --surface3:#E7E4F0; --border:rgba(20,10,40,0.09);
+  --text:#16121F; --text2:#4B455C; --text3:#7A7390;
+  --shadow:0 10px 26px rgba(20,10,40,0.08); --shadow-lg:0 24px 60px rgba(20,10,40,0.14);
+  --glass:rgba(255,255,255,0.85); --glass-strong:rgba(255,255,255,0.92);
+}
+:root[data-theme="light"] .cp-bottom-nav { background: #fff; box-shadow: 0 8px 24px rgba(20,10,40,.14); }
+:root[data-theme="light"] .cp-search input { color: var(--text); }
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -1127,7 +1178,7 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell">
 
-  <header class="cp-page-header">
+  <header class="cp-page-header nx-head">
     <h1>Chats</h1>
     <button class="icon-btn" id="markAllReadBtn" aria-label="Mark all read" style="margin-left:auto">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 7 5 11 12.5 2"/><polyline points="7 10.6 8.2 11.8 16.8 2"/></svg>
@@ -1197,15 +1248,16 @@ img { max-width: 100%; display: block; }
     Home
   </a>
   <a class="cp-nav-item" href="yard.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 21v-4h6v4"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2"/></svg>
     Yard
   </a>
-  <a class="cp-nav-fab" href="create.html" aria-label="Sell">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-  </a>
-  <button class="cp-nav-item active" data-tab="notifications" style="position:relative">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-    Notifications
+  <div class="cp-nav-fabwrap">
+    <a class="cp-nav-fab" href="create.html" aria-label="Add listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></a>
+    <span class="cp-nav-fab-label">Add</span>
+  </div>
+  <button class="cp-nav-item active" data-tab="chats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+    Chats
   </button>
   <a class="cp-nav-item" href="profile.html">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1441,7 +1493,7 @@ function renderChatRow(c) {
           <span class="preview">${ticks}<span class="txt">${esc(c.last_message || 'Say hi 👋')}</span></span>
           ${unread ? `<span class="chat-unread-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
         </div>
-        ${c.listings?.title ? `<div class="chat-listing-tag">🛍 ${esc(c.listings.title)}</div>` : ''}
+        ${c._order ? `<div class="chat-order-chip">Order • ${esc(c._order.amount)} • ${esc(c._order.label)}</div>` : (c.listings?.title ? `<div class="chat-listing-tag">🛍 ${esc(c.listings.title)}</div>` : '')}
       </div>
     </div>`;
 }
@@ -1498,6 +1550,23 @@ async function loadChats(userId) {
       c._lastDelivered = !!last?.delivered_at;
     });
   }
+
+  // Attach the latest escrow order (if any) so the row can show "Order • ₦1,000 • In progress".
+  try {
+    if (allChats.length) {
+      const { data: orders } = await window.sb.from('escrow_orders')
+        .select('conversation_id, status, amount_kobo, created_at')
+        .in('conversation_id', allChats.map(c => c.id))
+        .order('created_at', { ascending: false });
+      const LABELS = { awaiting_payment: 'Awaiting payment', paid_escrow: 'In progress', released: 'Completed', refunded: 'Refunded', cancelled: 'Cancelled' };
+      const seen = {};
+      (orders || []).forEach(o => { if (!seen[o.conversation_id]) seen[o.conversation_id] = o; });
+      allChats.forEach(c => {
+        const o = seen[c.id];
+        c._order = o ? { amount: window.CP.fmtNaira((o.amount_kobo || 0) / 100), label: LABELS[o.status] || o.status } : null;
+      });
+    }
+  } catch (err) { console.warn('Order chips skipped:', err); }
 
   applyConvoSearch();
 }

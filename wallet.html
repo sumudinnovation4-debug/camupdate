@@ -1,49 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t!=='light')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script>(function(){var m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function a(){document.documentElement.setAttribute('data-theme',m&&m.matches?'dark':'light');}a();if(m&&m.addEventListener)m.addEventListener('change',a);})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Wallet</title>
 <link rel="stylesheet" href="style.css">
 <style>
-/* ===== Wallet — matches the new Camplugie wallet mockup ===== */
-.wallet-top { display:flex; align-items:center; justify-content:space-between; padding: calc(var(--safe-top) + 18px) 18px 6px; }
-.wallet-top h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
-.wallet-balance-card { position:relative; overflow:hidden; margin: 14px 16px 0; padding: 22px 22px 20px; border-radius: 24px; color:#fff;
-  background: linear-gradient(135deg, #7C3AED 0%, #6D32DD 55%, #8B5CF6 120%); box-shadow: 0 18px 44px rgba(124,58,237,.38); }
-.wallet-balance-card::after { content:""; position:absolute; right:-60px; bottom:-90px; width:260px; height:200px; border-radius:50%; background:rgba(255,255,255,.12); filter: blur(6px); }
-.wallet-balance-head { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:1; }
-.wallet-balance-head span { font-size: 15px; opacity:.8; font-weight:500; }
-.wallet-eye { background:none; border:none; color:#fff; opacity:.85; cursor:pointer; padding:4px; display:flex; }
-.wallet-eye svg { width:24px; height:24px; }
-.wallet-balance-card b { position:relative; z-index:1; display:block; font-family:'Clash Display','Satoshi',sans-serif; font-size: 40px; font-weight:700; margin-top: 10px; letter-spacing:-0.02em; }
-.wallet-balance-sub { position:relative; z-index:1; margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,.22); font-size:13px; color:rgba(255,255,255,.82); }
-.wallet-actions { display:grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 22px 16px 0; }
-.wallet-action { display:flex; flex-direction:column; align-items:center; gap:9px; background:none; border:none; cursor:pointer; color: var(--text); font-weight:600; font-size:13px; padding:0; }
-.wallet-action .wa-circle { width:64px; height:64px; border-radius:50%; background: #FBBF24; color:#1E1B4B; display:flex; align-items:center; justify-content:center; box-shadow: 0 8px 20px rgba(251,191,36,.25); transition: transform .12s; }
-.wallet-action:active .wa-circle { transform: scale(.94); }
-.wallet-action svg { width:28px; height:28px; }
-.wallet-section { margin: 26px 16px 0; }
-.wallet-section-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
-.wallet-section h3 { font-size: 22px; font-weight:700; margin: 0; }
-.payout-card { background: var(--surface2); border:1px solid var(--border); border-radius: 18px; padding: 14px 16px; font-size:13.5px; color: var(--text2); }
-.tx-row { display:flex; align-items:center; gap:14px; background: var(--surface2); border:1px solid var(--border); border-radius: 20px; padding: 14px 14px; margin-bottom: 12px; }
-.tx-ico { width:46px; height:46px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background: var(--surface3); }
-.tx-ico svg { width:22px; height:22px; }
+.wallet-top { display:flex; align-items:center; justify-content:space-between; padding: calc(var(--safe-top) + 12px) 14px 4px; }
+.wallet-top h1 { font-size: 22px; font-weight: 800; }
+.wallet-top .icon-btn { background: transparent; border: none; }
+.wallet-balance-card { position:relative; overflow:hidden; margin: 8px 12px 0; padding: 16px; border-radius: 16px; color:#fff; background: linear-gradient(135deg, #7C3AED 0%, #6D32DD 60%, #8B5CF6 120%); }
+.wallet-balance-head { display:flex; align-items:center; justify-content:space-between; }
+.wallet-balance-head span { font-size: 13px; opacity:.85; }
+.wallet-eye { background:none; border:none; color:#fff; opacity:.85; cursor:pointer; padding:2px; display:flex; }
+.wallet-eye svg { width:20px; height:20px; }
+.wallet-balance-card b { display:block; font-size: 28px; font-weight:800; margin-top: 6px; }
+.wallet-balance-sub { margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,.22); font-size:12px; color:rgba(255,255,255,.82); }
+.wallet-actions { display:grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin: 16px 12px 0; }
+.wallet-action { display:flex; flex-direction:column; align-items:center; gap:6px; background:none; border:none; cursor:pointer; color: var(--text); font-weight:600; font-size:12px; padding:0; }
+.wallet-action .wa-circle { width:46px; height:46px; border-radius:50%; background:#FBBF24; color:#1E1B4B; display:flex; align-items:center; justify-content:center; }
+.wallet-action svg { width:20px; height:20px; }
+.wallet-section { margin: 18px 12px 0; }
+.wallet-section-head { margin-bottom:8px; }
+.wallet-section h3 { font-size: 16px; font-weight:700; margin: 0; }
+.payout-card { background: var(--surface2); border-radius: 12px; padding: 10px 12px; font-size:13px; color: var(--text2); }
+.tx-row { display:flex; align-items:center; gap:10px; background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.tx-ico { width:34px; height:34px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background: var(--surface3); }
+.tx-ico svg { width:16px; height:16px; }
 .tx-ico.pos { color: var(--money); } .tx-ico.neg { color: var(--danger); }
 .tx-main { flex:1; min-width:0; }
-.tx-main b { display:block; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.tx-note { color: var(--text3); font-size: 12.5px; display:block; margin-top:3px; }
-.tx-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0; }
-.tx-amt { font-size:16px; font-weight:800; }
+.tx-main b { display:block; font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tx-note { color: var(--text3); font-size: 11.5px; display:block; margin-top:2px; }
+.tx-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.tx-amt { font-size:14px; font-weight:800; }
 .tx-amt.pos { color: var(--money); } .tx-amt.neg { color: var(--danger); }
-.tx-copy { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--border); color: #D97706; font-size:12px; font-weight:700; border-radius:10px; padding:5px 9px; cursor:pointer; }
-.tx-copy svg { width:13px; height:13px; }
+.tx-copy { display:inline-flex; align-items:center; gap:4px; background:transparent; border:1px solid var(--border); color: #D97706; font-size:10.5px; font-weight:700; border-radius:8px; padding:3px 7px; cursor:pointer; }
+.tx-copy svg { width:11px; height:11px; }
 .tx-copy.done { color: var(--money); }
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
 .modal-overlay.open { display: flex; }
-.modal-sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 24px 24px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
+.modal-sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + var(--safe-bottom)); }
 .modal-sheet h3 { margin: 0 0 14px; }
 .modal-close { float: right; background: none; border: none; color: var(--text3); font-size: 22px; cursor: pointer; }
 </style>
@@ -421,20 +418,5 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="incoming-call.js?v=1"></script>
-<button id="cpThemeToggle" aria-label="Toggle dark mode" style="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);right:14px;z-index:999;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);font-size:16px;line-height:1;">🌙</button>
-<script>(function(){
-  var btn = document.getElementById('cpThemeToggle');
-  if (!btn) return;
-  function isDark(){ return document.documentElement.getAttribute('data-theme') === 'dark'; }
-  function sync(){ btn.textContent = isDark() ? '☀️' : '🌙'; }
-  sync();
-  btn.addEventListener('click', function(){
-    var next = isDark() ? '' : 'dark';
-    if (next) { document.documentElement.setAttribute('data-theme','dark'); }
-    else { document.documentElement.removeAttribute('data-theme'); }
-    try { localStorage.setItem('cp-theme', next || 'light'); } catch(e){}
-    sync();
-  });
-})();</script>
 </body>
 </html>

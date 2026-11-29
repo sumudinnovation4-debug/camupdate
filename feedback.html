@@ -927,6 +927,16 @@ img { max-width: 100%; display: block; }
 .cart-summary-row b { font-size: 18px; }
 
 </style>
+<style id="pb-bar">
+/* ===== Shared page bar: back + logo + Camplugie (same as Wallet) ===== */
+.cp-page-header.pb-bar { justify-content: flex-start; gap: 10px; padding: calc(var(--safe-top) + 10px) 12px 8px; }
+.pb-bar .icon-btn { width: 38px; height: 38px; flex-shrink: 0; }
+.pb-brand { display:flex; align-items:center; gap:8px; margin: 0 auto 0 2px; min-width:0; color: var(--text); }
+.pb-brand img { width:30px; height:30px; border-radius:9px; }
+.pb-brand span { font-family:'Clash Display','Satoshi',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:2px; }
+.pb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
+.pb-title { font-family:'Clash Display','Satoshi',sans-serif; font-size: 22px; font-weight: 800; padding: 14px 16px 0; margin: 0; color: var(--text); }
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
 <meta name="color-scheme" content="dark light">
@@ -941,13 +951,14 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell" style="padding-bottom:30px">
 
-  <header class="cp-page-header">
+  <header class="cp-page-header pb-bar">
     <a class="icon-btn" href="profile.html" aria-label="Back">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </a>
-    <h1>Feedback</h1>
+    <a class="pb-brand" href="home.html" aria-label="Camplugie home"><img src="camplugie-mark.svg" alt="" width="30" height="30"><span>Camplugie<i></i></span></a>
     <span style="width:38px"></span>
   </header>
+  <h1 class="pb-title">Feedback</h1>
 
   <div class="form-wrap" style="padding-bottom:0">
     <h3 style="font-size:15px;margin-bottom:4px">Share your feedback</h3>

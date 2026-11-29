@@ -1201,6 +1201,16 @@ img { max-width: 100%; display: block; }
 .incoming-call .row { display: flex; gap: 60px; margin-top: 46px; }
 
 </style>
+<style id="pb-bar">
+/* ===== Shared page bar: back + logo + Camplugie (same as Wallet) ===== */
+.cp-page-header.pb-bar { justify-content: flex-start; gap: 10px; padding: calc(var(--safe-top) + 10px) 12px 8px; }
+.pb-bar .icon-btn { width: 38px; height: 38px; flex-shrink: 0; }
+.pb-brand { display:flex; align-items:center; gap:8px; margin: 0 auto 0 2px; min-width:0; color: var(--text); }
+.pb-brand img { width:30px; height:30px; border-radius:9px; }
+.pb-brand span { font-family:'Clash Display','Satoshi',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:2px; }
+.pb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
+.pb-title { font-family:'Clash Display','Satoshi',sans-serif; font-size: 22px; font-weight: 800; padding: 14px 16px 0; margin: 0; color: var(--text); }
+</style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1217,13 +1227,14 @@ img { max-width: 100%; display: block; }
 
 <div class="app-shell">
 
-  <header class="cp-page-header">
+  <header class="cp-page-header pb-bar">
     <a class="icon-btn" href="home.html" aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </a>
-    <h1>List something</h1>
+    <a class="pb-brand" href="home.html" aria-label="Camplugie home"><img src="camplugie-mark.svg" alt="" width="30" height="30"><span>Camplugie<i></i></span></a>
     <span style="width:38px"></span>
   </header>
+  <h1 class="pb-title">List something</h1>
 
   <form class="form-wrap" id="listingForm">
     <div class="type-toggle">

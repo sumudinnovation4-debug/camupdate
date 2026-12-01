@@ -16,6 +16,7 @@
 // /api/paystack-refund          -> /api/paystack/refund
 // /api/paystack-resolve-account -> /api/paystack/resolve-account
 // /api/paystack-create-recipient-> /api/paystack/create-recipient
+// (new) full bank list                  /api/paystack/banks
 // (payments.js already updated to call these new paths — nothing else in
 // the frontend called these directly.)
 const handlers = {
@@ -25,6 +26,7 @@ const handlers = {
   refund: require('../_handlers/paystack-refund'),
   'resolve-account': require('../_handlers/paystack-resolve-account'),
   'create-recipient': require('../_handlers/paystack-create-recipient'),
+  banks: require('../_handlers/paystack-banks'),
 };
 
 module.exports = async (req, res) => {

@@ -1,14 +1,19 @@
-// POST /api/paystack-webhook  (set this URL in Paystack: Settings > API Keys & Webhooks)
-// Paystack calls this when a transfer finishes. It is the safety net for
-// instant withdrawals: if Paystack accepted a transfer and later reports it
-// failed or reversed, the money goes back into the user's wallet.
-// Every request is checked against Paystack's signature, so nobody else can
-// call it.
+// POST /api/paystack-webhook
+// Set this URL in Paystack: Settings → API Keys & Webhooks → Live Webhook URL
+//   https://www.camplugie.com/api/paystack-webhook
+//
+// Paystack calls it for two things:
+//   1. charge.success  — a customer's payment went through. This is the safety net for
+//      wallet top-ups and order payments: if the buyer closes the tab or loses signal right
+//      after paying (so the browser never calls /api/paystack/verify), the money is still
+//      credited here.
+//   2. transfer.success / transfer.failed / transfer.reversed — a withdrawal finished. If
+//      Paystack accepted a transfer and later reports it failed or reversed, the money goes
+//      back into the user's wallet.
+// Every request is checked against Paystack's signature, so nobody else can call it.
 const crypto = require('crypto');
 const { supabaseAdmin, adjustWallet, notifySeller } = require('./_lib');
-
-// Paystack signs the raw body, so Vercel must not parse it first.
-module.exports.config = { api: { bodyParser: false } };
+const { applyCharge } = require('./_charge');
 
 function readRaw(req) {
   return new Promise((resolve, reject) => {
@@ -19,29 +24,61 @@ function readRaw(req) {
   });
 }
 
-module.exports = async (req, res) => {
+// Paystack signs the RAW body, so we need the exact bytes. Normally the body parser is off
+// (see `config` at the bottom) and we read the stream. If a platform parsed it anyway, fall
+// back to whatever raw/parsed body is on the request so a misconfiguration can't silently
+// break every webhook.
+async function getRawBody(req) {
+  if (typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody)) return Buffer.from(req.rawBody);
+  if (Buffer.isBuffer(req.body)) return req.body;
+  if (typeof req.body === 'string') return Buffer.from(req.body);
+  if (req.body && typeof req.body === 'object') return Buffer.from(JSON.stringify(req.body));
+  return readRaw(req);
+}
+
+async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const raw = await readRaw(req);
-    const expected = crypto.createHmac('sha512', process.env.PAYSTACK_SECRET_KEY || '').update(raw).digest('hex');
+    const raw = await getRawBody(req);
+    const expected = crypto.createHmac('sha512', String(process.env.PAYSTACK_SECRET_KEY || '').trim()).update(raw).digest('hex');
     const given = String(req.headers['x-paystack-signature'] || '');
     const ok = given.length === expected.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
     if (!ok) return res.status(401).json({ error: 'Invalid signature' });
 
     const event = JSON.parse(raw.toString('utf8'));
     const reference = event?.data?.reference;
+    const sb = supabaseAdmin();
+
+    // ---------------------------------------------------------------- charge.success
+    if (event?.event === 'charge.success') {
+      const d = event.data || {};
+      if (!reference || d.status !== 'success') return res.status(200).json({ ok: true, ignored: true });
+      let meta = d.metadata;
+      if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (_) { meta = null; } }
+      const order_type = meta && meta.order_type;
+      const order_id = meta && meta.order_id;
+      if (!['escrow', 'food', 'wallet_topup'].includes(order_type) || !order_id) {
+        // Not one of ours (or the popup dropped our metadata). The browser's /verify call
+        // still handles it; there is nothing safe to guess here.
+        console.warn('charge.success without usable metadata — ignored:', reference);
+        return res.status(200).json({ ok: true, ignored: true });
+      }
+      const out = await applyCharge(sb, { reference, amountPaid: Number(d.amount), order_type, order_id, actor: null });
+      if (out.status >= 500) return res.status(500).json(out.body); // non-200 makes Paystack retry
+      if (out.status >= 400) console.warn('charge.success not applied:', reference, out.body && out.body.error);
+      return res.status(200).json({ ok: true, ...(out.body || {}) });
+    }
+
+    // ---------------------------------------------------------------- transfer.*
     const isTransferEvent = ['transfer.success', 'transfer.failed', 'transfer.reversed'].includes(event?.event);
     if (!isTransferEvent || !reference || !String(reference).startsWith('wd_')) return res.status(200).json({ ok: true, ignored: true });
 
-    const sb = supabaseAdmin();
     const tag = `[ref:${reference}]`;
     const { data: withdrawal } = await sb.from('wallet_transactions').select('user_id, amount_kobo')
-      .eq('type', 'withdrawal').like('note', `%${tag}%`).maybeSingle();
+      .eq('type', 'withdrawal').like('note', `%${tag}%`).limit(1).maybeSingle();
     if (!withdrawal) return res.status(200).json({ ok: true, ignored: true });
 
-    if (event.event === 'transfer.success') {
-      return res.status(200).json({ ok: true });
-    }
+    if (event.event === 'transfer.success') return res.status(200).json({ ok: true });
 
     // failed / reversed -> give the money back, once
     const { data: alreadyRefunded } = await sb.from('wallet_transactions').select('id')
@@ -49,11 +86,19 @@ module.exports = async (req, res) => {
     if (alreadyRefunded && alreadyRefunded.length) return res.status(200).json({ ok: true, already: true });
 
     const refundKobo = Math.abs(withdrawal.amount_kobo);
-    await adjustWallet(sb, withdrawal.user_id, refundKobo);
-    await sb.from('wallet_transactions').insert({
+    // Write the refund marker FIRST so a retry (or the instant-refund path in wallet-withdraw)
+    // can never credit twice.
+    const { error: markErr } = await sb.from('wallet_transactions').insert({
       user_id: withdrawal.user_id, type: 'refund', amount_kobo: refundKobo,
       note: `Withdrawal of ₦${(refundKobo / 100).toFixed(2)} could not be completed — money returned to your wallet ${tag}`,
     });
+    if (markErr) return res.status(500).json({ error: markErr.message });
+    try {
+      await adjustWallet(sb, withdrawal.user_id, refundKobo);
+    } catch (e) {
+      await sb.from('wallet_transactions').delete().eq('user_id', withdrawal.user_id).eq('type', 'refund').like('note', `%${tag}%`);
+      throw e;
+    }
     await notifySeller(sb, {
       sellerId: withdrawal.user_id, type: 'order', title: 'Withdrawal returned to wallet',
       body: `Your withdrawal of ₦${(refundKobo / 100).toLocaleString('en-NG')} couldn't be completed, so the money is back in your wallet. You can try again.`,
@@ -63,4 +108,10 @@ module.exports = async (req, res) => {
     console.error('paystack-webhook error:', err.message);
     return res.status(500).json({ error: err.message }); // non-200 makes Paystack retry
   }
-};
+}
+
+module.exports = handler;
+// IMPORTANT: this must come AFTER `module.exports = handler`. Setting it before (as this file
+// used to) is wiped out by the assignment above, the body then gets pre-parsed by Vercel, and
+// Paystack's signature can never be verified.
+module.exports.config = { api: { bodyParser: false } };

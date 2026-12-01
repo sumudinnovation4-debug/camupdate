@@ -1,0 +1,96 @@
+// Shared by /api/paystack/verify (the browser calls it right after the Paystack popup closes)
+// and /api/paystack-webhook (Paystack calls it itself on `charge.success`).
+//
+// WHY THIS EXISTS: before, a payment was only recorded if the buyer's browser survived long
+// enough to call /verify. Close the tab, lose signal or let the phone sleep right after paying
+// and Paystack HAD the money while the wallet / order never got it. Now either path can settle
+// the payment, and both are idempotent, so it can never be applied twice.
+const { adjustWallet, finalizeOrderPaid, isAdminUser } = require('./_lib');
+
+/**
+ * @param sb           Supabase admin client
+ * @param reference    Paystack transaction reference
+ * @param amountPaid   kobo, taken from Paystack's own record (never from the client)
+ * @param order_type   'escrow' | 'food' | 'wallet_topup'
+ * @param order_id     order id (or the funding user's id for 'wallet_topup')
+ * @param actor        the signed-in user when called from the browser (ownership is enforced),
+ *                     or null when called from the signature-verified webhook
+ * @returns { status, body } — an HTTP status and JSON body for the caller to send
+ */
+async function applyCharge(sb, { reference, amountPaid, order_type, order_id, actor }) {
+  const usedByOrder = async (exceptId) => {
+    for (const t of ['escrow_orders', 'food_orders']) {
+      let q = sb.from(t).select('id').eq('paystack_reference', reference);
+      if (exceptId) q = q.neq('id', exceptId);
+      const { data: rows } = await q.limit(1);
+      if (rows && rows.length) return true;
+    }
+    return false;
+  };
+
+  // ---- Wallet top-up -------------------------------------------------------------------
+  if (order_type === 'wallet_topup') {
+    const userId = order_id;
+    if (actor && userId !== actor.id) return { status: 403, body: { error: 'You can only top up your own wallet' } };
+    const { data: already } = await sb.from('wallet_transactions').select('id').eq('reference', reference).maybeSingle();
+    if (already) return { status: 200, body: { ok: true, already: true } };
+    if (await usedByOrder(null)) return { status: 400, body: { error: 'This payment has already been used for an order' } };
+
+    // Ledger row FIRST. If two requests race (browser + webhook), the earliest row wins and the
+    // other backs out, so the wallet is credited exactly once.
+    const { data: mine, error: insErr } = await sb.from('wallet_transactions').insert({
+      user_id: userId, type: 'wallet_topup', amount_kobo: amountPaid,
+      note: 'Wallet funded via card/bank transfer', reference,
+    }).select('id, created_at').single();
+    if (insErr) return { status: 500, body: { error: `Could not record top-up: ${insErr.message}` } };
+    const { data: rows } = await sb.from('wallet_transactions').select('id, created_at').eq('reference', reference);
+    const winner = (rows || []).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))[0];
+    if (winner && winner.id !== mine.id) {
+      await sb.from('wallet_transactions').delete().eq('id', mine.id);
+      return { status: 200, body: { ok: true, already: true } };
+    }
+    try {
+      await adjustWallet(sb, userId, amountPaid);
+    } catch (e) {
+      await sb.from('wallet_transactions').delete().eq('id', mine.id);
+      throw e;
+    }
+    return { status: 200, body: { ok: true } };
+  }
+
+  // ---- Escrow / food order -------------------------------------------------------------
+  const table = order_type === 'escrow' ? 'escrow_orders' : 'food_orders';
+  const paidStatus = order_type === 'escrow' ? 'paid_escrow' : 'paid';
+
+  const { data: order, error } = await sb.from(table).select('*').eq('id', order_id).maybeSingle();
+  if (error) return { status: 500, body: { error: `Database error looking up order: ${error.message}` } };
+  if (!order) return { status: 404, body: { error: `Order not found (id ${order_id}) — this usually means the API function's SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY point to a different Supabase project than the one the app writes to.` } };
+  if (actor && order.buyer_id !== actor.id && !(await isAdminUser(sb, actor.id))) {
+    return { status: 403, body: { error: 'This order does not belong to you' } };
+  }
+  if (order.status !== 'awaiting_payment') return { status: 200, body: { ok: true, already: true } };
+  if (amountPaid < order.amount_kobo) return { status: 400, body: { error: 'Amount mismatch' } };
+
+  const usedElsewhere = async () => {
+    if (await usedByOrder(order_id)) return true;
+    const { data: topup } = await sb.from('wallet_transactions').select('id').eq('reference', reference).limit(1);
+    return !!(topup && topup.length);
+  };
+  if (await usedElsewhere()) return { status: 400, body: { error: 'This payment has already been used' } };
+
+  // Claim the order so only one request can mark it paid (and notify / decrement stock once).
+  const { data: claimed } = await sb.from(table).update({
+    status: paidStatus, paystack_reference: reference, updated_at: new Date().toISOString(),
+  }).eq('id', order_id).eq('status', 'awaiting_payment').select('id');
+  if (!claimed || !claimed.length) return { status: 200, body: { ok: true, already: true } };
+
+  if (await usedElsewhere()) {
+    await sb.from(table).update({ status: 'awaiting_payment', paystack_reference: null, updated_at: new Date().toISOString() }).eq('id', order_id);
+    return { status: 400, body: { error: 'This payment has already been used' } };
+  }
+
+  await finalizeOrderPaid(sb, order_type, order);
+  return { status: 200, body: { ok: true } };
+}
+
+module.exports = { applyCharge };

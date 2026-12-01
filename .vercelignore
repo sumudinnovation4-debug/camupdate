@@ -1,0 +1,19 @@
+# Never deploy these to the public website (they are build tools / backups, not site files).
+# native/ holds the Android signing keystore + google-services.json — it must NOT be downloadable.
+native
+.github
+*.zip
+*.sql
+*.jks
+README.md
+README.txt
+patch-html.js
+assetlinks.template.json
+# old copies of server code that live outside /api and were being served as public .js files
+/_lib.js
+/send-push.js
+/notify-call.js
+/notify-message.js
+/notify-group-message.js
+preview.html
+CHANGES.md

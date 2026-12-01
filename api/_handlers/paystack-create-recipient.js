@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
 
     const { account_number, bank_code, bank_name } = req.body || {};
     const missing = [];
-    if (!account_number) missing.push('account_number');
+    if (!account_number || !/^\d{10}$/.test(String(account_number))) missing.push('a valid 10-digit account_number');
     if (!bank_code) missing.push('bank_code');
     if (missing.length) {
       return res.status(400).json({ error: `Missing fields: ${missing.join(', ')}` });
@@ -34,13 +34,14 @@ module.exports = async (req, res) => {
       }),
     });
 
-    await sb.from('payout_recipients').upsert({
+    const { error: saveErr } = await sb.from('payout_recipients').upsert({
       user_id,
       paystack_recipient_code: recipient.data.recipient_code,
       bank_name: bank_name || null,
       account_number,
       account_name,
-    });
+    }, { onConflict: 'user_id' });
+    if (saveErr) return res.status(500).json({ error: `Could not save your bank account: ${saveErr.message}` });
 
     return res.status(200).json({ ok: true, account_name, recipient_code: recipient.data.recipient_code });
   } catch (err) {

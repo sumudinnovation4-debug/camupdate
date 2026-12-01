@@ -122,7 +122,7 @@ button { font-family: inherit; }
 .gc-expand svg { width: 20px; height: 20px; }
 .gc-sound {
   position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 64px); z-index: 90;
-  background: var(--accent); color: #1A1200; border: 0; border-radius: 999px; padding: 11px 18px;
+  background: var(--accent); color: var(--on-accent, #1A1200); border: 0; border-radius: 999px; padding: 11px 18px;
   font: inherit; font-size: 13px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,.45); max-width: calc(100vw - 24px);
 }
 /* Expanded: the stage covers the whole screen (escaping the 480px column) and the
@@ -154,7 +154,7 @@ body.gc-expanded.gc-ui-hidden .gc-controls, body.gc-expanded.gc-ui-hidden .gc-ex
 .gc-ctl:active { transform: scale(.92); }
 .gc-ctl svg { width: clamp(17px, 5.2vw, 21px); height: clamp(17px, 5.2vw, 21px); }
 .gc-ctl.off { background: #fff; color: var(--brand-dark); }
-.gc-ctl.on { background: var(--accent); color: #1A1200; }
+.gc-ctl.on { background: var(--accent); color: var(--on-accent, #1A1200); }
 .gc-ctl.end { background: var(--danger); }
 .gc-ctl[disabled] { opacity: .38; cursor: not-allowed; }
 .gc-ctl .lbl { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--text3); font-weight: 700; white-space: nowrap; }

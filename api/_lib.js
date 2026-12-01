@@ -39,19 +39,57 @@ function supabaseAdmin() {
 }
 
 async function paystack(path, options = {}) {
-  const res = await fetch(`${PAYSTACK_BASE}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
-  const data = await res.json();
-  if (!res.ok || data.status === false) {
-    throw new Error(data.message || `Paystack error on ${path}`);
+  let res;
+  try {
+    res = await fetch(`${PAYSTACK_BASE}${path}`, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${String(process.env.PAYSTACK_SECRET_KEY || '').trim()}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+  } catch (netErr) {
+    // No answer from Paystack at all (timeout / DNS / connection reset). We do NOT know whether
+    // the request was processed, so callers that move money must check before assuming failure.
+    throw Object.assign(new Error(`Could not reach Paystack: ${netErr.message}`), { network: true });
+  }
+  let data = null;
+  try { data = await res.json(); } catch (_) { /* non-JSON body */ }
+  if (!res.ok || !data || data.status === false) {
+    throw Object.assign(new Error((data && data.message) || `Paystack error on ${path} (HTTP ${res.status})`), {
+      httpStatus: res.status, paystackMessage: (data && data.message) || null,
+    });
   }
   return data;
+}
+
+// Turns Paystack's raw error text into (a) a stable code the frontend/admin can act on and
+// (b) a message that is safe to show to a normal user. The RAW text is never sent to students —
+// it is logged, and shown to admins only — but the real cause is no longer hidden behind a
+// generic "try again later".
+function describePaystackError(raw) {
+  const m = String(raw || '');
+  const rules = [
+    ['starter_business', /starter business|third[- ]party payouts?|only available to registered/i,
+      'Withdrawals are temporarily unavailable. Our team has been alerted — please try again later.'],
+    ['dormant', /dormant|inactive|not (yet )?activated|account is (locked|suspended|restricted)/i,
+      'Withdrawals are temporarily unavailable. Our team has been alerted — please try again later.'],
+    ['balance', /balance is not enough|insufficient (paystack )?balance|not enough (funds|balance)|insufficient funds/i,
+      'Withdrawals are temporarily delayed while we top up our payout balance. Your money is safe — please try again in a few hours.'],
+    ['otp', /\botp\b|transfer confirmation|finalize/i,
+      'Withdrawals are temporarily unavailable. Our team has been alerted — please try again later.'],
+    ['ip_blocked', /ip address|whitelist|not allowed to access|ip is not/i,
+      'Withdrawals are temporarily unavailable. Our team has been alerted — please try again later.'],
+    ['bad_key', /invalid key|invalid api key|unauthori[sz]ed|no active key/i,
+      'Withdrawals are temporarily unavailable. Our team has been alerted — please try again later.'],
+    ['bad_account', /invalid account|account number|bank code|recipient|watchlist|account (has been )?closed/i,
+      'Your saved bank account was rejected by the bank. Please re-add your bank account in Wallet → Bank and try again.'],
+    ['rate_limit', /too many requests|rate limit/i,
+      'Too many requests — please wait a minute and try again.'],
+  ];
+  for (const [code, re, message] of rules) if (re.test(m)) return { code, message };
+  return { code: 'unknown', message: 'We couldn\u2019t send your withdrawal right now. Your money is safe and back in your wallet \u2014 please try again in a few minutes.' };
 }
 
 function computeCommission(amountKobo) {
@@ -390,4 +428,4 @@ async function adjustWallet(sb, userId, delta) {
   throw new Error('Your wallet is busy — please try again in a moment.');
 }
 
-module.exports = { adjustWallet, supabaseAdmin, paystack, computeCommission, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };
+module.exports = { adjustWallet, supabaseAdmin, paystack, describePaystackError, computeCommission, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };

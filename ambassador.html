@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>(function(){try{var t=localStorage.getItem('cp-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<script src="theme.js?v=1"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Ambassador</title>
@@ -182,7 +182,7 @@ img { max-width: 100%; display: block; }
   white-space: nowrap;
   transition: background .15s, color .15s, border-color .15s;
 }
-.cp-chip.active { background: var(--accent); color: #1A1200; border-color: var(--accent); }
+.cp-chip.active { background: var(--accent); color: var(--on-accent, #1A1200); border-color: var(--accent); }
 
 /* ===== Promo banner ===== */
 .cp-promo {
@@ -346,7 +346,7 @@ img { max-width: 100%; display: block; }
 .cp-nav-fab {
   width: 46px; height: 46px; border-radius: 14px;
   background: var(--accent);
-  color: #1A1200;
+  color: var(--on-accent, #1A1200);
   display: flex; align-items: center; justify-content: center;
   margin-top: -18px;
   box-shadow: 0 8px 20px rgba(251,191,36,0.4);
@@ -408,7 +408,7 @@ img { max-width: 100%; display: block; }
 .cp-fab {
   position: fixed; right: 20px; bottom: calc(var(--bottom-h) + var(--safe-bottom) + 16px);
   width: 52px; height: 52px; border-radius: 16px;
-  background: var(--accent); color: #1A1200;
+  background: var(--accent); color: var(--on-accent, #1A1200);
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 10px 24px rgba(251,191,36,0.4);
   border: none; cursor: pointer; z-index: 25;
@@ -437,7 +437,7 @@ img { max-width: 100%; display: block; }
 }
 .chat-unread {
   min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
-  background: var(--accent); color: #1A1200;
+  background: var(--accent); color: var(--on-accent, #1A1200);
   font-size: 10.5px; font-weight: 800;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
@@ -505,7 +505,7 @@ img { max-width: 100%; display: block; }
   cursor: pointer;
 }
 .upload-box svg { width: 26px; height: 26px; margin: 0 auto 8px; }
-.form-submit { width: 100%; background: var(--accent); color: #1A1200; border: none; border-radius: var(--radius-sm); padding: 15px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+.form-submit { width: 100%; background: var(--accent); color: var(--on-accent, #1A1200); border: none; border-radius: var(--radius-sm); padding: 15px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 6px; }
 
 /* ===== Auth ===== */
 .auth-shell { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: calc(var(--safe-top) + 32px) 24px 32px; display: flex; flex-direction: column; }
@@ -850,7 +850,7 @@ img { max-width: 100%; display: block; }
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 480px; display: flex; gap: 8px; align-items: center;
   padding: 10px 12px calc(10px + var(--safe-bottom));
-  background: rgba(18,16,29,0.94); backdrop-filter: blur(14px); border-top: 1px solid var(--border);
+  background: var(--glass-strong); backdrop-filter: blur(14px); border-top: 1px solid var(--border);
 }
 .thread-composer input {
   flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px;
@@ -890,6 +890,7 @@ img { max-width: 100%; display: block; }
 <meta name="apple-mobile-web-app-title" content="Camplugie">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
 
@@ -1205,20 +1206,5 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="incoming-call.js?v=1"></script>
-<button id="cpThemeToggle" aria-label="Toggle dark mode" style="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);right:14px;z-index:999;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);font-size:16px;line-height:1;">🌙</button>
-<script>(function(){
-  var btn = document.getElementById('cpThemeToggle');
-  if (!btn) return;
-  function isDark(){ return document.documentElement.getAttribute('data-theme') === 'dark'; }
-  function sync(){ btn.textContent = isDark() ? '☀️' : '🌙'; }
-  sync();
-  btn.addEventListener('click', function(){
-    var next = isDark() ? '' : 'dark';
-    if (next) { document.documentElement.setAttribute('data-theme','dark'); }
-    else { document.documentElement.removeAttribute('data-theme'); }
-    try { localStorage.setItem('cp-theme', next || 'light'); } catch(e){}
-    sync();
-  });
-})();</script>
 </body>
 </html>

@@ -10,7 +10,7 @@
 // rejects the transfer the wallet is refunded on the spot, and if Paystack
 // reports a failure later the webhook (api/paystack-webhook.js) refunds it.
 const crypto = require('crypto');
-const { paystack, supabaseAdmin, computeCommission, setCors, requireUser, adjustWallet, notifySeller } = require('../_lib');
+const { paystack, supabaseAdmin, computeCommission, setCors, requireUser, isAdminUser, adjustWallet, notifySeller, describePaystackError } = require('../_lib');
 
 const FAILED_STATUSES = ['failed', 'rejected', 'blocked', 'otp', 'abandoned', 'reversed', 'cancelled'];
 
@@ -49,17 +49,34 @@ module.exports = async (req, res) => {
       note: `Withdrew ₦${(amount_kobo / 100).toFixed(2)}, paid out ₦${(payout / 100).toFixed(2)} after 5% commission ${tag}`,
     });
 
+    // Gives the money back to the wallet — but only ONCE, even if the webhook (or a second
+    // request) gets there at the same moment: the refund marker row is written first.
     const refundWallet = async (why) => {
       try {
-        await adjustWallet(sb, user_id, amount_kobo);
-        await sb.from('wallet_transactions').insert({
+        const { data: done } = await sb.from('wallet_transactions').select('id')
+          .eq('type', 'refund').eq('user_id', user_id).like('note', `%${tag}%`).limit(1);
+        if (done && done.length) return;
+        const { error: markErr } = await sb.from('wallet_transactions').insert({
           user_id, type: 'refund', amount_kobo,
           note: `Withdrawal of ₦${(amount_kobo / 100).toFixed(2)} could not be completed — money returned to your wallet ${tag}`,
         });
+        if (markErr) throw new Error(markErr.message);
+        try { await adjustWallet(sb, user_id, amount_kobo); }
+        catch (e) { await sb.from('wallet_transactions').delete().eq('user_id', user_id).eq('type', 'refund').like('note', `%${tag}%`); throw e; }
       } catch (e) {
         console.error('CRITICAL: could not refund wallet after failed withdrawal', reference, e.message);
       }
       console.error('Withdrawal failed:', reference, why);
+    };
+
+    // The real Paystack reason is logged (Vercel → Logs) and shown to ADMINS only; students get
+    // a clear message plus a stable `code` instead of one generic sentence for every cause.
+    const fail = async (rawReason, httpStatus = 502) => {
+      await refundWallet(rawReason);
+      const { code, message } = describePaystackError(rawReason);
+      const body = { error: message, code, refunded: true };
+      try { if (await isAdminUser(sb, user_id)) body.detail = String(rawReason).slice(0, 300); } catch (_) {}
+      return res.status(httpStatus).json(body);
     };
 
     // 2) Send the money to the bank right now.
@@ -74,14 +91,33 @@ module.exports = async (req, res) => {
         }),
       });
     } catch (err) {
-      await refundWallet(err.message);
-      return res.status(502).json({ error: 'We couldn\u2019t send your withdrawal right now. Your money is safe and back in your wallet — please try again in a few minutes.' });
+      if (err.network) {
+        // No answer from Paystack: the transfer MAY have been created. Ask Paystack by our own
+        // reference before giving the money back — otherwise a timeout could pay the user twice.
+        try {
+          const check = await paystack(`/transfer/verify/${encodeURIComponent(reference)}`);
+          const st = String(check.data?.status || '').toLowerCase();
+          if (st && !FAILED_STATUSES.includes(st)) {
+            return res.status(200).json({ ok: true, status: st === 'success' ? 'success' : 'pending', payout_kobo: payout, commission_kobo: commission, reference });
+          }
+        } catch (verifyErr) {
+          if (verifyErr.network || !/not found|no transfer/i.test(verifyErr.message || '')) {
+            // Still can't tell. Leave the wallet debited; the Paystack webhook refunds it if the
+            // transfer turns out to have failed. Better a short wait than a double payout.
+            console.error('Withdrawal outcome unknown, left pending:', reference, verifyErr.message);
+            return res.status(202).json({ ok: true, status: 'pending', payout_kobo: payout, commission_kobo: commission, reference });
+          }
+        }
+      }
+      return fail(err.message);
     }
 
     const status = String(transfer.data?.status || '').toLowerCase();
     if (FAILED_STATUSES.includes(status)) {
-      await refundWallet(`Paystack status: ${status}`);
-      return res.status(502).json({ error: 'We couldn\u2019t send your withdrawal right now. Your money is safe and back in your wallet — please try again in a few minutes.' });
+      // 'otp' = Paystack is holding the transfer waiting for a confirmation code, because
+      // "Confirm transfers before sending" is ON in the dashboard. API payouts can never be
+      // approved by a person, so treat it as a failure and tell the admin what to switch off.
+      return fail(status === 'otp' ? 'Paystack transfer is waiting for OTP confirmation (transfer approval is switched on)' : `Paystack status: ${status}`);
     }
 
     if (status === 'success') {
@@ -95,6 +131,6 @@ module.exports = async (req, res) => {
     });
   } catch (err) {
     console.error('wallet-withdraw error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Something went wrong while processing your withdrawal. Please check your wallet and try again.' });
   }
 };

@@ -27,7 +27,7 @@ window.CPPay = (function () {
       // last deploy include the /api folder? check Vercel's function logs.
       throw new Error(`Server didn't return a valid response from /api/${path} (status ${r.status}). The API function likely isn't deployed or crashed before running — check Vercel's deployment logs.`);
     }
-    if (!r.ok) throw new Error(data.error || 'Request failed');
+    if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.detail = data.detail; throw e; }
     return data;
   }
 
@@ -45,6 +45,9 @@ window.CPPay = (function () {
         email,
         amount: amountKobo,
         ref: init.reference,
+        // Re-state what we are paying for so Paystack's webhook (charge.success) can credit the
+        // wallet / order even if this browser tab dies before the verify call below.
+        metadata: { order_type: orderType, order_id: orderId },
         onClose: () => reject(new Error('Payment window closed')),
         // NOTE: this must be a plain function, not `async`. Paystack's inline.js
         // rejects async functions here with "Attribute callback must be a valid
@@ -174,6 +177,10 @@ window.CPPay = (function () {
   async function resolveAccount(accountNumber, bankCode) {
     return post('paystack/resolve-account', { account_number: accountNumber, bank_code: bankCode });
   }
+  async function listBanks() {
+    const r = await post('paystack/banks', {});
+    return r.banks || [];
+  }
   async function saveBankAccount({ userId, accountNumber, bankCode, bankName }) {
     return post('paystack/create-recipient', { user_id: userId, account_number: accountNumber, bank_code: bankCode, bank_name: bankName });
   }
@@ -213,7 +220,7 @@ window.CPPay = (function () {
     payEscrowOrder, confirmReceived, cancelAndRefundEscrow, swiftAutoRelease,
     payFoodOrder, releaseFoodOrder, cancelAndRefundFood,
     payWithWallet, chooseAndPay,
-    resolveAccount, saveBankAccount,
+    resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, p2pSend, withdraw, getTransactions,
   };
 })();

@@ -1,0 +1,38 @@
+/* Camplugie shared theme tokens — loaded LAST on every page so all pages use the same palette.
+   (Pages used to each carry their own slightly different copy, which is why some looked
+   different from others.) */
+:root {
+  /* Android app: Capacitor reports the status-bar height through --safe-area-inset-* because
+     env() is 0 in older WebViews. Use whichever is larger so headers never slide under the clock. */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --brand: #7C3AED; --brand-dark: #5B21B6; --brand-soft: rgba(124,58,237,0.10);
+  --accent: #B45309; --accent-soft: rgba(180,83,9,0.10);
+  --money: #059669; --danger: #E11D48;
+  --bg: #FAFAFC;
+  --bg-gradient: radial-gradient(circle at 20% -10%, rgba(124,58,237,0.07), transparent 40%), linear-gradient(180deg, #FFFFFF 0%, #FAFAFC 100%);
+  --surface: #FFFFFF; --surface2: #F4F3F8; --surface3: #ECEAF3;
+  --border: rgba(20,10,40,0.09);
+  --text: #16121F; --text2: #4B455C; --text3: #7A7390;
+  --shadow: 0 10px 26px rgba(20,10,40,0.08); --shadow-lg: 0 24px 60px rgba(20,10,40,0.14);
+  --glass: rgba(255,255,255,0.88); --glass-strong: rgba(255,255,255,0.94);
+  --on-accent: #FFFFFF; /* text on amber/brown buttons & chips (dark text on #B45309 was unreadable) */
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #A78BFA; --brand-dark: #7C3AED; --brand-soft: rgba(167,139,250,0.14);
+  --accent: #FBBF24; --accent-soft: rgba(251,191,36,0.14);
+  --money: #34D399; --danger: #FB7185;
+  --bg: #090714;
+  --bg-gradient: radial-gradient(circle at 20% -10%, rgba(124,58,237,0.34), transparent 36%), linear-gradient(180deg, #0E0A1D 0%, #090714 100%);
+  --surface: #12101D; --surface2: #1A1729; --surface3: #242039;
+  --border: rgba(255,255,255,0.10);
+  --text: #F8F6FF; --text2: #C9C3DE; --text3: #8D86AA;
+  --shadow: 0 14px 38px rgba(0,0,0,0.28); --shadow-lg: 0 24px 80px rgba(0,0,0,0.48);
+  --glass: rgba(9,7,20,0.88); --glass-strong: rgba(18,16,29,0.92);
+  --on-accent: #1A1200;
+}
+html { background: var(--bg); }

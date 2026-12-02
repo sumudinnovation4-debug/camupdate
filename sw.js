@@ -12,13 +12,13 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v10';
+const VERSION = 'camplugie-v11';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
   '/groups.html', '/call.html', '/wallet.html', '/orders.html', '/cart.html',
   '/listing.html', '/swift.html', '/settings.html', '/offline.html',
-  '/style.css', '/theme.css', '/theme.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
+  '/style.css', '/theme.css', '/theme.js', '/snap.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
   '/manifest.webmanifest', '/pwa.js', '/download.html', '/privacy-policy.html',
   '/favicon.ico',
   '/icons/icon-96.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',
@@ -30,6 +30,20 @@ const IMG_CACHE = 'cp-img-v1';
 const MAX_DATA = 500;               // saved responses kept (oldest dropped first)
 const MAX_IMG = 300;
 const SLOW_MS = 6000;               // if the network takes longer than this and we have a saved copy, show it
+// Libraries loaded from a CDN. Without a saved copy, opening the app with no signal leaves the page
+// with no Supabase client at all (blank screen). Saved copy first, refreshed quietly.
+const LIB_URLS = [/^https:\/\/cdn\.jsdelivr\.net\/npm\//, /^https:\/\/unpkg\.com\//];
+const LIB_CACHE = 'cp-lib-v1';
+const PRECACHE_LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
+async function libFetch(event) {
+  const req = event.request;
+  const cache = await caches.open(LIB_CACHE);
+  const hit = await cache.match(req.url);
+  const refresh = fetch(req).then((res) => { if (res && (res.ok || res.type === 'opaque')) cache.put(req.url, res.clone()).catch(() => {}); return res; });
+  if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
+  return refresh;
+}
+
 const NEVER_SAVE_TABLES = ['payout_recipients'];   // bank details are never kept on the device
 const IMG_HOSTS = [/\.cloudinary\.com$/, /\.supabase\.co$/, /^lh\d+\.googleusercontent\.com$/];
 let putCount = 0;
@@ -99,6 +113,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(VERSION)
       .then(c => Promise.allSettled(SHELL.map(u => c.add(u)))) // one 404 must not abort install
+      .then(() => caches.open(LIB_CACHE).then(lc => Promise.allSettled(PRECACHE_LIBS.map(u =>
+        fetch(u, { mode: 'no-cors' }).then(r => lc.put(u, r)))))) 
       .then(() => self.skipWaiting())
   );
 });
@@ -106,7 +122,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'cp-push-log' && k !== DATA_CACHE && k !== IMG_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'cp-push-log' && k !== DATA_CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -120,20 +136,26 @@ self.addEventListener('fetch', (event) => {
   if (req.destination === 'image' && IMG_HOSTS.some(r => r.test(url.hostname)) && !/\/auth\/v1\//.test(url.pathname)) {
     event.respondWith(imageFetch(event)); return;                                          // offline mode: photos
   }
+  if (LIB_URLS.some(r => r.test(url.href))) { event.respondWith(libFetch(event)); return; }   // CDN libraries
   if (NEVER_CACHE.some(p => url.href.includes(p))) return;          // straight to network
   if (url.origin !== self.location.origin) return;                   // don't cache CDNs' opaque responses
 
-  // Navigations: network first so students always get the latest build.
+  // Navigations: WhatsApp-style — open the saved page INSTANTLY (even on a weak signal), and
+  // refresh it from the network in the background so the NEXT open has the latest build.
+  // One copy per page (ignoring ?id=… etc.) because every listing/chat uses the same page file.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(VERSION).then(c => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then(r => r || caches.match('/offline.html')))
-    );
+    event.respondWith((async () => {
+      const key = new Request(url.origin + url.pathname);
+      const cache = await caches.open(VERSION);
+      const cached = await cache.match(key);
+      const refresh = fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
+        return res;
+      });
+      if (cached) { event.waitUntil(refresh.catch(() => {})); return cached; }
+      try { return await refresh; }
+      catch (_) { return (await caches.match('/offline.html')) || Response.error(); }
+    })());
     return;
   }
 

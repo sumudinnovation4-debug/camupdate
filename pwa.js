@@ -146,6 +146,7 @@
     if (splashEl) return;
     if (!force) {
       if (has(NO_SPLASH) || sess('cp_splash') || /[?&]nosplash\b/.test(location.search)) return;
+      if (window.CPSnap && window.CPSnap.hasSaved) return;   // WhatsApp-style: show the last screen instead of the logo splash
     }
     addStyle('cps-css', SPLASH_CSS);
     splashEl = doc.createElement('div');
@@ -894,6 +895,7 @@
     return null;
   }
   function clearOffline() {
+    try { if (window.CPSnap) window.CPSnap.clearAll(); } catch (e) {}   // saved last-screens too
     try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('CP_CLEAR_OFFLINE'); } catch (e) {}
     return Promise.resolve();
   }

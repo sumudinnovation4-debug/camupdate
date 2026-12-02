@@ -21,3 +21,10 @@
 - Removed: about.html, contact.html (GLC Foundation pages that don't belong here), settings-1.html (stale duplicate).
 - .vercelignore (new) — keeps native/ (signing keystore), .github, zips, .sql and old server copies from being publicly downloadable.
 - sw.js cache bumped to v10.
+
+## Instant start, WhatsApp-style (second pass)
+- snap.js (new, loaded on every page) — saves the finished screen of Home, Market, Yard, Chats, Profile, Wallet, Orders, Cart, Groups, chat threads, Listing and Settings on the phone, per signed-in user. Next open paints that screen in the first frame (~0.1s), the live page loads underneath, and the saved screen fades out when fresh data is in (max 8s). Wiped on sign-out.
+- The logo launch splash (pwa.js) is skipped whenever a saved screen exists; it only plays the very first time.
+- Session guard: if the login token can't be refreshed because of no/poor signal, the user stays signed in instead of being sent to the login page. A truly revoked login still goes to login.
+- sw.js (v11) — pages now open from the saved copy instantly and refresh in the background; the Supabase library from the CDN is saved so a cold start with no signal doesn't give a blank page.
+- Opening camplugie.com while signed in goes straight to the app.

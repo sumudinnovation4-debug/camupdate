@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="theme.js?v=1"></script>
+<script src="snap.js?v=1"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camplugie — Settings</title>
@@ -991,6 +992,7 @@ const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
 
 window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.CPSession && window.CPSession.harden(window.sb);  // offline/slow start must not look like "signed out"
 
 // Shared select strings — mirrors src/lib/listings.js and src/lib/posts.js
 window.CP = window.CP || {};

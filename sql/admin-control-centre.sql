@@ -38,8 +38,24 @@ insert into public.app_settings (key, value) values
   ('min_withdrawal_naira', '100'::jsonb)
 on conflict (key) do nothing;
 
--- 4) Reports: give the moderation queue a status ------------------------------------------
+-- 4) Reports (the app's "Report user" button writes here; the table did not exist before)
+create table if not exists public.reports (
+  id               uuid primary key default gen_random_uuid(),
+  reporter_id      uuid references auth.users(id) on delete set null,
+  reported_user_id uuid references auth.users(id) on delete set null,
+  conversation_id  text,
+  reason           text not null,
+  status           text not null default 'open',
+  resolved_by      uuid,
+  resolved_at      timestamptz,
+  resolution_note  text,
+  created_at       timestamptz not null default now()
+);
 alter table public.reports add column if not exists status text not null default 'open';
 alter table public.reports add column if not exists resolved_by uuid;
 alter table public.reports add column if not exists resolved_at timestamptz;
 alter table public.reports add column if not exists resolution_note text;
+alter table public.reports enable row level security;
+drop policy if exists "users can file reports" on public.reports;
+create policy "users can file reports" on public.reports
+  for insert to authenticated with check (reporter_id = auth.uid());

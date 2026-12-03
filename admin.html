@@ -1847,7 +1847,7 @@ document.addEventListener('cp-ready', (e) => {
 
   document.getElementById('adminApp').style.display = 'block';
   try {
-    if (profile && profile.is_super_admin && !document.getElementById('ccLink')) {
+    if (profile && (profile.is_super_admin || profile.is_admin) && !document.getElementById('ccLink')) {
       const a = document.createElement('a'); a.id = 'ccLink'; a.href = 'console.html';
       a.textContent = 'Open Control Centre →';
       a.style.cssText = 'display:block;margin:0 16px 14px;padding:12px 14px;border-radius:12px;background:var(--accent,#6c5ce7);color:var(--on-accent,#fff);font-weight:700;text-decoration:none;text-align:center';

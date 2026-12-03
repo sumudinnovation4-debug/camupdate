@@ -28,3 +28,10 @@
 - Session guard: if the login token can't be refreshed because of no/poor signal, the user stays signed in instead of being sent to the login page. A truly revoked login still goes to login.
 - sw.js (v11) — pages now open from the saved copy instantly and refresh in the background; the Supabase library from the CDN is saved so a cold start with no signal doesn't give a blank page.
 - Opening camplugie.com while signed in goes straight to the app.
+
+## Round 3 — Control Centre (super admin)
+- `console.html`: platform-wide control centre (overview analytics, users, orders, money/Paystack, moderation, broadcast, settings, audit log, CSV export). Reachable from `admin.html` for super admins.
+- `api/admin/[action].js` → `api/_handlers/admin-api.js`: all actions run on the server; super-admin only; every change is written to `admin_audit_log`. No new Vercel function beyond the one router (10 of 12 used).
+- `sql/admin-control-centre.sql`: run once in Supabase. Makes kamaldeenmuhammad11@gmail.com super admin; adds audit log, settings, report status.
+- `wallet-withdraw.js` now honours the "withdrawals enabled" switch and minimum withdrawal.
+- Optional env: `SUPER_ADMIN_EMAILS` (comma-separated) as a fallback super-admin list.

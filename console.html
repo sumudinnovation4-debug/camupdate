@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="theme.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Camplugie — Control Centre</title>
+<style>
+:root{--c-bg:var(--bg,#0b0d12);--c-sf:var(--surface,#151922);--c-tx:var(--text,#eef0f5);--c-bd:var(--border,rgba(255,255,255,.12));--c-ac:var(--accent,#6c5ce7);--c-on:var(--on-accent,#fff);--c-mu:color-mix(in srgb,var(--c-tx) 60%,transparent);--bad:#e5484d;--ok:#2fb344;--warn:#f59f00}
+*{box-sizing:border-box}body{margin:0;background:var(--c-bg);color:var(--c-tx);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:var(--glass,var(--c-sf));color:var(--c-tx);border-bottom:1px solid var(--c-bd);backdrop-filter:blur(10px)}
+.top h1{font-size:17px;margin:0;flex:1}.top a{color:var(--c-ac);text-decoration:none;font-weight:600}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--c-ac);color:var(--c-on);font-weight:700}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--c-bd);scrollbar-width:none}
+nav button{flex:none;border:1px solid var(--c-bd);background:var(--c-sf);color:var(--c-tx);padding:8px 14px;border-radius:99px;font-weight:600;cursor:pointer}
+nav button.on{background:var(--c-ac);color:var(--c-on);border-color:transparent}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.card{background:var(--c-sf);border:1px solid var(--c-bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid .card{margin:0}.k{color:var(--c-mu);font-size:12px}.v{font-size:22px;font-weight:800;margin-top:2px}
+h2{font-size:16px;margin:18px 0 8px}
+input,select,textarea,button.b{font:inherit;color:var(--c-tx);background:var(--c-bg);border:1px solid var(--c-bd);border-radius:10px;padding:9px 11px}
+textarea{width:100%;min-height:80px}input.w{width:100%}
+button.b{cursor:pointer;font-weight:700;background:var(--c-ac);color:var(--c-on);border-color:transparent}
+button.b.g{background:var(--c-sf);color:var(--c-tx);border-color:var(--c-bd)}button.b.d{background:var(--bad);color:#fff}button.b.s{padding:5px 10px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tw{overflow-x:auto;border:1px solid var(--c-bd);border-radius:14px;background:var(--c-sf)}
+table{border-collapse:collapse;width:100%;min-width:640px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--c-bd);vertical-align:top}
+th{color:var(--c-mu);font-size:12px;font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid var(--c-bd);margin-right:4px}
+.tag.bad{color:var(--bad);border-color:var(--bad)}.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.warn{color:var(--warn);border-color:var(--warn)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:90px}.bars i{flex:1;background:var(--c-ac);border-radius:3px 3px 0 0;min-height:2px;opacity:.9}
+.mu{color:var(--c-mu)}.err{color:var(--bad);padding:12px}.pg{display:flex;gap:8px;align-items:center;margin-top:10px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modal .box{background:var(--c-sf);border:1px solid var(--c-bd);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--c-tx);color:var(--c-bg);padding:10px 16px;border-radius:99px;font-weight:600;display:none;z-index:60;max-width:90vw}
+#gate{padding:40px 16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">←</a><h1>Control Centre</h1><span class="badge" id="who">…</span></div>
+<div id="gate">Checking your access…</div>
+<div id="app" style="display:none">
+<nav id="nav"></nav>
+<main id="view"></main>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js?v=3"></script>
+<script>
+window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.CPSession && window.CPSession.harden && window.CPSession.harden(window.sb);
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const naira = (k) => '₦' + ((k || 0) / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+const when = (t) => t ? new Date(t).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+let ME = null, TAB = 'overview';
+const state = { users: { page: 0, q: '', filter: '' }, orders: { page: 0, kind: 'escrow', status: 'all' }, tx: { page: 0, type: 'all' }, content: { page: 0, kind: 'posts', q: '' }, audit: { page: 0 }, reports: { status: 'open' } };
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 3200); }
+async function api(action, body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = 'auth.html'; throw new Error('Not signed in'); }
+  const r = await fetch('/api/admin/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body || {}) });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').style.display = 'flex'; }
+function closeModal() { $('#modal').style.display = 'none'; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+function csv(name, rows) {
+  if (!rows.length) return toast('Nothing to export');
+  const cols = Object.keys(rows[0]);
+  const cell = (v) => { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  const body = [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' })); a.download = name + '-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
+async function guard(fn) { try { return await fn(); } catch (e) { toast(e.message); } }
+function pager(st, total, size, rerender) {
+  const last = Math.max(0, Math.ceil((total || 0) / size) - 1);
+  return `<div class="pg"><button class="b g s" ${st.page <= 0 ? 'disabled' : ''} data-pg="-1">Prev</button><span class="mu">Page ${st.page + 1} of ${last + 1} · ${total ?? 0} total</span><button class="b g s" ${st.page >= last ? 'disabled' : ''} data-pg="1">Next</button></div>`;
+}
+function bindPager(st, rerender) { document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { st.page += +b.dataset.pg; rerender(); }); }
+
+const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
+const SUPER_ONLY = new Set(['money', 'broadcast', 'settings', 'audit']);
+function drawNav() {
+  $('#nav').innerHTML = TABS.filter(t => ME.super || !SUPER_ONLY.has(t[0])).map(t => `<button class="${t[0] === TAB ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { TAB = b.dataset.t; drawNav(); render(); });
+}
+function render() {
+  $('#view').innerHTML = '<p class="mu">Loading…</p>';
+  ({ overview: vOverview, users: vUsers, orders: vOrders, money: vMoney, moderation: vMod, broadcast: vBroadcast, settings: vSettings, audit: vAudit })[TAB]().catch(e => { $('#view').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+}
+
+// ---------------------------------------------------------------- overview
+async function vOverview() {
+  const d = await api('overview'), c = d.counts;
+  const stat = (k, v, sub) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="k">${sub}</div>` : ''}</div>`;
+  const bars = (arr, fmt) => { const m = Math.max(1, ...arr); return `<div class="bars">${arr.map((v, i) => `<i style="height:${Math.max(2, v / m * 100)}%" title="${esc(d.series.days[i])}: ${esc(fmt ? fmt(v) : v)}"></i>`).join('')}</div>`; };
+  let money = '';
+  if (ME.super) {
+    const pb = (d.paystack_balance || []).map(b => naira(b.balance_kobo)).join(', ') || (d.paystack_error ? 'unavailable' : '—');
+    const owed = d.wallets ? d.wallets.owed_kobo : 0;
+    const ok = d.paystack_balance && d.paystack_balance[0] && d.paystack_balance[0].balance_kobo >= owed;
+    money = `<h2>Money</h2><div class="grid">${stat('Owed to users (wallets)', naira(owed), (d.wallets?.count || 0) + ' wallets')}${stat('Paystack balance', esc(pb), d.paystack_error ? esc(d.paystack_error) : (ok ? '<span class="tag ok">covers wallets</span>' : '<span class="tag warn">below wallet total</span>'))}</div>`;
+  }
+  $('#view').innerHTML = `<div class="grid">
+    ${stat('Users', c.users ?? '—', '+' + (c.users7 ?? 0) + ' this week')}${stat('Paid orders', c.paidOrders, c.orders + ' total' + (d.ordersCapped ? ' (latest 5,000 each)' : ''))}
+    ${stat('Sales volume', naira(d.gmv_kobo))}${stat('Commission (5%)', naira(d.commission_kobo))}
+    ${stat('Live listings', c.listings ?? '—')}${stat('Posts', c.posts ?? '—')}${stat('Banned', c.banned ?? '—')}
+    ${stat('Open reports', c.reportsOpen ?? '—')}${stat('Open disputes', c.disputesOpen ?? '—')}${stat('Pending ambassadors', c.ambPending ?? '—')}${stat('Pending runners', c.runnersPending ?? '—')}</div>
+    <div class="card"><div class="k">Orders per day (14 days)</div>${bars(d.series.orders)}</div>
+    <div class="card"><div class="k">Sales per day</div>${bars(d.series.gmv_kobo, naira)}</div>
+    <div class="card"><div class="k">New users per day</div>${bars(d.series.users)}</div>${money}
+    <p class="mu">University-level tools (ambassadors, runners, disputes, feedback): <a href="admin.html" style="color:var(--c-ac)">open the campus admin</a>.</p>`;
+}
+
+// ---------------------------------------------------------------- users
+async function vUsers() {
+  const st = state.users;
+  $('#view').innerHTML = `<div class="row"><input id="uq" class="w" style="flex:1;min-width:180px" placeholder="Search name, username or email" value="${esc(st.q)}"><select id="uf"><option value="">All</option><option value="banned">Banned</option><option value="admins">Admins</option><option value="verified">Verified</option></select><button class="b" id="ugo">Search</button><button class="b g" id="uex">Export CSV</button></div><div id="ures"><p class="mu">Loading…</p></div>`;
+  $('#uf').value = st.filter;
+  const load = async () => {
+    const d = await api('users', st);
+    $('#ures').innerHTML = `<div class="tw"><table><thead><tr><th>User</th><th>Status</th><th>Wallet</th><th>Joined</th><th></th></tr></thead><tbody>${d.users.map(u => `<tr><td><b>${esc(u.full_name || u.username || '—')}</b><div class="mu">@${esc(u.username || '')} · ${esc(u.email || '')}</div></td><td>${u.is_super_admin ? '<span class="tag ok">super admin</span>' : u.is_admin ? '<span class="tag ok">admin</span>' : ''}${u.is_verified ? '<span class="tag ok">verified</span>' : ''}${u.is_banned ? '<span class="tag bad">banned</span>' : ''}</td><td>${naira(u.balance_kobo)}</td><td class="mu">${esc(when(u.created_at))}</td><td><button class="b g s" data-u="${esc(u.id)}">Manage</button></td></tr>`).join('') || '<tr><td colspan="5" class="mu">No users found</td></tr>'}</tbody></table></div>${pager(st, d.total, d.pageSize)}`;
+    bindPager(st, () => guard(load));
+    document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => guard(() => openUser(b.dataset.u)));
+    window._usersRows = d.users;
+  };
+  $('#ugo').onclick = () => { st.q = $('#uq').value; st.filter = $('#uf').value; st.page = 0; guard(load); };
+  $('#uq').onkeydown = e => { if (e.key === 'Enter') $('#ugo').click(); };
+  $('#uex').onclick = () => csv('users', (window._usersRows || []).map(u => ({ id: u.id, name: u.full_name, username: u.username, email: u.email, admin: u.is_admin, verified: u.is_verified, banned: u.is_banned, wallet_naira: u.balance_kobo / 100, joined: u.created_at })));
+  await load();
+}
+async function openUser(id) {
+  const d = await api('user', { user_id: id }), p = d.profile;
+  modal(`<h2 style="margin-top:0">${esc(p.full_name || p.username)}</h2><div class="mu">@${esc(p.username || '')} · ${esc(p.email || '')}<br>Joined ${esc(when(p.created_at))}</div>
+  <div class="grid" style="margin-top:12px"><div class="card"><div class="k">Wallet</div><div class="v">${naira(d.balance_kobo)}</div></div><div class="card"><div class="k">Listings / Orders / Posts</div><div class="v">${d.counts.listings ?? 0} / ${d.counts.orders ?? 0} / ${d.counts.posts ?? 0}</div></div><div class="card"><div class="k">Reports against</div><div class="v">${d.counts.reportsAgainst ?? 0}</div></div></div>
+  ${p.is_banned ? `<p><span class="tag bad">banned</span> ${esc(p.ban_reason || '')}</p>` : ''}
+  <div class="row">${p.is_banned ? '<button class="b" id="mUnban">Unban</button>' : '<button class="b d" id="mBan">Ban…</button>'}<button class="b g" id="mVer">${p.is_verified ? 'Remove verified' : 'Verify'}</button></div>
+  ${ME.super ? `<div class="row"><button class="b g" id="mAdm">${p.is_admin ? 'Remove admin' : 'Make admin'}</button><button class="b g" id="mAdj">Adjust wallet…</button></div>` : ''}
+  <h2>Recent wallet activity</h2>${d.transactions.map(t => `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${esc(t.type)} <span class="mu">${esc(when(t.created_at))}</span></span><b>${naira(t.amount_kobo)}</b></div>`).join('') || '<p class="mu">None</p>'}
+  <div class="row"><button class="b g" onclick="closeModal()">Close</button></div>`);
+  const upd = (patch, msg) => guard(async () => { await api('user-update', { user_id: id, ...patch }); toast(msg); closeModal(); render(); });
+  if ($('#mBan')) $('#mBan').onclick = () => { const r = prompt('Reason for the ban (the user will see it):'); if (r && r.trim()) upd({ is_banned: true, ban_reason: r }, 'User banned'); };
+  if ($('#mUnban')) $('#mUnban').onclick = () => upd({ is_banned: false }, 'User unbanned');
+  $('#mVer').onclick = () => upd({ is_verified: !p.is_verified }, 'Updated');
+  if ($('#mAdm')) $('#mAdm').onclick = () => { if (confirm(p.is_admin ? 'Remove admin rights?' : 'Give this person admin access to the Control Centre?')) upd({ is_admin: !p.is_admin }, 'Updated'); };
+  if ($('#mAdj')) $('#mAdj').onclick = () => {
+    const a = prompt('Amount in naira (use a minus sign to deduct), e.g. 500 or -500:'); if (a === null) return;
+    const n = Math.round(parseFloat(a) * 100); if (!n) return toast('Enter a valid amount');
+    const r = prompt('Reason (recorded in the audit log):'); if (!r) return;
+    if (!confirm(`${n > 0 ? 'Credit' : 'Debit'} ${naira(Math.abs(n))} ${n > 0 ? 'to' : 'from'} this wallet?`)) return;
+    guard(async () => { await api('wallet-adjust', { user_id: id, amount_kobo: n, reason: r }); toast('Wallet adjusted'); closeModal(); render(); });
+  };
+}
+
+// ---------------------------------------------------------------- orders
+async function vOrders() {
+  const st = state.orders;
+  $('#view').innerHTML = `<div class="row"><select id="ok"><option value="escrow">Marketplace (escrow)</option><option value="food">Food</option></select><input id="os" placeholder="status (e.g. paid, disputed)" value="${st.status === 'all' ? '' : esc(st.status)}"><button class="b" id="ogo">Filter</button><button class="b g" id="oex">Export CSV</button></div><div id="ores"></div>`;
+  $('#ok').value = st.kind; let rows = [];
+  const load = async () => {
+    const d = await api('orders', st); rows = d.orders;
+    $('#ores').innerHTML = `<div class="tw"><table><thead><tr><th>Order</th><th>Buyer → Seller</th><th>Amount</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.map(o => `<tr><td>${esc(o.title || String(o.id).slice(0, 8))}<div class="mu">${esc(o.reference || '')}</div></td><td>${esc(o.buyer)} → ${esc(o.seller)}</td><td>${naira(o.amount_kobo)}</td><td><span class="tag">${esc(o.status)}</span></td><td class="mu">${esc(when(o.created_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">No orders</td></tr>'}</tbody></table></div>${pager(st, d.total, d.pageSize)}`;
+    bindPager(st, () => guard(load));
+  };
+  $('#ogo').onclick = () => { st.kind = $('#ok').value; st.status = $('#os').value.trim() || 'all'; st.page = 0; guard(load); };
+  $('#oex').onclick = () => csv('orders', rows.map(o => ({ id: o.id, title: o.title, buyer: o.buyer, seller: o.seller, amount_naira: o.amount_kobo / 100, status: o.status, reference: o.reference, created: o.created_at })));
+  await load();
+}
+
+// ---------------------------------------------------------------- money
+async function vMoney() {
+  const st = state.tx;
+  const ps = await api('paystack');
+  const bal = (ps.balance || []).map(b => naira(b.balance_kobo)).join(', ') || '—';
+  $('#view').innerHTML = `<div class="grid"><div class="card"><div class="k">Paystack balance</div><div class="v">${esc(bal)}</div>${ps.balance_error ? `<div class="k err" style="padding:0">${esc(ps.balance_error)}</div>` : ''}</div></div>
+  <h2>Recent Paystack transfers</h2><div class="tw"><table><thead><tr><th>To</th><th>Amount</th><th>Status</th><th>When</th></tr></thead><tbody>${(ps.transfers || []).map(t => `<tr><td>${esc(t.recipient || '—')}<div class="mu">${esc(t.bank || '')}</div></td><td>${naira(t.amount_kobo)}</td><td><span class="tag ${t.status === 'success' ? 'ok' : t.status === 'failed' || t.status === 'reversed' ? 'bad' : 'warn'}">${esc(t.status)}</span></td><td class="mu">${esc(when(t.created_at))}</td></tr>`).join('') || `<tr><td colspan="4" class="mu">${esc(ps.transfers_error || 'No transfers yet')}</td></tr>`}</tbody></table></div>
+  <h2>Wallet transactions</h2><div class="row"><select id="tt"><option value="all">All types</option><option>withdrawal</option><option>refund</option><option>topup</option><option>admin_adjustment</option><option>escrow_release</option></select><button class="b g" id="tex">Export CSV</button></div><div id="tres"></div>`;
+  $('#tt').value = st.type; let rows = [];
+  const load = async () => {
+    const d = await api('transactions', st); rows = d.transactions;
+    $('#tres').innerHTML = `<div class="tw"><table><thead><tr><th>User</th><th>Type</th><th>Amount</th><th>Note</th><th>When</th></tr></thead><tbody>${rows.map(t => `<tr><td>${esc(t.user)}</td><td><span class="tag">${esc(t.type)}</span></td><td>${naira(t.amount_kobo)}</td><td class="mu">${esc(t.note || '')}</td><td class="mu">${esc(when(t.created_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">None</td></tr>'}</tbody></table></div>${pager(st, d.total, d.pageSize)}`;
+    bindPager(st, () => guard(load));
+  };
+  $('#tt').onchange = () => { st.type = $('#tt').value; st.page = 0; guard(load); };
+  $('#tex').onclick = () => csv('transactions', rows.map(t => ({ user: t.user, type: t.type, amount_naira: t.amount_kobo / 100, note: t.note, created: t.created_at })));
+  await load();
+}
+
+// ---------------------------------------------------------------- moderation
+async function vMod() {
+  const rs = state.reports, ct = state.content;
+  $('#view').innerHTML = `<h2 style="margin-top:0">Reports</h2><div class="row"><select id="rs"><option value="open">Open</option><option value="resolved">Resolved</option></select></div><div id="rres"></div>
+  <h2>Content</h2><div class="row"><select id="ck"><option value="posts">Posts</option><option value="listings">Listings</option></select><input id="cq" placeholder="Search text" value="${esc(ct.q)}"><button class="b" id="cgo">Search</button></div><div id="cres"></div>`;
+  $('#rs').value = rs.status; $('#ck').value = ct.kind;
+  const loadR = async () => {
+    const d = await api('reports', rs);
+    $('#rres').innerHTML = d.reports.map(r => `<div class="card"><b>${esc(r.reported)}</b> ${r.reported_banned ? '<span class="tag bad">banned</span>' : ''}<div>${esc(r.reason || '')}</div><div class="mu">Reported by ${esc(r.reporter)} · ${esc(when(r.created_at))}${r.resolution_note ? ' · Note: ' + esc(r.resolution_note) : ''}</div><div class="row" style="margin-top:8px">${r.reported_id ? `<button class="b g s" data-ru="${esc(r.reported_id)}">View user</button>` : ''}<button class="b s" data-rr="${esc(r.id)}" data-st="${rs.status === 'open' ? 'resolved' : 'open'}">${rs.status === 'open' ? 'Resolve' : 'Reopen'}</button></div></div>`).join('') || '<p class="mu">Nothing here 🎉</p>';
+    document.querySelectorAll('[data-ru]').forEach(b => b.onclick = () => guard(() => openUser(b.dataset.ru)));
+    document.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => guard(async () => { const note = b.dataset.st === 'resolved' ? (prompt('Resolution note (optional):') ?? '') : ''; await api('report-update', { report_id: b.dataset.rr, status: b.dataset.st, note }); toast('Updated'); loadR(); }));
+  };
+  const loadC = async () => {
+    const d = await api('content', ct);
+    $('#cres').innerHTML = `<div class="tw"><table><thead><tr><th>${ct.kind === 'posts' ? 'Post' : 'Listing'}</th><th>By</th><th>When</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td>${esc(String(i.text || '').slice(0, 160))}${i.price != null ? `<div class="mu">₦${esc(i.price)}</div>` : ''}${i.live === false ? ' <span class="tag warn">off</span>' : ''}</td><td>${esc(i.author)}</td><td class="mu">${esc(when(i.created_at))}</td><td><button class="b d s" data-rm="${esc(i.id)}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="mu">None</td></tr>'}</tbody></table></div>${pager(ct, d.total, d.pageSize)}`;
+    bindPager(ct, () => guard(loadC));
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const reason = prompt('Why is this being removed? (recorded in the audit log)'); if (!reason) return; guard(async () => { await api('content-remove', { kind: ct.kind, id: b.dataset.rm, reason }); toast('Removed'); loadC(); }); });
+  };
+  $('#rs').onchange = () => { rs.status = $('#rs').value; guard(loadR); };
+  $('#cgo').onclick = () => { ct.kind = $('#ck').value; ct.q = $('#cq').value; ct.page = 0; guard(loadC); };
+  $('#ck').onchange = $('#cgo').onclick;
+  await Promise.all([loadR(), loadC()]);
+}
+
+// ---------------------------------------------------------------- broadcast
+async function vBroadcast() {
+  const { data: unis } = await sb.from('universities').select('id,name').order('name');
+  $('#view').innerHTML = `<div class="card"><h2 style="margin-top:0">Send an announcement</h2>
+  <div class="row"><select id="ba"><option value="test">Test — only me</option><option value="all">Everyone</option><option value="university">One university</option></select><select id="bu" style="display:none">${(unis || []).map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>
+  <input id="bt" class="w" maxlength="80" placeholder="Title" style="margin-bottom:8px"><textarea id="bb" maxlength="300" placeholder="Message (max 300 characters)"></textarea>
+  <input id="bl" class="w" placeholder="Optional page to open, e.g. /wallet.html" style="margin:8px 0"><button class="b" id="bs">Send</button>
+  <p class="mu">Goes to the in-app notification list and, where allowed, as a push notification. Send a Test first.</p></div>`;
+  $('#ba').onchange = () => $('#bu').style.display = $('#ba').value === 'university' ? '' : 'none';
+  $('#bs').onclick = () => {
+    const aud = $('#ba').value;
+    if (aud !== 'test' && !confirm('Send this to ' + (aud === 'all' ? 'EVERY user' : 'everyone at that university') + '? This cannot be undone.')) return;
+    guard(async () => { const r = await api('broadcast', { audience: aud, university_id: aud === 'university' ? $('#bu').value : null, title: $('#bt').value, body: $('#bb').value, url: $('#bl').value.trim() || null }); toast('Sent to ' + r.recipients + ' people'); });
+  };
+}
+
+// ---------------------------------------------------------------- settings
+async function vSettings() {
+  const s = await api('settings-get');
+  $('#view').innerHTML = `<div class="card"><h2 style="margin-top:0">Withdrawals</h2>
+  <label class="row"><input type="checkbox" id="se" ${s.withdrawals_enabled ? 'checked' : ''}> Withdrawals enabled <span class="mu">(turn off in an emergency — wallets stay safe)</span></label>
+  <div class="row"><label>Minimum withdrawal (₦)</label><input id="sm" type="number" min="100" value="${esc(s.min_withdrawal_naira)}" style="width:120px"></div>
+  <button class="b" id="ss">Save</button></div>
+  <p class="mu">The 5% commission is set in the server code (api/_lib.js). Changing it needs a deploy, on purpose, so it can't be changed by accident.</p>`;
+  $('#ss').onclick = () => guard(async () => { await api('settings-set', { withdrawals_enabled: $('#se').checked, min_withdrawal_naira: $('#sm').value }); toast('Saved'); });
+}
+
+// ---------------------------------------------------------------- audit
+async function vAudit() {
+  const st = state.audit, d = await api('audit', st);
+  $('#view').innerHTML = `<div class="row"><button class="b g" id="aex">Export CSV</button></div><div class="tw"><table><thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>${d.entries.map(e => `<tr><td class="mu">${esc(when(e.created_at))}</td><td>${esc(e.admin_email || '')}</td><td><span class="tag">${esc(e.action)}</span></td><td class="mu">${esc(e.target_type || '')} ${esc(String(e.target_id || '').slice(0, 8))}</td><td class="mu">${esc(JSON.stringify(e.details || {}).slice(0, 160))}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Nothing logged yet</td></tr>'}</tbody></table></div>${pager(st, d.total, d.pageSize)}`;
+  bindPager(st, render);
+  $('#aex').onclick = () => csv('audit', d.entries.map(e => ({ when: e.created_at, admin: e.admin_email, action: e.action, target_type: e.target_type, target_id: e.target_id, details: JSON.stringify(e.details) })));
+}
+
+// ---------------------------------------------------------------- boot
+(async () => {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { location.href = 'auth.html'; return; }
+    ME = await api('me');
+    $('#who').textContent = ME.super ? 'Super admin' : 'Admin';
+    $('#gate').style.display = 'none'; $('#app').style.display = '';
+    drawNav(); render();
+  } catch (e) {
+    $('#gate').innerHTML = `<h2>No access</h2><p class="mu">${esc(e.message)}</p><p><a href="index.html" style="color:var(--c-ac)">Back to Camplugie</a></p>`;
+  }
+})();
+</script>
+</body>
+</html>

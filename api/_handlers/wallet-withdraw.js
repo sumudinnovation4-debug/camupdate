@@ -28,6 +28,15 @@ module.exports = async (req, res) => {
     const amount_kobo = Number(req.body?.amount_kobo);
     if (!Number.isInteger(amount_kobo) || amount_kobo <= 0) return res.status(400).json({ error: 'Enter a valid amount' });
 
+    // Control Centre switches (tolerate the table not existing yet)
+    try {
+      const { data: cfg } = await sb.from('app_settings').select('key,value').in('key', ['withdrawals_enabled', 'min_withdrawal_naira']);
+      const c = Object.fromEntries((cfg || []).map(r => [r.key, r.value]));
+      if (c.withdrawals_enabled === false) return res.status(503).json({ error: 'Withdrawals are paused for a short while. Your money is safe in your wallet — please try again later.', code: 'WITHDRAWALS_PAUSED' });
+      const minK = Math.round((Number(c.min_withdrawal_naira) || 0) * 100);
+      if (minK && amount_kobo < minK) return res.status(400).json({ error: `Minimum withdrawal is ₦${(minK / 100).toLocaleString('en-NG')}` });
+    } catch (_) {}
+
     const { data: recipientRow } = await sb.from('payout_recipients').select('*').eq('user_id', user_id).maybeSingle();
     if (!recipientRow?.paystack_recipient_code) return res.status(400).json({ error: 'Add a payout bank account first' });
 

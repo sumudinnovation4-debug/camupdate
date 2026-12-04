@@ -221,6 +221,25 @@ img { max-width: 100%; display: block; }
 .cp-section-head h3 { font-size: 16px; font-weight: 700; }
 .cp-section-head a { font-size: 12.5px; font-weight: 700; color: var(--accent); }
 
+
+/* ===== Airtime & bills ===== */
+.cp-bills { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding: 2px 14px 6px; }
+.cp-bill { background:none; border:0; padding:0; font:inherit; color: var(--text); display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12.5px; font-weight:600; cursor:pointer; text-decoration:none; position:relative; }
+.cp-bill .ico { width:100%; max-width:74px; aspect-ratio:1; border-radius:22px; display:grid; place-items:center; }
+.cp-bill .ico svg { width:30px; height:30px; }
+.cp-bill .soon { position:absolute; top:-5px; right:2px; background: var(--brand-dark); color:#fff; font-size:9px; font-weight:900; letter-spacing:.03em; padding:3px 6px; border-radius:999px; }
+.cp-bill.is-soon .ico { opacity:.62; }
+.cp-bill .ico.air  { background: rgba(180,83,9,.11);  color:#B45309; }
+.cp-bill .ico.data { background: rgba(124,58,237,.11); color:#7C3AED; }
+.cp-bill .ico.elec { background: rgba(217,119,6,.14);  color:#A16207; }
+.cp-bill .ico.tv   { background: rgba(5,150,105,.12);  color:#047857; }
+:root[data-theme="dark"] .cp-bill .ico.air  { background: rgba(251,191,36,.14); color:#FBBF24; }
+:root[data-theme="dark"] .cp-bill .ico.data { background: rgba(167,139,250,.16); color:#A78BFA; }
+:root[data-theme="dark"] .cp-bill .ico.elec { background: rgba(251,191,36,.14); color:#FBBF24; }
+:root[data-theme="dark"] .cp-bill .ico.tv   { background: rgba(52,211,153,.14); color:#34D399; }
+.cp-bills-toast { position:fixed; left:50%; bottom:calc(96px + var(--safe-bottom, 0px)); transform:translateX(-50%); z-index:80; background:#1E1B2E; color:#fff; padding:11px 16px; border-radius:14px; font-size:13px; font-weight:700; opacity:0; transition:.25s; pointer-events:none; }
+.cp-bills-toast.show { opacity:1; }
+
 /* ===== Featured sellers ===== */
 .cp-sellers-row {
   display: flex; gap: 16px;
@@ -985,6 +1004,27 @@ img { max-width: 100%; display: block; }
     <button class="cp-chip" data-cat="food"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg> Food</button>
   </div>
 
+  <!-- Airtime & bills -->
+  <div class="cp-section-head">
+    <h3>Airtime &amp; bills</h3>
+    <a href="topup.html">See all</a>
+  </div>
+  <div class="cp-bills">
+    <a class="cp-bill" href="topup.html?t=airtime">
+      <span class="ico air"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg></span>Airtime
+    </a>
+    <a class="cp-bill" href="topup.html?t=data">
+      <span class="ico data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M2 9a15 15 0 0 1 20 0"/></svg></span>Data
+    </a>
+    <button class="cp-bill is-soon" type="button" data-soon="Electricity bills are coming soon ⚡">
+      <span class="soon">SOON</span><span class="ico elec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>Electricity
+    </button>
+    <button class="cp-bill is-soon" type="button" data-soon="Cable TV is coming soon 📺">
+      <span class="soon">SOON</span><span class="ico tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span>Cable TV
+    </button>
+  </div>
+  <div class="cp-bills-toast" id="billsToast"></div>
+
   <!-- Yard teaser -->
   <a class="cp-yard-teaser" href="yard.html">
     <div class="cp-yard-avatars">
@@ -1382,6 +1422,12 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW registration failed:', err));
   });
 }
+</script>
+<script>
+document.querySelectorAll('.cp-bill[data-soon]').forEach(b => b.addEventListener('click', () => {
+  const t = document.getElementById('billsToast'); t.textContent = b.dataset.soon; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}));
 </script>
 <script src="incoming-call.js?v=1"></script>
 </body>

@@ -35,3 +35,13 @@
 - `sql/admin-control-centre.sql`: run once in Supabase. Makes kamaldeenmuhammad11@gmail.com super admin; adds audit log, settings, report status.
 - `wallet-withdraw.js` now honours the "withdrawals enabled" switch and minimum withdrawal.
 - Optional env: `SUPER_ADMIN_EMAILS` (comma-separated) as a fallback super-admin list.
+
+## Round 4 — Airtime & data (AzaBazaar)
+- `topup.html` (new): buy airtime / data → checkout (wallet if balance is enough, otherwise Paystack) → receipt. "Sell data" and the bills (electricity, cable TV) are "coming soon".
+- `home.html`: new "Airtime & bills" section (Airtime, Data live; Electricity, Cable TV marked SOON).
+- `api/_azabazaar.js` (new): AzaBazaar client + pricing (data = cost +50%, rounded up to ₦10; airtime = face value). Env: AZABAZAAR_API_KEY, AZABAZAAR_WEBHOOK_SECRET, AZABAZAAR_SANDBOX, optional VTU_DATA_MARKUP_PCT / VTU_AIRTIME_MARKUP_PCT.
+- `api/_vtu.js` (new): deliver / refund / settle. Claim-first, so no double delivery or double refund.
+- `api/_handlers/vtu.js` (new) served through the existing `api/wallet/[action].js` (vtu-plans, vtu-create, vtu-pay, vtu-status). Paystack path: `order_type: 'vtu'` in initialize / verify / webhook / `_charge.js`.
+- `api/webhooks/azabazaar.js` (new, its own file so the body stays raw for the HMAC check). Vercel functions: 11 of 12.
+- `sql/vtu-orders.sql`: run once in Supabase (table, RLS, and wallet notification wording for debits).
+- `payments.js?v=3`, `sw.js` caches topup.html, wallet.html labels the new transaction type, `vercel.json` gives the payment functions a 30s limit.

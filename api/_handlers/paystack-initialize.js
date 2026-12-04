@@ -22,12 +22,18 @@ module.exports = async (req, res) => {
     if (!order_type || !order_id || !Number.isInteger(amount_kobo) || amount_kobo <= 0) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-    if (!['escrow', 'food', 'wallet_topup'].includes(order_type)) {
+    if (!['escrow', 'food', 'wallet_topup', 'vtu'].includes(order_type)) {
       return res.status(400).json({ error: 'Invalid order_type' });
     }
 
     if (order_type === 'wallet_topup') {
       if (order_id !== user.id) return res.status(403).json({ error: 'You can only top up your own wallet' });
+    } else if (order_type === 'vtu') {
+      const { data: v } = await sb.from('vtu_orders').select('user_id, amount_kobo, status').eq('id', order_id).maybeSingle();
+      if (!v) return res.status(404).json({ error: 'Order not found' });
+      if (v.user_id !== user.id) return res.status(403).json({ error: 'This order does not belong to you' });
+      if (v.status !== 'awaiting_payment') return res.status(400).json({ error: 'This order is not waiting for payment' });
+      if (v.amount_kobo !== amount_kobo) return res.status(400).json({ error: 'Amount does not match the order' });
     } else {
       const table = order_type === 'escrow' ? 'escrow_orders' : 'food_orders';
       const { data: order } = await sb.from(table).select('buyer_id, amount_kobo, status').eq('id', order_id).maybeSingle();

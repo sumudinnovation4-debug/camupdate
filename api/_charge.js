@@ -6,6 +6,7 @@
 // and Paystack HAD the money while the wallet / order never got it. Now either path can settle
 // the payment, and both are idempotent, so it can never be applied twice.
 const { adjustWallet, finalizeOrderPaid, isAdminUser } = require('./_lib');
+const { fulfill } = require('./_vtu');
 
 /**
  * @param sb           Supabase admin client
@@ -19,7 +20,7 @@ const { adjustWallet, finalizeOrderPaid, isAdminUser } = require('./_lib');
  */
 async function applyCharge(sb, { reference, amountPaid, order_type, order_id, actor }) {
   const usedByOrder = async (exceptId) => {
-    for (const t of ['escrow_orders', 'food_orders']) {
+    for (const t of ['escrow_orders', 'food_orders', 'vtu_orders']) {
       let q = sb.from(t).select('id').eq('paystack_reference', reference);
       if (exceptId) q = q.neq('id', exceptId);
       const { data: rows } = await q.limit(1);
@@ -56,6 +57,25 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
       throw e;
     }
     return { status: 200, body: { ok: true } };
+  }
+
+  // ---- Airtime / data (AzaBazaar) ------------------------------------------------------
+  if (order_type === 'vtu') {
+    const { data: v, error: vErr } = await sb.from('vtu_orders').select('*').eq('id', order_id).maybeSingle();
+    if (vErr) return { status: 500, body: { error: `Database error looking up order: ${vErr.message}` } };
+    if (!v) return { status: 404, body: { error: 'Order not found' } };
+    if (actor && v.user_id !== actor.id) return { status: 403, body: { error: 'This order does not belong to you' } };
+    if (v.status !== 'awaiting_payment') return { status: 200, body: { ok: true, already: true, status: v.status } };
+    if (amountPaid < v.amount_kobo) return { status: 400, body: { error: 'Amount mismatch' } };
+    const { data: dupe } = await sb.from('wallet_transactions').select('id').eq('reference', reference).limit(1);
+    if ((dupe && dupe.length) || (await usedByOrder(order_id))) return { status: 400, body: { error: 'This payment has already been used' } };
+    const { data: claimedV } = await sb.from('vtu_orders').update({
+      status: 'paid', payment_method: 'paystack', paystack_reference: reference, updated_at: new Date().toISOString(),
+    }).eq('id', order_id).eq('status', 'awaiting_payment').select('id');
+    if (!claimedV || !claimedV.length) return { status: 200, body: { ok: true, already: true } };
+    await fulfill(sb, order_id);
+    const { data: fresh } = await sb.from('vtu_orders').select('status').eq('id', order_id).maybeSingle();
+    return { status: 200, body: { ok: true, status: fresh && fresh.status } };
   }
 
   // ---- Escrow / food order -------------------------------------------------------------

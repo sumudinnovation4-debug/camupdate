@@ -167,7 +167,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=2"></script>
+<script src="payments.js?v=3"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -319,7 +319,7 @@ async function refreshWallet() {
 // Withdrawal rows carry an internal "[ref:wd_…]" tag the server uses for matching — hide it.
 function cleanNote(n) { return String(n || '').replace(/\s*\[ref:[^\]]*\]/g, '').trim(); }
 function labelFor(type) {
-  return { escrow_release: 'Escrow payout', p2p_in: 'Received', p2p_out: 'Sent', withdrawal: 'Withdrawal', commission: 'Commission', refund: 'Refund', ambassador_commission: 'Referral commission 🎓', wallet_topup: 'Wallet funded', wallet_purchase: 'Purchase' }[type] || type;
+  return { escrow_release: 'Escrow payout', p2p_in: 'Received', p2p_out: 'Sent', withdrawal: 'Withdrawal', commission: 'Commission', refund: 'Refund', ambassador_commission: 'Referral commission 🎓', wallet_topup: 'Wallet funded', wallet_purchase: 'Purchase', vtu_purchase: 'Airtime & data' }[type] || type;
 }
 
 document.getElementById('bankCode').addEventListener('change', () => {

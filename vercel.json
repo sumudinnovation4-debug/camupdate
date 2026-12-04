@@ -141,6 +141,18 @@
   "functions": {
     "api/hub.js": {
       "maxDuration": 60
+    },
+    "api/wallet/[action].js": {
+      "maxDuration": 30
+    },
+    "api/paystack/[action].js": {
+      "maxDuration": 30
+    },
+    "api/paystack-webhook.js": {
+      "maxDuration": 30
+    },
+    "api/webhooks/azabazaar.js": {
+      "maxDuration": 30
     }
   }
 }

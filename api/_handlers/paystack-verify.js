@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
 
     const { reference, order_type, order_id } = req.body || {};
     if (!reference || !order_type || !order_id) return res.status(400).json({ error: 'Missing reference/order_type/order_id' });
-    if (!['escrow', 'food', 'wallet_topup'].includes(order_type)) return res.status(400).json({ error: 'Invalid order_type' });
+    if (!['escrow', 'food', 'wallet_topup', 'vtu'].includes(order_type)) return res.status(400).json({ error: 'Invalid order_type' });
 
     const data = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
     if (data.data.status !== 'success') {

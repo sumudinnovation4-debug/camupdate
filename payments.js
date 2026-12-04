@@ -31,6 +31,16 @@ window.CPPay = (function () {
     return data;
   }
 
+  // --- Airtime & data (AzaBazaar) ---
+  const vtuPlans  = (network) => post('wallet/vtu-plans', { network });
+  const vtuCreate = (fields) => post('wallet/vtu-create', fields);
+  const vtuPayWithWallet = (orderId) => post('wallet/vtu-pay', { order_id: orderId });
+  const vtuStatus = (orderId) => post('wallet/vtu-status', { order_id: orderId });
+  // Pays an already-created vtu order through the Paystack popup (card / bank transfer).
+  async function vtuPayWithPaystack({ orderId, amountKobo, email }) {
+    return collectPayment({ email, amountKobo, orderType: 'vtu', orderId });
+  }
+
   function nairaToKobo(naira) { return Math.round(Number(naira) * 100); }
 
   // Opens the Paystack popup for an amount that was already fixed server-side
@@ -220,6 +230,7 @@ window.CPPay = (function () {
     payEscrowOrder, confirmReceived, cancelAndRefundEscrow, swiftAutoRelease,
     payFoodOrder, releaseFoodOrder, cancelAndRefundFood,
     payWithWallet, chooseAndPay,
+    vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus,
     resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, p2pSend, withdraw, getTransactions,
   };

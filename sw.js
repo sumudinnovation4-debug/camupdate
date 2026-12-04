@@ -16,7 +16,7 @@ const VERSION = 'camplugie-v12';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
-  '/groups.html', '/call.html', '/wallet.html', '/orders.html', '/cart.html',
+  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/orders.html', '/cart.html',
   '/listing.html', '/swift.html', '/settings.html', '/offline.html',
   '/style.css', '/theme.css', '/theme.js', '/snap.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
   '/manifest.webmanifest', '/pwa.js', '/download.html', '/privacy-policy.html',

@@ -89,15 +89,25 @@ async function getDataPlans(networkKey) {
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plans;
   const r = await request(PATHS.plans(net.id));
   if (!r.ok) throw new Error(pickMessage(r.data) || `Could not load data plans (HTTP ${r.httpStatus})`);
-  // Response: { status, network_id, plans: [{ service_id, name, plan_type, price, retail_price, reseller_price }] }
-  const list = Array.isArray(r.data) ? r.data : (r.data && (r.data.plans || r.data.data)) || [];
+  // Documented response: { status, network_id, plans: [{ service_id, name, plan_type, price, retail_price, reseller_price }] }
+  // Also tolerates: plans nested under data, or grouped as { SME: [...], GIFTING: [...] }.
+  const d = r.data;
+  let raw = Array.isArray(d) ? d : (d && (d.plans ?? (d.data && (d.data.plans ?? d.data)))) ;
+  if (raw && !Array.isArray(raw) && typeof raw === 'object') raw = Object.values(raw).flat();
+  const list = Array.isArray(raw) ? raw : [];
+  const num = (v) => { const n = Number(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : 0; };
   const plans = list.map((p) => ({
     code: String(p.service_id || p.plan_code || p.code || p.id || ''),
     name: String(p.name || p.title || p.plan || ''),
     validity: '',                       // already part of the name, e.g. "MTN SME 1GB (30 Days)"
     type: String(p.plan_type || ''),
-    cost_kobo: Math.round(Number(p.reseller_price ?? p.price ?? p.retail_price ?? 0) * 100),
+    cost_kobo: Math.round((num(p.reseller_price) || num(p.price) || num(p.retail_price)) * 100),
   })).filter((p) => p.code && p.cost_kobo > 0);
+  if (!plans.length) {
+    // Don't cache an empty result, and surface what the API actually sent so it can be fixed fast.
+    const peek = JSON.stringify(d === undefined ? null : d);
+    throw new Error(`No data plans returned (${baseUrl().replace('https://', '')}, HTTP ${r.httpStatus}): ${String(peek).slice(0, 180)}`);
+  }
   plansCache[networkKey] = { at: Date.now(), plans };
   return plans;
 }

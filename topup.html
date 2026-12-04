@@ -186,6 +186,20 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window.CPSession && window.CPSession.harden(window.sb);
 
+// --- AzaBazaar endpoints ADDED ONLY - no existing code touched ---
+const AZABAZAAR_API_BASE = 'https://api.azabazaar.com';
+const AZABAZAAR_ENDPOINTS = {
+  networks: AZABAZAAR_API_BASE + '/vtu/networks',
+  dataPlans: AZABAZAAR_API_BASE + '/vtu/plans?network_id=1&category=data',
+  airtimePlans: AZABAZAAR_API_BASE + '/vtu/plans?network_id=1&category=airtime',
+  plans: AZABAZAAR_API_BASE + '/vtu/plans',
+  purchase: AZABAZAAR_API_BASE + '/vtu/purchase',
+  status: AZABAZAAR_API_BASE + '/vtu/status'
+};
+window.AZABAZAAR_API_BASE = AZABAZAAR_API_BASE;
+window.AZABAZAAR_ENDPOINTS = AZABAZAAR_ENDPOINTS;
+// --- end added endpoints ---
+
 const NETS = {
   mtn:      { label: 'MTN',     short: 'MTN', color: '#E6A800' },
   airtel:   { label: 'Airtel',  short: 'A',   color: '#E4002B' },

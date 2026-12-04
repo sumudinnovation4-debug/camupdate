@@ -17,7 +17,7 @@
 const crypto = require('crypto');
 
 const PATHS = {
-  plans:   (networkId) => `/v1/vtu/data-plans?network_id=${networkId}`,
+  plans:   (networkId, category = 'data') => `/vtu/plans?network_id=${networkId}&category=${category}`,
   airtime: '/v1/vtu/airtime',
   data:    '/v1/vtu/data',
   balance: '/v1/balance',

@@ -18,15 +18,14 @@ const crypto = require('crypto');
 
 const PATHS = {
   plans:   (networkId, category = 'data') => `/vtu/plans?network_id=${networkId}&category=${category}`,
-  airtime: '/v1/vtu/airtime',
-  data:    '/v1/vtu/data',
+  purchase: '/vtu/purchase',
   balance: '/v1/balance',
 };
 const NETWORKS = {            // our key → { AzaBazaar network id, label }
   mtn:      { id: 1, label: 'MTN' },
-  airtel:   { id: 2, label: 'Airtel' },   // confirm id
-  glo:      { id: 3, label: 'Glo' },      // confirm id
-  '9mobile':{ id: 4, label: '9mobile' },  // confirm id
+  airtel:   { id: 2, label: 'Airtel' },
+  glo:      { id: 3, label: 'Glo' },
+  '9mobile':{ id: 4, label: '9mobile' },  // AzaBazaar calls it T2 Mobile
 };
 
 const clean = (v) => String(v || '').trim().replace(/^["']|["']$/g, '').trim();
@@ -90,23 +89,25 @@ async function getDataPlans(networkKey) {
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plans;
   const r = await request(PATHS.plans(net.id));
   if (!r.ok) throw new Error(pickMessage(r.data) || `Could not load data plans (HTTP ${r.httpStatus})`);
-  const list = Array.isArray(r.data) ? r.data : (r.data && (r.data.data || r.data.plans)) || [];
+  // Response: { status, network_id, plans: [{ service_id, name, plan_type, price, retail_price, reseller_price }] }
+  const list = Array.isArray(r.data) ? r.data : (r.data && (r.data.plans || r.data.data)) || [];
   const plans = list.map((p) => ({
-    code: String(p.plan_code || p.code || p.id || ''),
-    name: String(p.name || p.title || p.plan || p.description || ''),
-    validity: String(p.validity || p.duration || ''),
-    cost_kobo: Math.round(Number(p.price ?? p.amount ?? p.cost ?? 0) * 100),
+    code: String(p.service_id || p.plan_code || p.code || p.id || ''),
+    name: String(p.name || p.title || p.plan || ''),
+    validity: '',                       // already part of the name, e.g. "MTN SME 1GB (30 Days)"
+    type: String(p.plan_type || ''),
+    cost_kobo: Math.round(Number(p.reseller_price ?? p.price ?? p.retail_price ?? 0) * 100),
   })).filter((p) => p.code && p.cost_kobo > 0);
   plansCache[networkKey] = { at: Date.now(), plans };
   return plans;
 }
 
 const buyAirtime = ({ phone, amountNaira, networkKey, reference }) =>
-  request(PATHS.airtime, { method: 'POST', idempotencyKey: reference,
-    body: { phone, amount: amountNaira, network_id: NETWORKS[networkKey].id, reference } });
+  request(PATHS.purchase, { method: 'POST', idempotencyKey: reference,
+    body: { service_category: 'airtime', network_id: NETWORKS[networkKey].id, phone, amount: amountNaira } });
 const buyData = ({ phone, planCode, networkKey, reference }) =>
-  request(PATHS.data, { method: 'POST', idempotencyKey: reference,
-    body: { phone, plan_code: planCode, network_id: NETWORKS[networkKey].id, reference } });
+  request(PATHS.purchase, { method: 'POST', idempotencyKey: reference,
+    body: { service_category: 'data', network_id: NETWORKS[networkKey].id, phone, service_id: planCode } });
 
 // What a student pays, in kobo. Rounded UP to the next ₦10 so we never undercharge.
 function sellPriceKobo(kind, costKobo) {

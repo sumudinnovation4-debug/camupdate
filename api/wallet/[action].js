@@ -20,6 +20,11 @@ const handlers = {
   withdraw: require('../_handlers/wallet-withdraw'),
   'p2p-send': require('../_handlers/wallet-p2p-send'),
   'admin-adjust': require('../_handlers/admin-wallet-adjust'),
+  // airtime & data (AzaBazaar) — one handler, picks its job from the action name
+  'vtu-plans': require('../_handlers/vtu'),
+  'vtu-create': require('../_handlers/vtu'),
+  'vtu-pay': require('../_handlers/vtu'),
+  'vtu-status': require('../_handlers/vtu'),
 };
 
 module.exports = async (req, res) => {

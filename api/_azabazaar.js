@@ -121,11 +121,16 @@ const buyData = ({ phone, planCode, networkKey, reference }) =>
 // What a student pays, in kobo.
 //  DATA and AIRTIME are both sold at provider cost + a flat ₦10 (whole naira).
 //     e.g. ₦290 data → ₦300, ₦100 airtime → ₦110.
+//  EXCEPTION: MTN Daily 110MB, 230MB and 500MB are sold at exact cost (see AT_COST below).
 //  Change the flat amount in Vercel with VTU_FLAT_MARKUP_NAIRA (default 10).
 //  ⚠️ If you change this, change AIRTIME_FEE in topup.html to the same number.
 const envNum = (k, d) => { const v = Number(process.env[k]); return process.env[k] !== undefined && process.env[k] !== '' && Number.isFinite(v) && v >= 0 ? v : d; };
-function sellPriceKobo(kind, costKobo) {
+// Plans sold at exact provider cost (no markup): "network|size|category".
+const AT_COST = new Set(['mtn|110MB|Daily', 'mtn|230MB|Daily', 'mtn|500MB|Daily']);
+// plan (optional) = { network, size, category } — lets specific plans be sold at cost.
+function sellPriceKobo(kind, costKobo, plan) {
   const cost = costKobo / 100;
+  if (kind === 'data' && plan && AT_COST.has(`${plan.network}|${plan.size}|${plan.category}`)) return Math.ceil(cost) * 100;
   return Math.ceil(cost + envNum('VTU_FLAT_MARKUP_NAIRA', 10)) * 100;
 }
 

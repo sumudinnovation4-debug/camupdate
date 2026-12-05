@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
       if (!plans.length) return res.status(200).json({ title: NETWORK_TITLE[body.network], plans: [], unavailable, notice: 'No plans are available for this network right now. Please try again shortly.' });
       return res.status(200).json({
         title: NETWORK_TITLE[body.network], unavailable,
-        plans: plans.map((p) => ({ code: p.code, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: aza.sellPriceKobo('data', p.cost_kobo) })),
+        plans: plans.map((p) => ({ code: p.code, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: aza.sellPriceKobo('data', p.cost_kobo, { network: body.network, size: p.size, category: p.category }) })),
       });
     }
 
@@ -71,7 +71,7 @@ module.exports = async (req, res) => {
         const { plans } = buildCatalog(network, await vtug.getDataPlans(network));
         const plan = plans.find((p) => p.code === String(body.plan_code));
         if (!plan) return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
-        row = { ...row, plan_code: plan.code, plan_name: plan.name, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo) };
+        row = { ...row, plan_code: plan.code, plan_name: plan.name, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo, { network, size: plan.size, category: plan.category }) };
       }
       const { data, error } = await sb.from('vtu_orders').insert(row).select('*').single();
       if (error) return res.status(500).json({ error: `Could not start order: ${error.message}` });

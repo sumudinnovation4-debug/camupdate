@@ -1,4 +1,4 @@
-// VTUGATE (https://vtugate.com/docs) client — used for DATA only. Airtime stays on AzaBazaar.
+// VTUGATE (https://vtugate.com/docs) client — used for DATA and AIRTIME.
 //
 // ENV (Vercel → Project → Settings → Environment Variables):
 //   VTUGATE_API_KEY   your VTUGATE LIVE API key (sent as  Authorization: Bearer <key>)
@@ -8,7 +8,7 @@
 // The per-field names of those three data endpoints are not visible on the public docs page, so the
 // parsing below accepts the common spellings, and every failure turns into a readable message
 // (never a blank screen). If a field name is off, the error shows what VTUGATE actually sent.
-const PATHS = { services: ['/api/v1/fetchservices', '/api/v1/fetchallservices'], plans: '/api/v1/fetchdataplans', buy: '/api/v1/buydata', status: '/api/v1/transactionstatus' };
+const PATHS = { airtime: '/api/v1/buyairtime', services: ['/api/v1/fetchservices', '/api/v1/fetchallservices'], plans: '/api/v1/fetchdataplans', buy: '/api/v1/buydata', status: '/api/v1/transactionstatus' };
 const NETWORKS = {                // our key → what we send as `network`
   mtn:      { label: 'MTN',     send: 'MTN',     match: /mtn/i },
   airtel:   { label: 'Airtel',  send: 'AIRTEL',  match: /airtel/i },
@@ -163,6 +163,10 @@ async function buyData({ phone, planCode, networkKey, reference }) {
   const serviceId = plansCache[networkKey] && plansCache[networkKey].svcOf[String(planCode)];
   return request(PATHS.buy, { service_id: serviceId, network: net.send, phone, plan_id: planCode, plan: planCode, reference, request_id: reference });
 }
+const buyAirtime = ({ phone, amountNaira, networkKey, reference }) => {
+  const net = NETWORKS[networkKey]; if (!net) throw new Error('Unknown network');
+  return request(PATHS.airtime, { network: net.send, phone, amount: amountNaira, reference, request_id: reference });
+};
 const transactionStatus = ({ reference }) => request(PATHS.status, { reference, request_id: reference, ref: reference });
 
 // success | pending | failed (definitive → safe to refund) | uncertain (don't refund)
@@ -180,4 +184,4 @@ function interpret({ httpStatus, data }) {
   return { outcome: 'uncertain', ref, note: note || `Unclear response (HTTP ${httpStatus})` };
 }
 
-module.exports = { NETWORKS, getDataPlans, buyData, transactionStatus, interpret };
+module.exports = { NETWORKS, getDataPlans, buyData, buyAirtime, transactionStatus, interpret };

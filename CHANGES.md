@@ -52,3 +52,5 @@
 - Failures now return a readable message (bad key, rate limit, provider down, empty plan list) instead of a blank list.
 - Data selling price is now cost + ₦50 rounded up to next ₦50 (₦380→₦450, ₦1,000→₦1,050). Env VTU_DATA_PROFIT_NAIRA / VTU_DATA_ROUND_NAIRA.
 - Data price = (cost + ₦100) + Paystack allowance (1.5%, +₦100 if ≥₦2,500), rounded up to ₦50. Env VTU_DATA_PROFIT_NAIRA / VTU_DATA_FEE_PCT / VTU_DATA_ROUND_NAIRA.
+- Data pricing is now tiered (₦20→₦40, ₦85→₦100, ₦290→₦450, ₦850→₦950; ≥₦1,000 = +₦100 +1.5%). Override with VTU_DATA_TIERS.
+- Airtime now also goes through VTUGATE (/api/v1/buyairtime). AzaBazaar is no longer used for purchases.

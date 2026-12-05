@@ -64,3 +64,10 @@
 - Signed-in users: wallet or card, plus "Recent orders" (includes guest orders placed with the phone number on their profile).
 - Airtime: only MTN / Airtel / Glo / 9mobile, any amount ₦50–₦50,000, priced exactly at face value (fixed a ₦10 round-up).
 - **RUN ONCE in Supabase → SQL Editor:  sql/vtu-guest.sql**  (makes user_id optional + adds guest columns). Guest checkout won't work until you do.
+
+## Round 5 — Prices set by users, full light/dark pass
+- **Marketplace (chat-thread.html):** the seller now sets the deal price. "Start transaction" opens a price sheet (prefilled with the listing price, shows the 5% fee and what the seller receives), then locks the pickup location. The escrow row stores that exact amount; the buyer sees "Price set by seller ₦X" and pays that amount (wallet or card). While the buyer hasn't paid, the seller can use "Change price". The server already checks the paid amount against the escrow row, so nothing needs changing in the API. A chat pill records every price set/changed.
+- **Swift (swift.html):** the person who owns the goods now sets the delivery price (₦300–₦100,000). The old auto-calculated fee is kept as a one-tap "Suggested" price with quick −₦100 / +₦100 / +₦500 chips, and a warning if the price is below the suggestion. Runners see "Price set by requester · you earn ₦X (after 5%)" on each request.
+- **Bug fix:** "Request delivery" from a paid chat deal led to a locked "seller hasn't marked this as sold" card because nothing ever sets listings.status = 'sold'. Delivery now unlocks when the buyer's escrow for that listing is paid (or released).
+- **Light/dark:** payment method sheet (payments.js) was always dark; auth.html, download.html, offline.html and console.html now follow the theme too. New `--on-money` token for text on green buttons. Call screens stay dark on purpose (full-screen video).
+- payments.js?v=6, sw.js cache v14.

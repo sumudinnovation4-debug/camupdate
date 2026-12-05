@@ -19,6 +19,7 @@
   --text: #16121F; --text2: #4B455C; --text3: #7A7390;
   --shadow: 0 10px 26px rgba(20,10,40,0.08); --shadow-lg: 0 24px 60px rgba(20,10,40,0.14);
   --glass: rgba(255,255,255,0.88); --glass-strong: rgba(255,255,255,0.94);
+  --on-money: #FFFFFF;
   --on-accent: #FFFFFF; /* text on amber/brown buttons & chips (dark text on #B45309 was unreadable) */
 }
 :root[data-theme="dark"] {
@@ -33,6 +34,7 @@
   --text: #F8F6FF; --text2: #C9C3DE; --text3: #8D86AA;
   --shadow: 0 14px 38px rgba(0,0,0,0.28); --shadow-lg: 0 24px 80px rgba(0,0,0,0.48);
   --glass: rgba(9,7,20,0.88); --glass-strong: rgba(18,16,29,0.92);
+  --on-money: #06281B;
   --on-accent: #1A1200;
 }
 html { background: var(--bg); }

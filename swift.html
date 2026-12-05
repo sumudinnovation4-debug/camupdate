@@ -798,10 +798,7 @@ img { max-width: 100%; display: block; }
 
 /* ===== Swift map + dispute ===== */
 .swift-map { width: 100%; height: 180px; border-radius: var(--radius-sm); overflow: hidden; margin-top: 12px; background: var(--surface2); position: relative; cursor: pointer; }
-/* OSM's raw tiles are light — invert just the tile layer (not markers/popups) so maps match our dark theme */
-.swift-map .leaflet-tile-pane, .dmap-canvas .leaflet-tile-pane, .loc-picker-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
-}
+/* Map tiles come pre-styled (CARTO light/dark) — no colour filter needed */
 .leaflet-control-attribution {
   background: rgba(9,7,20,.65) !important; color: var(--text3) !important;
   font-size: 8.5px !important; padding: 1px 6px !important; line-height: 1.4 !important; border-radius: 4px 0 0 0 !important;
@@ -815,7 +812,7 @@ img { max-width: 100%; display: block; }
 
 /* ===== Full-screen delivery map (Uber-style) ===== */
 .dmap-overlay { position: fixed; inset: 0; z-index: 260; background: var(--bg); }
-.dmap-canvas { position: absolute; inset: 0; }
+.dmap-canvas { position: absolute; inset: 0; z-index: 0; } /* own stacking context so Leaflet's panes (z-index 400+) stay UNDER the sheet and buttons */
 .dmap-topbar {
   position: absolute; top: calc(var(--safe-top) + 12px); left: 12px; right: 12px; z-index: 10;
   display: flex; align-items: center; gap: 10px;
@@ -839,17 +836,18 @@ img { max-width: 100%; display: block; }
 .dmap-locate-btn svg { width: 19px; height: 19px; }
 .dmap-sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--surface);
-  border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + var(--safe-bottom));
-  box-shadow: 0 -8px 26px rgba(0,0,0,.4); overflow-y: auto;
-  height: 58vh; max-height: 80vh; touch-action: none;
+  border-radius: 22px 22px 0 0; padding: 10px 16px calc(16px + var(--safe-bottom));
+  box-shadow: 0 -10px 30px rgba(0,0,0,.28); overflow-y: auto;
+  height: 40vh; max-height: 80vh; touch-action: pan-y;
 }
 .dmap-sheet.dmap-sheet-snapping { transition: height .28s cubic-bezier(.2,.9,.3,1); }
 .dmap-sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 999px; margin: 0 auto 12px; cursor: grab; touch-action: none; }
 .dmap-eta-chip {
-  display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700;
+  display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
+  font-size: 13px; font-weight: 700;
 }
-.dmap-eta-chip b { color: var(--accent); font-size: 14px; }
+.dmap-eta-chip b { color: var(--text); font-size: 21px; font-weight: 900; letter-spacing: -.01em; }
+.dmap-eta-chip em { font-style: normal; color: var(--accent); font-weight: 800; }
 .dmap-eta-chip span { color: var(--text3); font-weight: 500; }
 .dmap-stop { display: flex; align-items: flex-start; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .dmap-stop:last-of-type { border-bottom: none; }
@@ -874,6 +872,45 @@ img { max-width: 100%; display: block; }
   flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 11px;
   font: inherit; font-size: 16px; letter-spacing: .2em; text-align: center; color: var(--text);
 }
+
+/* ----- Rideshare-style map pieces ----- */
+.dmap-fit-btn {
+  position: absolute; top: calc(var(--safe-top) + 114px); right: 12px; z-index: 10;
+  width: 42px; height: 42px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: 0 2px 12px rgba(0,0,0,.35); font-size: 17px; font-weight: 800;
+}
+.dm-stop-icon { overflow: visible !important; }
+.dm-pin {
+  position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  background: #FBBF24; border: 3.5px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.dm-pin i { width: 8px; height: 8px; border-radius: 50%; background: #111; display: block; }
+.dm-pin.sq { border-radius: 8px; background: #34D399; }
+.dm-pin.sq i { border-radius: 2px; }
+.dm-label {
+  position: absolute; left: 0; bottom: 22px; transform: translateX(-50%); white-space: nowrap;
+  max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  font-size: 11.5px; font-weight: 800; padding: 5px 10px; border-radius: 9px; box-shadow: 0 2px 10px rgba(0,0,0,.35);
+}
+.dm-label small { display: block; font-size: 9.5px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.dm-runner {
+  position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%;
+  background: #7C3AED; border: 3px solid #fff; box-shadow: 0 3px 12px rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.dm-runner::before, .dm-me::before {
+  content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid rgba(124,58,237,.55);
+  animation: dmPulse 1.9s ease-out infinite;
+}
+.dm-me {
+  position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%;
+  background: #2F80ED; border: 3.5px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+.dm-me::before { border-color: rgba(47,128,237,.55); }
+@keyframes dmPulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(2.3); opacity: 0; } }
 .swift-report-btn {
   margin-top: 12px; width: 100%; background: none; border: 1px solid var(--danger); color: var(--danger);
   border-radius: var(--radius-sm); padding: 11px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
@@ -1189,6 +1226,19 @@ img { max-width: 100%; display: block; }
 .incoming-call p { color: rgba(255,255,255,.75); font-size: 14px; margin-top: 6px; }
 .incoming-call .row { display: flex; gap: 60px; margin-top: 46px; }
 
+
+/* ===== Owner-set delivery price ===== */
+.price-input-wrap { display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 14px; padding: 2px 14px; margin-top: 6px; }
+.price-input-wrap:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.price-input-wrap > span { font-size: 22px; font-weight: 800; color: var(--text2); }
+.price-input-wrap input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text); font-size: 26px; font-weight: 800; padding: 10px 0; font-family: inherit; }
+.price-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.price-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.price-chip.suggested { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.price-chip:active { transform: scale(.97); }
+.price-msg { font-size: 12px; margin-top: 8px; color: var(--text3); line-height: 1.45; }
+.price-msg.warn { color: var(--accent); }
+.price-msg.err { color: var(--danger); }
 </style>
 <style id="pb-bar">
 /* ===== Shared page bar: back + logo + Camplugie (same as Wallet) ===== */
@@ -1265,7 +1315,7 @@ img { max-width: 100%; display: block; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=5"></script>
+<script src="payments.js?v=6"></script>
 <script>
 // Shared Supabase client — loaded on every page after the Supabase UMD script.
 // Uses the same project as the React app (public anon key, safe to expose client-side; RLS enforces access).
@@ -1527,19 +1577,20 @@ function renderMap(containerId, order, pollRunnerId, expandOpts) {
   const center = dropoff || pickup || [7.5189, 4.5286]; // falls back to a campus-ish default
 
   activeMap = L.map(containerId, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, tap: false }).setView(center, 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }).addTo(activeMap);
+  baseTiles().addTo(activeMap);
   L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(activeMap);
 
   let runnerMarker = null;
-  if (dropoff) L.marker(dropoff, { icon: dmapIcon('🏁', '#34D399') }).addTo(activeMap).bindPopup('Drop-off');
-  if (pickup) L.marker(pickup, { icon: dmapIcon('🏪', '#FBBF24') }).addTo(activeMap).bindPopup('Pickup');
+  if (dropoff) L.marker(dropoff, { icon: stopIcon('dropoff', order.dropoff_place) }).addTo(activeMap);
+  if (pickup) L.marker(pickup, { icon: stopIcon('pickup', order.pickup_place) }).addTo(activeMap);
+  if (pickup && dropoff) { try { drawRoute(activeMap, pickup, dropoff, null).then(() => activeMap && activeMap.fitBounds([pickup, dropoff], { padding: [50, 50] })); } catch (_) {} }
 
   async function pollRunner() {
     if (!pollRunnerId) return;
     const { data } = await window.sb.from('swift_runners').select('current_lat, current_lng').eq('id', pollRunnerId).maybeSingle();
     if (!data?.current_lat) return;
     const pos = [data.current_lat, data.current_lng];
-    if (runnerMarker) { runnerMarker.setLatLng(pos); } else { runnerMarker = L.circleMarker(pos, { radius: 8, color: '#FBBF24', fillColor: '#FBBF24', fillOpacity: 1 }).addTo(activeMap).bindPopup('Runner'); }
+    if (runnerMarker) { runnerMarker.setLatLng(pos); } else { runnerMarker = L.marker(pos, { icon: runnerIcon() }).addTo(activeMap); }
   }
   if (pollRunnerId) { pollRunner(); mapPoll = setInterval(pollRunner, 8000); }
 
@@ -1566,6 +1617,30 @@ function mapsDirectionsUrl(lat, lng) {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
 
+// Map look: CARTO "Voyager" (light) / "Dark Matter" (dark) tiles — clean, big readable roads like the
+// rideshare apps. Free, no key. Follows the app theme.
+const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
+function baseTiles() {
+  const path = isDarkTheme() ? 'dark_all' : 'rastertiles/voyager';
+  return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' });
+}
+function routeColors() {
+  return isDarkTheme()
+    ? { casing: '#0B0816', main: '#A78BFA', faint: '#7B6BC4' }
+    : { casing: '#FFFFFF', main: '#6D28D9', faint: '#A78BFA' };
+}
+const escHtml = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// A to B stop marker: round pin for pickup, square for drop-off, with a name label above it.
+function stopIcon(kind, name) {
+  const drop = kind === 'dropoff';
+  return L.divIcon({
+    className: 'dm-stop-icon', iconSize: [0, 0], iconAnchor: [0, 0],
+    html: `<div class="dm-label"><small>${drop ? 'Drop-off' : 'Pickup'}</small>${escHtml(name || (drop ? 'Buyer' : 'Seller'))}</div><div class="dm-pin${drop ? ' sq' : ''}"><i></i></div>`,
+  });
+}
+const runnerIcon = () => L.divIcon({ className: 'dm-stop-icon', iconSize: [0, 0], iconAnchor: [0, 0], html: '<div class="dm-runner">🛵</div>' });
+const meIcon = () => L.divIcon({ className: 'dm-stop-icon', iconSize: [0, 0], iconAnchor: [0, 0], html: '<div class="dm-me"></div>' });
+
 function dmapIcon(emoji, color) {
   return L.divIcon({
     className: '',
@@ -1576,8 +1651,10 @@ function dmapIcon(emoji, color) {
 
 let dmapMap = null;
 let dmapPoll = null;
+let dmapWatch = null;
 
 function closeDeliveryMap() {
+  if (dmapWatch != null && navigator.geolocation) { navigator.geolocation.clearWatch(dmapWatch); dmapWatch = null; }
   if (dmapPoll) { window.sb.removeChannel(dmapPoll); dmapPoll = null; }
   if (dmapMap) { dmapMap.remove(); dmapMap = null; }
   const overlay = document.getElementById('dmapOverlay');
@@ -1613,17 +1690,25 @@ function fmtEta(durationSec, distanceM) {
 // Draws the actual road route on the map (falls back to a straight dashed
 // line if the routing request fails) and, if an ETA chip element is given,
 // fills it in. Returns the drawn layer so callers can remove/redraw it.
-async function drawRoute(map, from, to, etaEl) {
+async function drawRoute(map, from, to, etaEl, style = 'main') {
+  const c = routeColors(); const main = style === 'main';
+  const group = L.layerGroup().addTo(map);
+  const base = { lineCap: 'round', lineJoin: 'round', interactive: false };
   try {
     const { latlngs, durationSec, distanceM } = await fetchRoute(from, to);
-    const line = L.polyline(latlngs, { color: '#A78BFA', weight: 4, opacity: .85 }).addTo(map);
-    if (etaEl) { etaEl.style.display = 'flex'; etaEl.innerHTML = `<b>🕐 ${fmtEta(durationSec, distanceM)}</b><span>away</span>`; }
-    return line;
+    // thick outlined line (outline + fill) — the "big line from A to B" look
+    L.polyline(latlngs, { ...base, color: c.casing, weight: main ? 15 : 11, opacity: main ? 1 : .75 }).addTo(group);
+    L.polyline(latlngs, { ...base, color: main ? c.main : c.faint, weight: main ? 8 : 6, opacity: main ? 1 : .8 }).addTo(group);
+    group.latlngs = latlngs;
+    if (etaEl && main) { etaEl.style.display = 'flex'; etaEl.innerHTML = `<b>${Math.max(1, Math.round(durationSec / 60))} min</b><span>${distanceM < 1000 ? Math.round(distanceM) + ' m' : (distanceM / 1000).toFixed(1) + ' km'} · <em>fastest route</em></span>`; }
+    return group;
   } catch (err) {
     console.error('Route fetch failed, falling back to straight line:', err);
-    const line = L.polyline([from, to], { color: '#8D86AA', weight: 2, dashArray: '6,8', opacity: .7 }).addTo(map);
+    L.polyline([from, to], { ...base, color: c.casing, weight: 11, opacity: .9 }).addTo(group);
+    L.polyline([from, to], { ...base, color: c.main, weight: 6, dashArray: '2,12', opacity: 1 }).addTo(group);
+    group.latlngs = [from, to];
     if (etaEl) etaEl.style.display = 'none';
-    return line;
+    return group;
   }
 }
 
@@ -1647,9 +1732,9 @@ function animateMarkerTo(marker, newPos, durationMs) {
 // Makes the bottom sheet actually draggable — peek/half/full snap points,
 // like Uber/DoorDash/most delivery apps. Previously the little handle bar
 // was just decorative.
-function initSheetDrag(sheet) {
+function initSheetDrag(sheet, onSnap) {
   const handle = sheet.querySelector('.dmap-sheet-handle');
-  const PEEK = 110;
+  const PEEK = 124;
   const HALF = Math.round(window.innerHeight * 0.40);
   const FULL = Math.round(window.innerHeight * 0.58);
   const MAX = Math.round(window.innerHeight * 0.80);
@@ -1669,7 +1754,7 @@ function initSheetDrag(sheet) {
     const nearest = [PEEK, HALF, FULL].reduce((a, b) => Math.abs(b - h) < Math.abs(a - h) ? b : a);
     sheet.classList.add('dmap-sheet-snapping');
     sheet.style.height = nearest + 'px';
-    setTimeout(() => sheet.classList.remove('dmap-sheet-snapping'), 300);
+    setTimeout(() => { sheet.classList.remove('dmap-sheet-snapping'); if (onSnap) onSnap(); }, 320);
   };
   handle.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -1709,12 +1794,13 @@ function openDeliveryMap(order, opts = {}) {
       <div class="dmap-status-chip">${STATUS_LABEL[order.status] || 'On the way'}</div>
     </div>
     <button class="dmap-locate-btn" id="dmapLocateBtn" title="Center on me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button class="dmap-fit-btn" id="dmapFitBtn" title="Show whole route">⤢</button>
     <div class="dmap-sheet" id="dmapSheet">
       <div class="dmap-sheet-handle"></div>
       <div class="dmap-eta-chip" id="dmapEtaChip" style="display:none"></div>
       ${pickup ? `
       <div class="dmap-stop${activeLeg === 'pickup' ? ' active' : ''}" data-leg="pickup">
-        <div class="dmap-stop-dot pickup">🏪</div>
+        <div class="dmap-stop-dot pickup">●</div>
         <div class="dmap-stop-text">
           <b>${order.pickup_place || 'Seller — pickup'}</b>
           <span>${role === 'runner' ? 'Collect the item from the seller here' : 'Where your item is picked up from'}</span>
@@ -1723,7 +1809,7 @@ function openDeliveryMap(order, opts = {}) {
       </div>` : ''}
       ${dropoff ? `
       <div class="dmap-stop${activeLeg === 'dropoff' ? ' active' : ''}" data-leg="dropoff">
-        <div class="dmap-stop-dot dropoff">🏁</div>
+        <div class="dmap-stop-dot dropoff">■</div>
         <div class="dmap-stop-text">
           <b>${order.dropoff_place || 'Buyer — drop-off'}</b>
           <span>${role === 'runner' ? 'Hand the item to the buyer here' : 'Where it gets delivered to you'}</span>
@@ -1746,63 +1832,82 @@ function openDeliveryMap(order, opts = {}) {
   }));
 
   const startCenter = (activeLeg === 'dropoff' ? dropoff : pickup) || pickup || dropoff || [7.5189, 4.5286];
-  const map = L.map('dmapCanvas', { zoomControl: false, attributionControl: false }).setView(startCenter, 16);
+  const map = L.map('dmapCanvas', { zoomControl: false, attributionControl: false, zoomSnap: 0.25 }).setView(startCenter, 16);
   dmapMap = map;
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }).addTo(map);
+  baseTiles().addTo(map);
   L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);
 
-  const bounds = [];
-  if (pickup) { L.marker(pickup, { icon: dmapIcon('🏪', '#FBBF24') }).addTo(map).bindPopup('Seller — pickup'); bounds.push(pickup); }
-  if (dropoff) { L.marker(dropoff, { icon: dmapIcon('🏁', '#34D399') }).addTo(map).bindPopup('Buyer — drop-off'); bounds.push(dropoff); }
-
-  const etaChip = document.getElementById('dmapEtaChip');
-  // Route from wherever we're tracking FROM: the live runner if we have one
-  // to follow, otherwise straight from pickup to dropoff.
-  let routeLine = null;
-  if (pickup && dropoff && !pollRunnerId) {
-    drawRoute(map, pickup, dropoff, etaChip).then(line => { routeLine = line; });
+  const sheetEl = document.getElementById('dmapSheet');
+  let livePos = null;
+  // Frame everything (runner, both stops, the route) in the space ABOVE the bottom sheet.
+  function fitAll(animate = true) {
+    const pts = [];
+    if (pickup) pts.push(pickup); if (dropoff) pts.push(dropoff); if (livePos) pts.push(livePos);
+    if (routeLine && routeLine.latlngs) pts.push(...routeLine.latlngs);
+    if (pts.length < 2) return;
+    map.fitBounds(pts, { paddingTopLeft: [92, 120], paddingBottomRight: [92, sheetEl.getBoundingClientRect().height + 40], maxZoom: 17, animate });
   }
 
+  if (pickup) L.marker(pickup, { icon: stopIcon('pickup', order.pickup_place), zIndexOffset: 400 }).addTo(map);
+  if (dropoff) L.marker(dropoff, { icon: stopIcon('dropoff', order.dropoff_place), zIndexOffset: 500 }).addTo(map);
+
+  const etaChip = document.getElementById('dmapEtaChip');
+  let routeLine = null;     // the active (bold) leg
+  let futureLine = null;    // the leg after it (lighter), e.g. pickup → drop-off while heading to pickup
   let runnerMarker = null;
   let lastRoutedFrom = null; // avoid re-requesting a route for tiny position jitter
 
-  async function handleRunnerPos(pos) {
-    if (runnerMarker) animateMarkerTo(runnerMarker, pos, 2500);
-    else runnerMarker = L.marker(pos, { icon: dmapIcon('🛵', '#A78BFA') }).addTo(map).bindPopup('Runner');
-
-    // Route from the runner's live position to whichever stop is active —
-    // this is what makes the line "count down" as they get closer, instead
-    // of always showing the full pickup→dropoff route.
+  async function redraw(from) {
     const target = activeLeg === 'dropoff' ? dropoff : pickup;
-    if (target) {
-      const movedEnough = !lastRoutedFrom || Math.hypot(pos[0] - lastRoutedFrom[0], pos[1] - lastRoutedFrom[1]) > 0.0008; // ~90m
-      if (movedEnough) {
-        lastRoutedFrom = pos;
-        if (routeLine) map.removeLayer(routeLine);
-        routeLine = await drawRoute(map, pos, target, etaChip);
-      }
+    if (!from || !target) return;
+    if (routeLine) map.removeLayer(routeLine);
+    if (futureLine) { map.removeLayer(futureLine); futureLine = null; }
+    const first = !routeLine;
+    routeLine = await drawRoute(map, from, target, etaChip, 'main');
+    if (activeLeg === 'pickup' && pickup && dropoff && from !== pickup) drawRoute(map, pickup, dropoff, null, 'future').then(g => { futureLine = g; });
+    if (first) fitAll();
+  }
+
+  // Before we know where the runner is: show the whole job, pickup → drop-off.
+  if (pickup && dropoff) {
+    drawRoute(map, pickup, dropoff, etaChip, 'main').then(line => { if (!livePos) { routeLine = line; fitAll(false); } else map.removeLayer(line); });
+  }
+
+  async function handleRunnerPos(pos, isSelf) {
+    livePos = pos;
+    if (runnerMarker) animateMarkerTo(runnerMarker, pos, 2500);
+    else runnerMarker = L.marker(pos, { icon: isSelf ? meIcon() : runnerIcon(), zIndexOffset: 900 }).addTo(map);
+    // Route from the live position to whichever stop is active — the line "counts down" as they get closer.
+    const movedEnough = !lastRoutedFrom || Math.hypot(pos[0] - lastRoutedFrom[0], pos[1] - lastRoutedFrom[1]) > 0.0008; // ~90m
+    if (movedEnough) {
+      lastRoutedFrom = pos;
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      await redraw(pos);
+      fitAll();
     }
   }
 
   if (pollRunnerId) {
-    // Initial placement, then live push updates via Realtime — the runner's
-    // own device writes current_lat/current_lng at most every 10s (see
-    // startLocationBroadcast below), and this picks each write up
-    // immediately instead of waiting on a poll interval.
+    // Buyer tracking: initial placement, then live push updates via Realtime — the runner's own device
+    // writes current_lat/current_lng at most every 10s (see startLocationBroadcast below).
     window.sb.from('swift_runners').select('current_lat, current_lng').eq('id', pollRunnerId).maybeSingle()
-      .then(({ data }) => { if (data?.current_lat) handleRunnerPos([data.current_lat, data.current_lng]); });
+      .then(({ data }) => { if (data?.current_lat) handleRunnerPos([data.current_lat, data.current_lng], false); });
 
     dmapPoll = window.sb.channel(`runner-pos-${pollRunnerId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'swift_runners', filter: `id=eq.${pollRunnerId}` }, (payload) => {
         const row = payload.new;
-        if (row?.current_lat) handleRunnerPos([row.current_lat, row.current_lng]);
+        if (row?.current_lat) handleRunnerPos([row.current_lat, row.current_lng], false);
       })
       .subscribe();
+  } else if (role === 'runner' && navigator.geolocation) {
+    // Runner's own phone: blue "you are here" dot, with the route starting from where they actually are.
+    dmapWatch = navigator.geolocation.watchPosition(
+      (p) => handleRunnerPos([p.coords.latitude, p.coords.longitude], true),
+      () => {}, { enableHighAccuracy: true, maximumAge: 3000 });
   }
 
-  if (bounds.length > 1) map.fitBounds(bounds, { padding: [70, 70] });
-
-  initSheetDrag(document.getElementById('dmapSheet'));
+  initSheetDrag(sheetEl, () => fitAll());
+  document.getElementById('dmapFitBtn').addEventListener('click', () => fitAll());
 
   document.getElementById('dmapLocateBtn').addEventListener('click', () => {
     if (!navigator.geolocation) return;
@@ -1813,7 +1918,7 @@ function openDeliveryMap(order, opts = {}) {
     if (e.target.closest('.dmap-stop-nav-btn')) return;
     const leg = row.dataset.leg;
     const target = leg === 'pickup' ? pickup : dropoff;
-    if (target) map.setView(target, 16);
+    if (target) map.flyTo(target, 17, { duration: .6 });
     overlay.querySelectorAll('.dmap-stop').forEach(r => r.classList.toggle('active', r === row));
   }));
 
@@ -1924,12 +2029,21 @@ function renderRequestForm() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Delivery fee <span id="feeAutoBadge" class="fee-badge" style="display:none">Auto-calculated</span></label>
+          <label class="form-label">Your delivery price <span id="feeAutoBadge" class="fee-badge" style="display:none">Suggested ready</span></label>
+          <div class="loc-picker-hint" style="margin:0 0 2px">You set what you\u2019re willing to pay the runner. Runners see this price and choose whether to accept.</div>
+          <label class="price-input-wrap"><span>\u20A6</span><input id="reqPrice" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${Number(CPGeo.CFG.FLAT_FEE).toLocaleString('en-NG')}"></label>
+          <div class="price-chips">
+            <button type="button" class="price-chip suggested" id="priceSuggestBtn">Suggested ${window.CP.fmtNaira(CPGeo.CFG.FLAT_FEE)}</button>
+            <button type="button" class="price-chip" data-bump="-100">\u2212\u20A6100</button>
+            <button type="button" class="price-chip" data-bump="100">+\u20A6100</button>
+            <button type="button" class="price-chip" data-bump="500">+\u20A6500</button>
+          </div>
+          <div class="price-msg" id="priceMsg"></div>
           <div class="fee-breakdown" id="feeBreakdown">
             <div class="fee-breakdown-row"><span>Delivery (campus &amp; nearby)</span><span>${window.CP.fmtNaira(CPGeo.CFG.FLAT_FEE)}</span></div>
-            <div class="fee-breakdown-row total"><span>Total</span><span id="feeTotalDisplay">${window.CP.fmtNaira(CPGeo.CFG.FLAT_FEE)}</span></div>
+            <div class="fee-breakdown-row total"><span>Suggested total</span><span id="feeTotalDisplay">${window.CP.fmtNaira(CPGeo.CFG.FLAT_FEE)}</span></div>
           </div>
-          <div class="loc-picker-hint">₦1,000 flat anywhere on or around campus (up to ${CPGeo.CFG.FLAT_KM} km). Only longer trips cost extra. Search an address or drop both pins to confirm.</div>
+          <div class="loc-picker-hint">Suggested price = \u20A61,000 flat up to ${CPGeo.CFG.FLAT_KM} km, then \u20A6${CPGeo.CFG.PER_KM}/extra km. A fair price gets picked up faster. You pay into escrow once a runner accepts.</div>
         </div>
 
         <button type="submit" class="form-submit">Post request</button>
@@ -1946,7 +2060,7 @@ let campusCenter = null;
 function initPicker(mapId, statusId, onSet) {
   const startCenter = campusCenter ? [campusCenter.lat, campusCenter.lng] : [7.5189, 4.5286];
   const map = L.map(mapId, { zoomControl: false, attributionControl: false }).setView(startCenter, 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }).addTo(map);
+  baseTiles().addTo(map);
   L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);
   let marker = null;
   map.on('click', (e) => {
@@ -1966,13 +2080,36 @@ function initPicker(mapId, statusId, onSet) {
 }
 
 let feeSeq = 0, lastKm = null;
+const MIN_PRICE = 300, MAX_PRICE = 100000;
+let suggestedFee = CPGeo.CFG.FLAT_FEE, priceEdited = false;
+const priceVal = () => parseInt(String(document.getElementById('reqPrice')?.value || '').replace(/[^\d]/g, ''), 10) || 0;
+function setPrice(n, fromUser) {
+  const el = document.getElementById('reqPrice'); if (!el) return;
+  el.value = n ? n.toLocaleString('en-NG') : '';
+  if (fromUser) priceEdited = true;
+  checkPrice();
+}
+function checkPrice() {
+  const n = priceVal(), m = document.getElementById('priceMsg'); if (!m) return true;
+  m.className = 'price-msg';
+  if (!n) { m.textContent = 'Enter the amount you will pay the runner.'; m.classList.add('err'); return false; }
+  if (n < MIN_PRICE) { m.textContent = `Minimum price is ${window.CP.fmtNaira(MIN_PRICE)}.`; m.classList.add('err'); return false; }
+  if (n > MAX_PRICE) { m.textContent = `Maximum price is ${window.CP.fmtNaira(MAX_PRICE)}.`; m.classList.add('err'); return false; }
+  const runnerGets = n - Math.round(n * 0.05);
+  if (n < suggestedFee) { m.textContent = `Below the suggested ${window.CP.fmtNaira(suggestedFee)} \u2014 runners may take longer to accept. Runner earns ${window.CP.fmtNaira(runnerGets)} after the 5% fee.`; m.classList.add('warn'); }
+  else m.textContent = `Runner earns ${window.CP.fmtNaira(runnerGets)} after the 5% Camplugie fee.`;
+  return true;
+}
 function paintFee(km, source) {
   const { fee, breakdown } = computeFee(km);
+  suggestedFee = fee;
   document.getElementById('feeAutoBadge').style.display = (pickupPin && dropoffPin) ? 'inline-flex' : 'none';
   document.getElementById('feeBreakdown').innerHTML = breakdown.map(b =>
     `<div class="fee-breakdown-row"><span>${CP.esc(b.label)}</span><span>${window.CP.fmtNaira(b.amount)}</span></div>`
-  ).join('') + `<div class="fee-breakdown-row total"><span>Total</span><span>${window.CP.fmtNaira(fee)}</span></div>` +
+  ).join('') + `<div class="fee-breakdown-row total"><span>Suggested total</span><span>${window.CP.fmtNaira(fee)}</span></div>` +
     (km != null && source ? `<div class="fee-breakdown-row" style="font-size:11px;color:var(--text3)"><span>${source === 'road' ? 'Road distance' : 'Approx. distance'}: ${CPGeo.prettyKm(km)}</span><span></span></div>` : '');
+  const sb = document.getElementById('priceSuggestBtn'); if (sb) sb.textContent = `Suggested ${window.CP.fmtNaira(fee)}`;
+  if (!priceEdited) setPrice(fee, false); else checkPrice();
   return fee;
 }
 // Shows an instant estimate, then upgrades it to the real road distance. Returns the estimate-based fee synchronously.
@@ -2041,6 +2178,12 @@ function bindRequestForm(userId, universityId) {
     document.getElementById('reqDropoffLat').value = pt.lat; document.getElementById('reqDropoffLng').value = pt.lng; updateFeeDisplay();
   }});
 
+  priceEdited = false;
+  const priceEl = document.getElementById('reqPrice');
+  priceEl.addEventListener('input', () => setPrice(priceVal(), true));
+  document.getElementById('priceSuggestBtn').addEventListener('click', () => { priceEdited = false; setPrice(suggestedFee, false); });
+  document.querySelectorAll('.price-chip[data-bump]').forEach(b => b.addEventListener('click', () => setPrice(Math.max(0, priceVal() + Number(b.dataset.bump)), true)));
+  checkPrice();
   updateFeeDisplay();
 
   document.getElementById('requestOrderForm').addEventListener('submit', async (e) => {
@@ -2048,8 +2191,10 @@ function bindRequestForm(userId, universityId) {
     const pickup_place = document.getElementById('reqPickup').value.trim();
     const dropoff_place = document.getElementById('reqDropoff').value.trim();
     const note = document.getElementById('reqNote').value.trim();
-    const btn0 = e.target.querySelector('.form-submit'); btn0.disabled = true; btn0.textContent = 'Calculating fee…';
-    const fee = await finalFee();
+    const btn0 = e.target.querySelector('.form-submit'); btn0.disabled = true; btn0.textContent = 'Checking price…';
+    await finalFee();
+    const fee = priceVal();
+    if (!checkPrice()) { btn0.disabled = false; btn0.textContent = 'Post request'; document.getElementById('reqPrice').focus(); return; }
     const pickup_lat = parseFloat(document.getElementById('reqPickupLat').value) || null;
     const pickup_lng = parseFloat(document.getElementById('reqPickupLng').value) || null;
     const dropoff_lat = parseFloat(document.getElementById('reqDropoffLat').value) || null;
@@ -2094,13 +2239,21 @@ async function loadActiveOrder(userId) {
   if (!data) {
     card.style.display = 'block';
     card.className = 'swift-card';
-    if (linkedListing && linkedListing.status !== 'sold') {
-      card.innerHTML = renderListingLockedCard('The seller hasn\u2019t marked this as sold yet. Close the deal in chat first — once they mark it sold, you can request delivery here.');
-      return;
-    }
-    if (linkedListing && linkedListing.status === 'sold' && linkedListing.sold_to !== userId) {
-      card.innerHTML = renderListingLockedCard('This item was sold to someone else.');
-      return;
+    if (linkedListing) {
+      // A deal counts as ready once the buyer's payment is in escrow (or already released) for this listing.
+      // (Nothing in the chat/escrow flow sets listings.status = 'sold', so we can't rely on that.)
+      const { data: deal } = await window.sb.from('escrow_orders').select('id, status')
+        .eq('listing_id', linkedListing.id).eq('buyer_id', userId)
+        .in('status', ['paid_escrow', 'released'])
+        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const soldToMe = linkedListing.status === 'sold' && linkedListing.sold_to === userId;
+      if (!deal && !soldToMe) {
+        const soldElsewhere = linkedListing.status === 'sold' && linkedListing.sold_to && linkedListing.sold_to !== userId;
+        card.innerHTML = renderListingLockedCard(soldElsewhere
+          ? 'This item was sold to someone else.'
+          : 'Delivery unlocks once your payment for this item is confirmed in escrow. Finish the deal in chat first, then come back here.');
+        return;
+      }
     }
     card.className = '';
     card.innerHTML = renderRequestForm();
@@ -2437,6 +2590,7 @@ async function loadIncomingOrders(runner) {
   list.innerHTML = data.map(o => `
     <div class="order-req-card" data-id="${o.id}">
       <div class="order-req-top"><span>${o.pickup_place || 'Pickup on campus'}</span><span>${o.fee ? window.CP.fmtNaira(o.fee) : ''}</span></div>
+      ${o.fee ? `<div class="order-req-sub" style="color:var(--money);font-weight:700">Price set by requester \u00B7 you earn ${window.CP.fmtNaira(o.fee - Math.round(o.fee * 0.05))}</div>` : ''}
       <div class="order-req-sub">${CP.esc(o.note || o.errand_type || 'Delivery request')} · ${window.CP.timeAgo(o.created_at)}</div>
       <div class="order-req-actions">
         <button class="btn btn-primary accept-order-btn">Accept</button>

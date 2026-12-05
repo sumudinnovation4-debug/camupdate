@@ -165,24 +165,24 @@ window.CPPay = (function () {
     sheetStyleInjected = true;
     const s = document.createElement('style');
     s.textContent = `
-      .cppay-backdrop { position: fixed; inset: 0; background: rgba(5,3,12,.72); z-index: 9998;
+      .cppay-backdrop { position: fixed; inset: 0; background: rgba(8,5,18,.55); z-index: 9998;
         display: flex; align-items: flex-end; justify-content: center; }
       @media (min-width: 481px) { .cppay-backdrop { align-items: center; } }
-      .cppay-sheet { width: 100%; max-width: 420px; background: #171429; border: 1px solid rgba(255,255,255,.1);
+      .cppay-sheet { width: 100%; max-width: 420px; background: var(--surface, #171429); border: 1px solid var(--border, rgba(255,255,255,.1));
         border-radius: 20px 20px 0 0; padding: 20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);
-        font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif; color: #F8F6FF; }
+        font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text, #F8F6FF); }
       @media (min-width: 481px) { .cppay-sheet { border-radius: 20px; padding: 22px; } }
       .cppay-sheet h3 { margin: 0 0 4px; font-size: 17px; font-weight: 700; }
-      .cppay-sheet p.cppay-amount { margin: 0 0 16px; font-size: 13px; color: #8D86AA; }
+      .cppay-sheet p.cppay-amount { margin: 0 0 16px; font-size: 13px; color: var(--text3, #8D86AA); }
       .cppay-opt { display: flex; align-items: center; justify-content: space-between; width: 100%;
-        background: #1F1B33; border: 1px solid rgba(255,255,255,.1); border-radius: 14px;
+        background: var(--surface2, #1F1B33); border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 14px;
         padding: 14px 16px; margin-bottom: 10px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
       .cppay-opt:disabled { opacity: .5; cursor: not-allowed; }
       .cppay-opt b { display: block; font-size: 14.5px; }
-      .cppay-opt span { font-size: 12px; color: #8D86AA; }
-      .cppay-opt .cppay-chev { font-size: 18px; color: #8D86AA; }
+      .cppay-opt span { font-size: 12px; color: var(--text3, #8D86AA); }
+      .cppay-opt .cppay-chev { font-size: 18px; color: var(--text3, #8D86AA); }
       .cppay-cancel { display: block; width: 100%; text-align: center; background: none; border: none;
-        color: #8D86AA; font: inherit; font-size: 13.5px; font-weight: 600; padding: 12px; margin-top: 4px; cursor: pointer; }
+        color: var(--text3, #8D86AA); font: inherit; font-size: 13.5px; font-weight: 600; padding: 12px; margin-top: 4px; cursor: pointer; }
     `;
     document.head.appendChild(s);
   }

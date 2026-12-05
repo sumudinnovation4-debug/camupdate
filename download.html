@@ -17,7 +17,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
+<script src="theme.js?v=1"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,11 +36,12 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(
 .wrap{max-width:520px;margin:0 auto;padding:22px 18px 8px}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 .brand .word{height:30px;width:auto}
+:root[data-theme="light"] .brand .word{filter:brightness(.5) saturate(1.6)}
 .hero h1{font-size:30px;line-height:1.12;margin:0 0 10px;letter-spacing:-.02em}
 .hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{margin:0 0 22px;color:var(--text2);font-size:15.5px;line-height:1.55}
-.card{background:linear-gradient(180deg,rgba(26,23,41,.86),rgba(18,16,29,.86));border:1px solid rgba(167,139,250,.18);border-radius:22px;padding:18px;margin-bottom:14px;
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.card{background:var(--glass-strong);border:1px solid var(--border);border-radius:22px;padding:18px;margin-bottom:14px;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:var(--shadow)}
 .card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:9px}
 .card h2 .tag{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#0b0620;background:var(--grad);padding:3px 8px;border-radius:99px}
 .card p.sub{margin:0 0 14px;color:var(--text3);font-size:13.5px;line-height:1.5}
@@ -47,11 +49,11 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(
   box-shadow:0 10px 26px rgba(91,124,250,.38);transition:transform .15s,opacity .2s}
 .btn:active{transform:scale(.98)}
 .btn[disabled],.btn.off{opacity:.45;pointer-events:none;box-shadow:none;background:var(--surface2);color:var(--text2)}
-.btn.ghost{background:rgba(167,139,250,.12);color:var(--text);box-shadow:none;border:1px solid rgba(167,139,250,.28)}
+.btn.ghost{background:var(--brand-soft);color:var(--text);box-shadow:none;border:1px solid var(--border)}
 .btn svg{width:20px;height:20px;flex:none}
 .status{margin:12px 2px 0;font-size:13px;color:var(--text3);line-height:1.5;min-height:18px}
 .status.ok{color:var(--ok)}
-details{margin-top:12px;border-top:1px solid rgba(255,255,255,.06);padding-top:10px}
+details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
 summary{cursor:pointer;color:var(--brand);font-weight:700;font-size:13.5px;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary::after{content:" ›";}
@@ -64,6 +66,7 @@ ol b{color:var(--text)}
 .hide{display:none!important}
 .logo{filter:drop-shadow(0 6px 18px rgba(124,58,237,.55))}
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 <script src="/pwa.js"></script>
 </head>
 <body>

@@ -978,7 +978,7 @@ img { max-width: 100%; display: block; }
 }
 .thread-listing-chip .info { text-decoration: none; color: inherit; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-sold-tag { font-size: 10.5px; font-weight: 800; color: var(--money); background: rgba(52,211,153,0.14); border-radius: 999px; padding: 3px 9px; flex-shrink: 0; }
-.mark-sold-btn { background: var(--money); color: #06281B; border: none; border-radius: 8px; padding: 6px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.mark-sold-btn { background: var(--money); color: var(--on-money, #06281B); border: none; border-radius: 8px; padding: 6px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 .request-delivery-row { margin: 8px 16px 0; }
 .request-delivery-row a, .request-delivery-row .disabled-hint {
   display: block; text-align: center; border-radius: var(--radius-sm); padding: 11px; font-size: 12.5px; font-weight: 700; text-decoration: none;
@@ -1323,6 +1323,33 @@ body.chat-page { overflow: hidden; height: 100vh; height: 100dvh; }
   .incoming-call .avatar { width: 64px; height: 64px; font-size: 22px; margin-bottom: 10px; }
   .incoming-call .row { margin-top: 20px; }
 }
+
+/* ===== Seller price sheet (deal price set by the seller) ===== */
+.price-sheet-back { position: fixed; inset: 0; z-index: 400; background: rgba(8,5,18,0.55); display: flex; align-items: flex-end; justify-content: center; animation: psFade .18s ease; }
+@keyframes psFade { from { opacity: 0 } to { opacity: 1 } }
+.price-sheet { width: 100%; max-width: 480px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + var(--safe-bottom, 0px)); box-shadow: var(--shadow-lg); animation: psUp .22s ease; }
+@keyframes psUp { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }
+.price-sheet h3 { font-size: 17px; font-weight: 800; margin: 0 0 4px; }
+.price-sheet .ps-sub { font-size: 12.5px; color: var(--text2); line-height: 1.45; margin-bottom: 14px; }
+.price-sheet .ps-field { display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 14px; padding: 4px 14px; }
+.price-sheet .ps-field:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.price-sheet .ps-field span { font-size: 22px; font-weight: 800; color: var(--text2); }
+.price-sheet .ps-field input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text); font-size: 26px; font-weight: 800; padding: 10px 0; font-family: inherit; }
+.price-sheet .ps-hint { font-size: 11.5px; color: var(--text3); margin: 8px 2px 0; min-height: 16px; }
+.price-sheet .ps-hint.err { color: var(--danger); }
+.price-sheet .ps-break { background: var(--surface2); border-radius: 12px; padding: 10px 14px; margin-top: 12px; font-size: 12.5px; color: var(--text2); }
+.price-sheet .ps-break div { display: flex; justify-content: space-between; padding: 3px 0; }
+.price-sheet .ps-break div.total { border-top: 1px solid var(--border); margin-top: 5px; padding-top: 8px; font-weight: 800; color: var(--text); font-size: 14px; }
+.price-sheet .ps-actions { display: flex; gap: 10px; margin-top: 16px; }
+.price-sheet .ps-actions button { flex: 1; border: none; border-radius: 12px; padding: 13px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.price-sheet .ps-cancel { background: var(--surface3); color: var(--text); }
+.price-sheet .ps-ok { background: var(--brand); color: #fff; }
+.price-sheet .ps-ok:disabled { opacity: .5; cursor: not-allowed; }
+.deal-price-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
+.deal-price-card .dp-label { font-size: 11px; color: var(--text3); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.deal-price-card .dp-amt { font-size: 20px; font-weight: 800; color: var(--text); }
+.deal-price-card .dp-note { font-size: 11.5px; color: var(--text2); margin-top: 2px; }
+.deal-price-card .dp-link { background: none; border: none; color: var(--brand); font-weight: 800; font-size: 12px; cursor: pointer; padding: 6px 4px; font-family: inherit; }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
@@ -1431,7 +1458,7 @@ body.chat-page { overflow: hidden; height: 100vh; height: 100dvh; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=5"></script>
+<script src="payments.js?v=6"></script>
 <script src="chat-core.js?v=4"></script>
 <script>
 // Shared Supabase client — loaded on every page after the Supabase UMD script.
@@ -2108,16 +2135,61 @@ function lockLocation(promptLabel) {
   });
 }
 
+/* Bottom sheet that asks the seller for the deal price. Resolves a number (₦) or null. */
+function askPrice({ title, sub, initial, min = 100, okLabel = 'Continue' }) {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'price-sheet-back';
+    back.innerHTML = `
+      <div class="price-sheet" role="dialog" aria-modal="true" aria-label="${C.esc(title)}">
+        <h3>${C.esc(title)}</h3>
+        <div class="ps-sub">${sub}</div>
+        <label class="ps-field"><span>₦</span><input id="psInput" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${initial ? Number(initial).toLocaleString('en-NG') : ''}"></label>
+        <div class="ps-hint" id="psHint"></div>
+        <div class="ps-break" id="psBreak"></div>
+        <div class="ps-actions"><button class="ps-cancel" id="psCancel">Cancel</button><button class="ps-ok" id="psOk">${C.esc(okLabel)}</button></div>
+      </div>`;
+    document.body.appendChild(back);
+    const input = back.querySelector('#psInput'), hint = back.querySelector('#psHint'), brk = back.querySelector('#psBreak'), ok = back.querySelector('#psOk');
+    const val = () => parseInt(String(input.value).replace(/[^\d]/g, ''), 10) || 0;
+    function paint() {
+      const n = val();
+      input.value = n ? n.toLocaleString('en-NG') : '';
+      const bad = n < min || n > 50000000;
+      hint.className = 'ps-hint' + (n && bad ? ' err' : '');
+      hint.textContent = !n ? `Minimum ${window.CP.fmtNaira(min)}` : n < min ? `Minimum is ${window.CP.fmtNaira(min)}` : n > 50000000 ? 'That amount is too large' : '';
+      const fee = Math.round(n * 0.05);
+      brk.innerHTML = `<div><span>Buyer pays</span><span>${window.CP.fmtNaira(n)}</span></div>
+        <div><span>Camplugie fee (5%)</span><span>− ${window.CP.fmtNaira(fee)}</span></div>
+        <div class="total"><span>You receive</span><span>${window.CP.fmtNaira(n - fee)}</span></div>`;
+      ok.disabled = !n || bad;
+    }
+    const done = (v) => { back.remove(); resolve(v); };
+    input.addEventListener('input', paint);
+    back.querySelector('#psCancel').onclick = () => done(null);
+    back.addEventListener('click', (e) => { if (e.target === back) done(null); });
+    ok.onclick = () => done(val());
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) done(val()); });
+    paint(); setTimeout(() => input.focus(), 60);
+  });
+}
+
 async function startTransaction() {
-  if (!confirm(`Start a transaction for "${convo.listings.title}" with this buyer? You'll be asked to confirm your handover location.`)) return;
+  const listing = convo.listings;
+  const price = await askPrice({
+    title: 'Set the price for this deal',
+    sub: `Agree the final price with the buyer in chat, then enter it here. The buyer pays exactly this amount into escrow. Listing price: <b>${window.CP.fmtNaira(listing.price)}</b>.`,
+    initial: listing.price, okLabel: 'Next: lock location',
+  });
+  if (!price) return;
   let loc;
   try { loc = await lockLocation('This will be shown as the pickup/handover point.'); }
   catch (e) { alert(e.message); return; }
 
-  const amount_kobo = window.CPPay.nairaToKobo(convo.listings.price);
+  const amount_kobo = window.CPPay.nairaToKobo(price);
   const commission_kobo = Math.round(amount_kobo * 0.05);
   const { error } = await window.sb.from('escrow_orders').insert({
-    kind: 'item', conversation_id: convo.id, listing_id: convo.listings.id,
+    kind: 'item', conversation_id: convo.id, listing_id: listing.id,
     buyer_id: convo.buyer_id, seller_id: myUserId,
     amount_kobo, commission_kobo, payout_kobo: amount_kobo - commission_kobo,
     pickup_lat: loc.lat, pickup_lng: loc.lng, status: 'awaiting_payment',
@@ -2126,25 +2198,58 @@ async function startTransaction() {
 
   await window.sb.from('messages').insert({
     conversation_id: convo.id, sender_id: myUserId,
-    content: `${SYSTEM_PREFIX}✅ Transaction started — location locked in, waiting for payment`,
+    content: `${SYSTEM_PREFIX}💰 Seller set the price: ${window.CP.fmtNaira(price)} — waiting for buyer to pay`,
     created_at: new Date().toISOString(),
   });
-  renderListingChip(convo.listings);
+  renderListingChip(listing);
+}
+
+/* Seller can still change the price while the buyer hasn't paid. */
+async function changePrice(escrow, listing) {
+  const price = await askPrice({
+    title: 'Change the price',
+    sub: 'The buyer hasn’t paid yet, so you can still change it. They will see the new amount before paying.',
+    initial: escrow.amount_kobo / 100, okLabel: 'Update price',
+  });
+  if (!price || window.CPPay.nairaToKobo(price) === escrow.amount_kobo) return;
+  const amount_kobo = window.CPPay.nairaToKobo(price);
+  const commission_kobo = Math.round(amount_kobo * 0.05);
+  const { data, error } = await window.sb.from('escrow_orders')
+    .update({ amount_kobo, commission_kobo, payout_kobo: amount_kobo - commission_kobo })
+    .eq('id', escrow.id).eq('status', 'awaiting_payment').select('id');
+  if (error || !data || !data.length) { alert('Could not change the price — the buyer may have already paid.'); renderListingChip(listing); return; }
+  await window.sb.from('messages').insert({
+    conversation_id: convo.id, sender_id: myUserId,
+    content: `${SYSTEM_PREFIX}💰 Seller changed the price to ${window.CP.fmtNaira(price)}`,
+    created_at: new Date().toISOString(),
+  });
+  renderListingChip(listing);
 }
 
 async function renderEscrowBox(listing, escrow) {
   const boxEl = $('escrowBox');
   if (!escrow) { boxEl.innerHTML = ''; return; }
   const isBuyer = myUserId === escrow.buyer_id;
+  const dealPrice = window.CP.fmtNaira(escrow.amount_kobo / 100);
+  const listed = Number(listing.price) !== escrow.amount_kobo / 100;
   let html = '';
 
   if (escrow.status === 'awaiting_payment') {
-    html = isBuyer
-      ? `<div class="request-delivery-row"><button class="mark-sold-btn" id="payNowBtn">💳 Pay ${window.CP.fmtNaira(listing.price)} to escrow</button></div>`
-      : `<div class="request-delivery-row"><span class="disabled-hint">⏳ Waiting for buyer to pay</span></div>`;
+    html = `<div class="request-delivery-row" style="display:flex;flex-direction:column;gap:8px">
+      <div class="deal-price-card">
+        <div><div class="dp-label">${isBuyer ? 'Price set by seller' : 'Price you set'}</div>
+          <div class="dp-amt">${dealPrice}</div>
+          ${listed ? `<div class="dp-note">Listed at ${window.CP.fmtNaira(listing.price)}</div>` : ''}</div>
+        ${isBuyer ? '' : `<button class="dp-link" id="changePriceBtn">Change price</button>`}
+      </div>
+      ${isBuyer
+        ? `<button class="mark-sold-btn" id="payNowBtn" style="padding:11px">💳 Pay ${dealPrice} to escrow</button>
+           <div class="ps-hint" style="margin:0 2px;font-size:11.5px;color:var(--text3)">Not the price you agreed? Don’t pay — message the seller to change it.</div>`
+        : `<span class="disabled-hint">⏳ Waiting for buyer to pay</span>`}
+    </div>`;
   } else if (escrow.status === 'paid_escrow') {
     html = `<div class="request-delivery-row" style="flex-direction:column;align-items:stretch;gap:6px">
-      <span class="disabled-hint">🔒 ${window.CP.fmtNaira(listing.price)} held in escrow</span>
+      <span class="disabled-hint">🔒 ${dealPrice} held in escrow</span>
       ${isBuyer ? `<button class="mark-sold-btn" id="confirmReceivedBtn">✅ Confirm received</button>` : ''}
       <button class="mark-sold-btn" id="cancelRefundBtn" style="background:var(--danger)">Cancel &amp; refund buyer</button>
     </div>`;
@@ -2155,6 +2260,8 @@ async function renderEscrowBox(listing, escrow) {
   }
   boxEl.innerHTML = html;
 
+  $('changePriceBtn')?.addEventListener('click', () => changePrice(escrow, listing));
+
   $('payNowBtn')?.addEventListener('click', async (e) => {
     const btn = e.target; btn.disabled = true; btn.textContent = 'Locking in your location…';
     try {
@@ -2164,7 +2271,7 @@ async function renderEscrowBox(listing, escrow) {
       btn.textContent = 'Opening payment…';
       await window.CPPay.chooseAndPay({ orderType: 'escrow', orderId: escrow.id, amountKobo: escrow.amount_kobo, email: session.user.email, userId: session.user.id });
       renderListingChip(listing);
-    } catch (err) { alert(err.message || 'Payment failed'); btn.disabled = false; btn.textContent = `💳 Pay ${window.CP.fmtNaira(listing.price)} to escrow`; }
+    } catch (err) { alert(err.message || 'Payment failed'); btn.disabled = false; btn.textContent = `💳 Pay ${dealPrice} to escrow`; }
   });
 
   $('confirmReceivedBtn')?.addEventListener('click', async (e) => {

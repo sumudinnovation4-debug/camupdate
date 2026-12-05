@@ -51,6 +51,12 @@ window.CPPay = (function () {
       email, amount_kobo: amountKobo, order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}),
     });
     email = init.email || email;            // guests get a server-made placeholder email
+
+    // Paystack's popup script can fail to load (weak network, ad blocker, in-app browser).
+    // Load it on demand with retries instead of assuming it is already there.
+    const popupReady = await loadPaystack();
+    if (!popupReady) return payViaCheckoutPage({ init, orderType, orderId, guestToken });
+
     return new Promise((resolve, reject) => {
       const handler = PaystackPop.setup({
         key: window.CP_PAYSTACK_PUBLIC_KEY,
@@ -77,6 +83,55 @@ window.CPPay = (function () {
         },
       });
       handler.openIframe();
+    });
+  }
+
+  // Loads https://js.paystack.co/v1/inline.js if it is not on the page yet. Resolves true/false.
+  let paystackLoading = null;
+  function loadPaystack() {
+    if (window.PaystackPop) return Promise.resolve(true);
+    if (paystackLoading) return paystackLoading;
+    paystackLoading = new Promise((resolve) => {
+      let tries = 0;
+      const attempt = () => {
+        if (window.PaystackPop) return resolve(true);
+        if (tries >= 3) { paystackLoading = null; return resolve(false); }
+        tries++;
+        const s = document.createElement('script');
+        s.src = 'https://js.paystack.co/v1/inline.js' + (tries > 1 ? '?r=' + Date.now() : '');
+        let done = false;
+        const next = (ok) => {
+          if (done) return; done = true; clearTimeout(timer);
+          if (ok && window.PaystackPop) return resolve(true);
+          try { s.remove(); } catch (_) {}
+          setTimeout(attempt, 700 * tries);
+        };
+        const timer = setTimeout(() => next(false), 8000);
+        s.onload = () => next(true);
+        s.onerror = () => next(false);
+        document.head.appendChild(s);
+      };
+      attempt();
+    });
+    return paystackLoading;
+  }
+
+  // Last resort when the popup script cannot load at all: open Paystack's own payment page in a
+  // new tab and keep checking until the payment goes through (or the tab is closed).
+  function payViaCheckoutPage({ init, orderType, orderId, guestToken }) {
+    return new Promise((resolve, reject) => {
+      const win = init.authorization_url ? window.open(init.authorization_url, '_blank') : null;
+      if (!win) return reject(new Error('Could not open the payment window. Please check your internet connection, turn off any ad blocker, and try again.'));
+      let finished = false; const started = Date.now();
+      const check = async (final) => {
+        if (finished) return;
+        try {
+          const v = await post('paystack/verify', { reference: init.reference, order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}) });
+          if (v && v.ok) { finished = true; clearInterval(timer); try { win.close(); } catch (_) {} return resolve(v); }
+        } catch (_) { /* keep waiting */ }
+        if (final || Date.now() - started > 15 * 60 * 1000) { finished = true; clearInterval(timer); reject(new Error('Payment window closed')); }
+      };
+      const timer = setInterval(() => { if (win.closed) check(true); else check(false); }, 4000);
     });
   }
 

@@ -4,8 +4,7 @@
 //   AZABAZAAR_API_KEY         azb_live_…  (or azb_test_… while testing)
 //   AZABAZAAR_WEBHOOK_SECRET  whsec_…     (used by /api/webhooks/azabazaar)
 //   AZABAZAAR_SANDBOX         "true" → https://sandbox.azabazaar.com (mock ₦100,000 float). Anything else → live.
-//   VTU_DATA_TIERS / VTU_DATA_TOP_PROFIT / VTU_DATA_TOP_PCT   optional data pricing overrides (see sellPriceKobo)
-//   VTU_AIRTIME_MARKUP_PCT    optional, default 0
+//   VTU_FLAT_MARKUP_NAIRA     optional, default 10 — added to every data and airtime price (see sellPriceKobo)
 //
 // ⚠️ CONFIRM BEFORE GOING LIVE: what is publicly documented is the base URLs, Bearer-key auth,
 // Idempotency-Key header, HMAC-SHA256 webhook (X-Azabazaar-Signature, events vtu.completed /
@@ -120,35 +119,14 @@ const buyData = ({ phone, planCode, networkKey, reference }) =>
     body: { service_category: 'data', network_id: NETWORKS[networkKey].id, phone, service_id: planCode } });
 
 // What a student pays, in kobo.
-//  DATA is tiered, so small bundles stay cheap and big ones still cover Paystack:
-//     cost under ₦50      → +₦20,  round up to ₦10     (₦20  → ₦40)
-//     ₦50  – ₦199         → +₦15,  round up to ₦10     (₦85  → ₦100)
-//     ₦200 – ₦299         → +₦150, round up to ₦50     (₦290 → ₦450)
-//     ₦300 – ₦999         → +₦100, round up to ₦50     (₦380 → ₦500, ₦850 → ₦950)
-//     ₦1,000 and above    → +₦100 + 1.5% (Paystack),   round up to ₦50
-//  Override all tiers in Vercel with VTU_DATA_TIERS, e.g. [[50,20,10],[200,15,10],[300,150,50],[1000,100,50]]
-//  = [costBelow, profitNaira, roundToNaira] rows; anything above the last row uses VTU_DATA_TOP_PROFIT / _PCT.
-//  AIRTIME: exactly the amount entered (+ optional VTU_AIRTIME_MARKUP_PCT, default 0), rounded up to a whole naira.
+//  DATA and AIRTIME are both sold at provider cost + a flat ₦10 (whole naira).
+//     e.g. ₦290 data → ₦300, ₦100 airtime → ₦110.
+//  Change the flat amount in Vercel with VTU_FLAT_MARKUP_NAIRA (default 10).
+//  ⚠️ If you change this, change AIRTIME_FEE in topup.html to the same number.
 const envNum = (k, d) => { const v = Number(process.env[k]); return process.env[k] !== undefined && process.env[k] !== '' && Number.isFinite(v) && v >= 0 ? v : d; };
-const DEFAULT_TIERS = [[50, 20, 10], [200, 15, 10], [300, 150, 50], [1000, 100, 50]];
-function tiers() {
-  try { const t = JSON.parse(process.env.VTU_DATA_TIERS || ''); if (Array.isArray(t) && t.length && t.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))) return t; } catch (_) { /* use defaults */ }
-  return DEFAULT_TIERS;
-}
 function sellPriceKobo(kind, costKobo) {
   const cost = costKobo / 100;
-  if (kind === 'data') {
-    const row = tiers().find(([below]) => cost < below);
-    let price;
-    if (row) price = Math.ceil((cost + row[1]) / (row[2] || 50)) * (row[2] || 50);
-    else {
-      const base = cost + envNum('VTU_DATA_TOP_PROFIT', 100);
-      price = Math.ceil(base * (1 + envNum('VTU_DATA_TOP_PCT', 1.5) / 100) / 50) * 50;
-    }
-    return Math.max(price, Math.ceil(cost) + 1) * 100;
-  }
-  const markup = envNum('VTU_AIRTIME_MARKUP_PCT', 0);
-  return Math.ceil(cost * (1 + markup / 100)) * 100;          // whole naira — ₦75 airtime costs exactly ₦75
+  return Math.ceil(cost + envNum('VTU_FLAT_MARKUP_NAIRA', 10)) * 100;
 }
 
 function verifyWebhookSignature(rawBuf, signature) {

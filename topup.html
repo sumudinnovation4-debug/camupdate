@@ -296,7 +296,8 @@ const cleanPhone = (v) => String(v || '').replace(/\D/g, '');
 const phoneOk = (v) => /^0[789][01]\d{8}$/.test(v);
 const isGuest = () => !S.user;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3400); }
-const total = () => S.kind === 'airtime' ? S.amount * 100 : (S.plan ? S.plan.price_kobo : 0);
+const AIRTIME_FEE = 10; // must match VTU_FLAT_MARKUP_NAIRA on the server (default 10)
+const total = () => S.kind === 'airtime' ? (S.amount ? (S.amount + AIRTIME_FEE) * 100 : 0) : (S.plan ? S.plan.price_kobo : 0);
 const dataTitle = () => `${NETS[S.net].label} Data`;
 
 /* ---------- step 1 ---------- */

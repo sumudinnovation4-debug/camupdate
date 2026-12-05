@@ -45,3 +45,8 @@
 - `api/webhooks/azabazaar.js` (new, its own file so the body stays raw for the HMAC check). Vercel functions: 11 of 12.
 - `sql/vtu-orders.sql`: run once in Supabase (table, RLS, and wallet notification wording for debits).
 - `payments.js?v=3`, `sw.js` caches topup.html, wallet.html labels the new transaction type, `vercel.json` gives the payment functions a 30s limit.
+
+## Data provider → VTUGATE
+- `api/_vtugate.js` (new): plans (`/api/v1/fetchdataplans`), purchase (`/api/v1/buydata`), requery (`/api/v1/transactionstatus`). Bearer key from env `VTUGATE_API_KEY`.
+- Data (MTN, Airtel, Glo, 9mobile) uses VTUGATE; airtime stays on AzaBazaar. Wired in `api/_handlers/vtu.js` and `api/_vtu.js`.
+- Failures now return a readable message (bad key, rate limit, provider down, empty plan list) instead of a blank list.

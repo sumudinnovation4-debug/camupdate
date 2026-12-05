@@ -1,4 +1,4 @@
-// AzaBazaar (https://developer.azabazaar.com) client — airtime & data only.
+// AzaBazaar client — AIRTIME only now (data moved to VTUGATE, see _vtugate.js).
 //
 // ENV (Vercel):
 //   AZABAZAAR_API_KEY         azb_live_…  (or azb_test_… while testing)

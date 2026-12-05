@@ -1,6 +1,7 @@
 // /api/wallet/vtu-plans | vtu-create | vtu-pay | vtu-status    (all POST, signed-in student only)
 const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib');
-const aza = require('../_azabazaar');
+const aza = require('../_azabazaar');      // airtime
+const vtug = require('../_vtugate');       // data (all networks)
 const { fulfill } = require('../_vtu');
 
 const PHONE = /^0[789][01]\d{8}$/;
@@ -28,7 +29,7 @@ module.exports = async (req, res) => {
     // ---- data plans for a network, with OUR selling price (cost is never sent to the app) ----
     if (sub === 'plans') {
       if (!aza.NETWORKS[body.network]) return res.status(400).json({ error: 'Unknown network' });
-      const plans = await aza.getDataPlans(body.network);
+      const plans = await vtug.getDataPlans(body.network);
       return res.status(200).json({ plans: plans.map((p) => ({
         code: p.code, name: p.name, validity: p.validity, category: categoryOf(p), price_kobo: aza.sellPriceKobo('data', p.cost_kobo),
       })).sort((a, b) => a.price_kobo - b.price_kobo) });
@@ -46,7 +47,7 @@ module.exports = async (req, res) => {
         if (!Number.isInteger(n) || n < 50 || n > 50000) return res.status(400).json({ error: 'Airtime must be between ₦50 and ₦50,000' });
         row = { ...row, cost_kobo: n * 100, amount_kobo: aza.sellPriceKobo('airtime', n * 100) };
       } else {
-        const plan = (await aza.getDataPlans(network)).find((p) => p.code === String(body.plan_code));
+        const plan = (await vtug.getDataPlans(network)).find((p) => p.code === String(body.plan_code));
         if (!plan) return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
         row = { ...row, plan_code: plan.code, plan_name: `${plan.name}${plan.validity ? ' · ' + plan.validity : ''}`, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo) };
       }

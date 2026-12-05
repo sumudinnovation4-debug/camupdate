@@ -2,7 +2,8 @@
 // Every step is "claim first, then act" so a double tap, a Paystack retry or a webhook arriving
 // at the same time can never deliver twice or refund twice.
 const { adjustWallet, notifySeller } = require('./_lib');
-const aza = require('./_azabazaar');
+const aza = require('./_azabazaar');   // airtime
+const vtug = require('./_vtugate');    // data
 
 const naira = (kobo) => '₦' + (kobo / 100).toLocaleString('en-NG');
 const label = (o) => (o.kind === 'airtime' ? `${naira(o.amount_kobo)} airtime` : (o.plan_name || 'data'));
@@ -43,17 +44,24 @@ async function markSuccess(sb, order, ref, note) {
 async function fulfill(sb, orderId) {
   const order = await setStatus(sb, orderId, ['paid'], { status: 'processing' });
   if (!order) return;                                   // already being handled / finished
+  const isData = order.kind !== 'airtime';
+  const prov = isData ? vtug : aza;                    // data → VTUGATE, airtime → AzaBazaar
   let r;
   try {
-    r = order.kind === 'airtime'
-      ? await aza.buyAirtime({ phone: order.phone, amountNaira: order.amount_kobo / 100, networkKey: order.network, reference: order.id })
-      : await aza.buyData({ phone: order.phone, planCode: order.plan_code, networkKey: order.network, reference: order.id });
+    r = isData
+      ? await vtug.buyData({ phone: order.phone, planCode: order.plan_code, networkKey: order.network, reference: order.id })
+      : await aza.buyAirtime({ phone: order.phone, amountNaira: order.amount_kobo / 100, networkKey: order.network, reference: order.id });
   } catch (e) {
     if (e.config) return refund(sb, order, 'Service not configured'); // our setup problem → nothing was sent
     await sb.from('vtu_orders').update({ provider_note: `No answer from provider: ${e.message}`.slice(0, 300), updated_at: new Date().toISOString() }).eq('id', order.id);
     return;                                             // uncertain: stay "processing"; the webhook decides
   }
-  const out = aza.interpret(r);
+  let out = prov.interpret(r);
+  // VTUGATE has no webhook wired in here, so if it says "pending" ask it again a few times before waiting.
+  for (let i = 0; isData && out.outcome === 'pending' && i < 3; i++) {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    try { out = vtug.interpret(await vtug.transactionStatus({ reference: order.id })); } catch (_) { break; }
+  }
   if (out.ref) await sb.from('vtu_orders').update({ provider_ref: out.ref }).eq('id', order.id);
   if (out.outcome === 'success') return markSuccess(sb, order, out.ref, out.note);
   if (out.outcome === 'failed') return refund(sb, order, out.note);

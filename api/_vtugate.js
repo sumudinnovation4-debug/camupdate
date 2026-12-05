@@ -8,7 +8,7 @@
 // The per-field names of those three data endpoints are not visible on the public docs page, so the
 // parsing below accepts the common spellings, and every failure turns into a readable message
 // (never a blank screen). If a field name is off, the error shows what VTUGATE actually sent.
-const PATHS = { plans: '/api/v1/fetchdataplans', buy: '/api/v1/buydata', status: '/api/v1/transactionstatus' };
+const PATHS = { services: ['/api/v1/fetchservices', '/api/v1/fetchallservices'], plans: '/api/v1/fetchdataplans', buy: '/api/v1/buydata', status: '/api/v1/transactionstatus' };
 const NETWORKS = {                // our key → what we send as `network`
   mtn:      { label: 'MTN',     send: 'MTN',     match: /mtn/i },
   airtel:   { label: 'Airtel',  send: 'AIRTEL',  match: /airtel/i },
@@ -68,48 +68,92 @@ function extractList(d) {
   return dig(d) || [];
 }
 
+// ---- service ids ---------------------------------------------------------------------------
+// VTUGATE's plans endpoint wants a `service_id` ("Service id is required"). We ask its services list
+// which ids exist, pick the DATA service for the network, and fall back to likely names.
+const flatten = (x, out = [], depth = 0) => {
+  if (Array.isArray(x)) x.forEach((i) => flatten(i, out, depth + 1));
+  else if (x && typeof x === 'object' && depth < 6) { out.push(x); Object.values(x).forEach((v) => flatten(v, out, depth + 1)); }
+  return out;
+};
+let servicesCache = null;
+async function loadServices() {
+  if (servicesCache && Date.now() - servicesCache.at < 60 * 60 * 1000) return servicesCache.items;
+  let items = [];
+  for (const path of PATHS.services) {
+    try {
+      const r = await request(path, {});
+      if (r.ok && r.data) { items = flatten(r.data).filter((o) => first(o, ID_KEYS)); if (items.length) break; }
+    } catch (e) { if (e.config) throw e; }
+  }
+  servicesCache = { at: Date.now(), items };
+  return items;
+}
+const ID_KEYS = ['service_id', 'serviceId', 'serviceID', 'code', 'slug', 'id'];
+const idOf = (o) => String(first(o, ID_KEYS));
+async function serviceCandidates(net, key) {
+  const found = [];
+  try {
+    const items = await loadServices();
+    const txt = (o) => Object.values(o).filter((v) => typeof v === 'string').join(' ');
+    for (const o of items) {
+      const t = txt(o);
+      if (net.match.test(t) && /data/i.test(t) && !/airtime/i.test(String(first(o, ['name', 'title', 'category', 'type'])).replace(/data/gi, ''))) found.push(idOf(o));
+    }
+  } catch (e) { if (e.config) throw e; }
+  const n = key.toLowerCase();
+  const guesses = [`${n}-data`, `${n}_data`, `${n}data`, `${n.toUpperCase()}_DATA`, `${n.toUpperCase()}DATA`, n, n.toUpperCase()];
+  return [...new Set([...found, ...guesses])].filter(Boolean).slice(0, 10);
+}
+
 const plansCache = {};
-async function getDataPlans(networkKey) {
-  const net = NETWORKS[networkKey]; if (!net) throw new Error('Unknown network');
-  const hit = plansCache[networkKey];
-  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plans;
-
-  const r = await request(PATHS.plans, { network: net.send });
-  if (!r.ok) throw new Error(friendlyHttp(r, 'Could not load data plans'));
-  if (r.data && r.data.status === false) throw new Error(pickMessage(r.data) || 'The data provider could not return plans right now.');
-
-  let list = extractList(r.data).filter((p) => p && typeof p === 'object');
-  // If the reply mixes networks, keep only the one asked for.
+function parsePlans(d, net) {
+  let list = extractList(d).filter((p) => p && typeof p === 'object');
   const withNet = list.filter((p) => p.network || p.network_name || p.provider);
   if (withNet.length) {
     const only = list.filter((p) => net.match.test(String(p.network || p.network_name || p.provider || '')));
     if (only.length) list = only;
   }
-  const plans = list.map((p) => {
+  return list.map((p) => {
     const size = String(first(p, ['data_size', 'size', 'bundle', 'volume', 'data', 'databundle']));
     const validity = String(first(p, ['validity', 'duration', 'expiry', 'days']));
     const base = String(first(p, ['plan_name', 'name', 'title', 'plan', 'description', 'data_plan']));
     const type = String(first(p, ['plan_type', 'type', 'category']));
     const name = (base || [size, type].filter(Boolean).join(' ')).trim();
     return {
-      code: String(first(p, ['plan_id', 'planId', 'service_id', 'plan_code', 'variation_id', 'product_id', 'productId', 'code', 'id'])),
+      code: String(first(p, ['plan_id', 'planId', 'variation_id', 'product_id', 'productId', 'plan_code', 'code', 'id', 'service_id'])),
       name: (type && name && !new RegExp(type, 'i').test(name) ? `${name} ${type}` : name),
       validity: base && /day|week|month|hr|hour/i.test(base) ? '' : validity,
       cost_kobo: Math.round(num(first(p, ['reseller_price', 'price', 'amount', 'cost', 'selling_price', 'retail_price'])) * 100),
     };
   }).filter((p) => p.code && p.name && p.cost_kobo > 0);
-
-  if (!plans.length) {
-    throw new Error(`No ${net.label} data plans came back from the provider. ${pickMessage(r.data) || `Reply: ${snip(r.data) || String(r.text || '').slice(0, 160)}`}`);
-  }
-  plansCache[networkKey] = { at: Date.now(), plans };
-  return plans;
 }
 
-const buyData = ({ phone, planCode, networkKey, reference }) => {
+async function getDataPlans(networkKey) {
   const net = NETWORKS[networkKey]; if (!net) throw new Error('Unknown network');
-  return request(PATHS.buy, { network: net.send, phone, plan_id: planCode, plan: planCode, reference, request_id: reference });
-};
+  const hit = plansCache[networkKey];
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plans;
+
+  let lastMsg = '', lastPeek = '';
+  for (const serviceId of await serviceCandidates(net, networkKey)) {
+    const r = await request(PATHS.plans, { service_id: serviceId, network: net.send });
+    if (r.httpStatus === 401 || r.httpStatus === 403 || r.httpStatus === 429 || r.httpStatus >= 500) throw new Error(friendlyHttp(r, 'Could not load data plans'));
+    const plans = r.ok && !(r.data && r.data.status === false) ? parsePlans(r.data, net) : [];
+    if (plans.length) {
+      plansCache[networkKey] = { at: Date.now(), plans, serviceId };
+      return plans;
+    }
+    lastMsg = pickMessage(r.data) || lastMsg; lastPeek = snip(r.data) || String(r.text || '').slice(0, 160);
+  }
+  throw new Error(`Couldn't load ${net.label} data plans. ${lastMsg || 'No plans in the provider reply'}${lastPeek ? ` — ${lastPeek}` : ''}`);
+}
+
+async function buyData({ phone, planCode, networkKey, reference }) {
+  const net = NETWORKS[networkKey]; if (!net) throw new Error('Unknown network');
+  if (!plansCache[networkKey]) await getDataPlans(networkKey).catch(() => {});   // cold start: re-find the service id
+  const serviceId = plansCache[networkKey] && plansCache[networkKey].serviceId;
+  return request(PATHS.buy, { service_id: serviceId, network: net.send, phone, plan_id: planCode, plan: planCode, reference, request_id: reference });
+}
 const transactionStatus = ({ reference }) => request(PATHS.status, { reference, request_id: reference, ref: reference });
 
 // success | pending | failed (definitive → safe to refund) | uncertain (don't refund)

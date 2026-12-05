@@ -50,3 +50,5 @@
 - `api/_vtugate.js` (new): plans (`/api/v1/fetchdataplans`), purchase (`/api/v1/buydata`), requery (`/api/v1/transactionstatus`). Bearer key from env `VTUGATE_API_KEY`.
 - Data (MTN, Airtel, Glo, 9mobile) uses VTUGATE; airtime stays on AzaBazaar. Wired in `api/_handlers/vtu.js` and `api/_vtu.js`.
 - Failures now return a readable message (bad key, rate limit, provider down, empty plan list) instead of a blank list.
+- Data selling price is now cost + ₦50 rounded up to next ₦50 (₦380→₦450, ₦1,000→₦1,050). Env VTU_DATA_PROFIT_NAIRA / VTU_DATA_ROUND_NAIRA.
+- Data price = (cost + ₦100) + Paystack allowance (1.5%, +₦100 if ≥₦2,500), rounded up to ₦50. Env VTU_DATA_PROFIT_NAIRA / VTU_DATA_FEE_PCT / VTU_DATA_ROUND_NAIRA.

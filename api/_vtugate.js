@@ -103,7 +103,8 @@ async function serviceCandidates(net, key) {
   } catch (e) { if (e.config) throw e; }
   const n = key.toLowerCase();
   const guesses = [`${n}-data`, `${n}_data`, `${n}data`, `${n.toUpperCase()}_DATA`, `${n.toUpperCase()}DATA`, n, n.toUpperCase()];
-  return [...new Set([...found, ...guesses])].filter(Boolean).slice(0, 10);
+  const f = [...new Set(found)].filter(Boolean).slice(0, 8);
+  return { found: f, guesses: [...new Set(guesses)].filter((g) => !f.includes(g)) };
 }
 
 const plansCache = {};
@@ -134,24 +135,32 @@ async function getDataPlans(networkKey) {
   const hit = plansCache[networkKey];
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plans;
 
+  const { found, guesses } = await serviceCandidates(net, networkKey);
+  const byCode = new Map(); const svcOf = {};
   let lastMsg = '', lastPeek = '';
-  for (const serviceId of await serviceCandidates(net, networkKey)) {
+  const tryService = async (serviceId) => {
     const r = await request(PATHS.plans, { service_id: serviceId, network: net.send });
     if (r.httpStatus === 401 || r.httpStatus === 403 || r.httpStatus === 429 || r.httpStatus >= 500) throw new Error(friendlyHttp(r, 'Could not load data plans'));
     const plans = r.ok && !(r.data && r.data.status === false) ? parsePlans(r.data, net) : [];
-    if (plans.length) {
-      plansCache[networkKey] = { at: Date.now(), plans, serviceId };
-      return plans;
-    }
-    lastMsg = pickMessage(r.data) || lastMsg; lastPeek = snip(r.data) || String(r.text || '').slice(0, 160);
-  }
-  throw new Error(`Couldn't load ${net.label} data plans. ${lastMsg || 'No plans in the provider reply'}${lastPeek ? ` — ${lastPeek}` : ''}`);
+    for (const p of plans) if (!byCode.has(p.code)) { byCode.set(p.code, p); svcOf[p.code] = serviceId; }
+    if (!plans.length) { lastMsg = pickMessage(r.data) || lastMsg; lastPeek = snip(r.data) || String(r.text || '').slice(0, 160); }
+    return plans.length;
+  };
+  // Every data service VTUGATE lists for this network (SME, Gifting, CG…) → merge all their plans (daily, weekly, monthly).
+  for (const id of found) await tryService(id);
+  // Only if the list gave nothing usable, fall back to guessing names; stop at the first that works.
+  if (!byCode.size) for (const id of guesses) { if (await tryService(id)) break; }
+
+  if (!byCode.size) throw new Error(`Couldn't load ${net.label} data plans. ${lastMsg || 'No plans in the provider reply'}${lastPeek ? ` — ${lastPeek}` : ''}`);
+  const plans = [...byCode.values()];
+  plansCache[networkKey] = { at: Date.now(), plans, svcOf };
+  return plans;
 }
 
 async function buyData({ phone, planCode, networkKey, reference }) {
   const net = NETWORKS[networkKey]; if (!net) throw new Error('Unknown network');
-  if (!plansCache[networkKey]) await getDataPlans(networkKey).catch(() => {});   // cold start: re-find the service id
-  const serviceId = plansCache[networkKey] && plansCache[networkKey].serviceId;
+  if (!plansCache[networkKey]) await getDataPlans(networkKey).catch(() => {});   // cold start: re-find the plan's service id
+  const serviceId = plansCache[networkKey] && plansCache[networkKey].svcOf[String(planCode)];
   return request(PATHS.buy, { service_id: serviceId, network: net.send, phone, plan_id: planCode, plan: planCode, reference, request_id: reference });
 }
 const transactionStatus = ({ reference }) => request(PATHS.status, { reference, request_id: reference, ref: reference });

@@ -4,7 +4,7 @@
 //   AZABAZAAR_API_KEY         azb_live_…  (or azb_test_… while testing)
 //   AZABAZAAR_WEBHOOK_SECRET  whsec_…     (used by /api/webhooks/azabazaar)
 //   AZABAZAAR_SANDBOX         "true" → https://sandbox.azabazaar.com (mock ₦100,000 float). Anything else → live.
-//   VTU_DATA_MARKUP_PCT       optional, default 50  (data cost ₦280 → we charge ₦420)
+//   VTU_DATA_PROFIT_NAIRA / VTU_DATA_FEE_PCT / VTU_DATA_ROUND_NAIRA   optional, default 100 / 1.5 / 50  (data cost ₦380 → we charge ₦500)
 //   VTU_AIRTIME_MARKUP_PCT    optional, default 0
 //
 // ⚠️ CONFIRM BEFORE GOING LIVE: what is publicly documented is the base URLs, Bearer-key auth,
@@ -119,12 +119,23 @@ const buyData = ({ phone, planCode, networkKey, reference }) =>
   request(PATHS.purchase, { method: 'POST', idempotencyKey: reference,
     body: { service_category: 'data', network_id: NETWORKS[networkKey].id, phone, service_id: planCode } });
 
-// What a student pays, in kobo. Rounded UP to the next ₦10 so we never undercharge.
+// What a student pays, in kobo.
+//  DATA:    (cost + ₦100 profit) + a Paystack allowance (1.5%, plus ₦100 when the price is ≥ ₦2,500),
+//           rounded UP to the next ₦50.   ₦265 → ₦400, ₦380 → ₦500, ₦1,000 → ₦1,150
+//           Tune in Vercel: VTU_DATA_PROFIT_NAIRA (100), VTU_DATA_FEE_PCT (1.5), VTU_DATA_ROUND_NAIRA (50).
+//  AIRTIME: face value + optional VTU_AIRTIME_MARKUP_PCT (default 0), rounded up to the next ₦10.
+const envNum = (k, d) => { const v = Number(process.env[k]); return process.env[k] !== undefined && process.env[k] !== '' && Number.isFinite(v) && v >= 0 ? v : d; };
 function sellPriceKobo(kind, costKobo) {
-  const pct = Number(process.env[kind === 'data' ? 'VTU_DATA_MARKUP_PCT' : 'VTU_AIRTIME_MARKUP_PCT']);
-  const markup = Number.isFinite(pct) && pct >= 0 ? pct : (kind === 'data' ? 50 : 0);
-  const naira = Math.ceil((costKobo / 100) * (1 + markup / 100) / 10) * 10;
-  return naira * 100;
+  const cost = costKobo / 100;
+  if (kind === 'data') {
+    const profit = envNum('VTU_DATA_PROFIT_NAIRA', 100), feePct = envNum('VTU_DATA_FEE_PCT', 1.5);
+    const step = envNum('VTU_DATA_ROUND_NAIRA', 50) || 50;
+    const base = cost + profit;
+    const allowance = base * (feePct / 100) + (base >= 2500 ? 100 : 0);
+    return Math.max(Math.ceil((base + allowance) / step) * step, Math.ceil(cost)) * 100;
+  }
+  const markup = envNum('VTU_AIRTIME_MARKUP_PCT', 0);
+  return Math.ceil(cost * (1 + markup / 100) / 10) * 10 * 100;
 }
 
 function verifyWebhookSignature(rawBuf, signature) {

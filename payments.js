@@ -35,20 +35,22 @@ window.CPPay = (function () {
   const vtuPlans  = (network) => post('wallet/vtu-plans', { network });
   const vtuCreate = (fields) => post('wallet/vtu-create', fields);
   const vtuPayWithWallet = (orderId) => post('wallet/vtu-pay', { order_id: orderId });
-  const vtuStatus = (orderId) => post('wallet/vtu-status', { order_id: orderId });
+  const vtuStatus = (orderId, guestToken) => post('wallet/vtu-status', { order_id: orderId, guest_token: guestToken });
+  const vtuHistory = () => post('wallet/vtu-history', {});
   // Pays an already-created vtu order through the Paystack popup (card / bank transfer).
-  async function vtuPayWithPaystack({ orderId, amountKobo, email }) {
-    return collectPayment({ email, amountKobo, orderType: 'vtu', orderId });
+  async function vtuPayWithPaystack({ orderId, amountKobo, email, guestToken }) {
+    return collectPayment({ email, amountKobo, orderType: 'vtu', orderId, guestToken });
   }
 
   function nairaToKobo(naira) { return Math.round(Number(naira) * 100); }
 
   // Opens the Paystack popup for an amount that was already fixed server-side
   // (via /api/paystack-initialize), then verifies server-side before resolving.
-  async function collectPayment({ email, amountKobo, orderType, orderId }) {
+  async function collectPayment({ email, amountKobo, orderType, orderId, guestToken }) {
     const init = await post('paystack/initialize', {
-      email, amount_kobo: amountKobo, order_type: orderType, order_id: orderId,
+      email, amount_kobo: amountKobo, order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}),
     });
+    email = init.email || email;            // guests get a server-made placeholder email
     return new Promise((resolve, reject) => {
       const handler = PaystackPop.setup({
         key: window.CP_PAYSTACK_PUBLIC_KEY,
@@ -67,7 +69,7 @@ window.CPPay = (function () {
         callback: (response) => {
           (async () => {
             try {
-              const verify = await post('paystack/verify', { reference: response.reference, order_type: orderType, order_id: orderId });
+              const verify = await post('paystack/verify', { reference: response.reference, order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}) });
               if (!verify.ok) return reject(new Error('Payment could not be verified'));
               resolve(verify);
             } catch (e) { reject(e); }
@@ -230,7 +232,7 @@ window.CPPay = (function () {
     payEscrowOrder, confirmReceived, cancelAndRefundEscrow, swiftAutoRelease,
     payFoodOrder, releaseFoodOrder, cancelAndRefundFood,
     payWithWallet, chooseAndPay,
-    vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus,
+    vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, p2pSend, withdraw, getTransactions,
   };

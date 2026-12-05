@@ -1,19 +1,28 @@
-// /api/wallet/vtu-plans | vtu-create | vtu-pay | vtu-status    (all POST, signed-in student only)
+// /api/wallet/vtu-plans | vtu-create | vtu-pay | vtu-status | vtu-history      (all POST)
+//   plans / create / status → open to GUESTS too (no account needed). pay (wallet) + history need a signed-in user.
+const crypto = require('crypto');
 const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib');
-const aza = require('../_azabazaar');      // airtime
-const vtug = require('../_vtugate');       // data (all networks)
+const aza = require('../_azabazaar');      // pricing (sellPriceKobo) + network list
+const vtug = require('../_vtugate');       // all purchases + plan list
+const { buildCatalog, NETWORK_TITLE } = require('../_catalog');
 const { fulfill } = require('../_vtu');
 
 const PHONE = /^0[789][01]\d{8}$/;
+const AIRTIME_MIN = 50, AIRTIME_MAX = 50000;
 const publicOrder = (o) => o && ({
-  id: o.id, kind: o.kind, network: o.network, phone: o.phone, plan_name: o.plan_name, amount_kobo: o.amount_kobo,
-  status: o.status, payment_method: o.payment_method, refunded: o.refunded, created_at: o.created_at,
+  id: o.id, txn_ref: o.txn_ref, kind: o.kind, network: o.network, phone: o.phone, plan_name: o.plan_name, amount_kobo: o.amount_kobo,
+  status: o.status, payment_method: o.payment_method, refunded: o.refunded, is_guest: !!o.is_guest, created_at: o.created_at,
 });
-const categoryOf = (p) => { const t = `${p.validity} ${p.name}`.toLowerCase();
-  if (/(1|one)[ -]?day|24 ?h|daily/.test(t)) return 'Daily';
-  if (/(7|seven)[ -]?day|week/.test(t)) return 'Weekly';
-  if (/(30|31)[ -]?day|month/.test(t)) return 'Monthly';
-  return 'Other'; };
+const newTxnRef = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.randomBytes(10); return 'CP-' + [...b].map((x) => A[x % A.length]).join(''); };
+const tokenOk = (given, real) => { const a = Buffer.from(String(given || '')), b = Buffer.from(String(real || '')); return !!real && a.length === b.length && crypto.timingSafeEqual(a, b); };
+const local11 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? '0' + d.slice(-10) : ''; };
+
+// Signed-in user if a valid token came with the request; otherwise null (a guest). Never sends a 401 itself.
+async function optionalUser(req, sb) {
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  try { const { data } = await sb.auth.getUser(token); return (data && data.user) || null; } catch (_) { return null; }
+}
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -22,48 +31,76 @@ module.exports = async (req, res) => {
   const sub = String(req.query.action || '').replace(/^vtu-/, '');
   try {
     const sb = supabaseAdmin();
-    const user = await requireUser(req, res, sb);
-    if (!user) return;
     const body = req.body || {};
 
-    // ---- data plans for a network, with OUR selling price (cost is never sent to the app) ----
+    // ---- data plans: ONLY the plans in our catalogue, one per size, clean names, our selling price (cost never sent) ----
     if (sub === 'plans') {
       if (!aza.NETWORKS[body.network]) return res.status(400).json({ error: 'Unknown network' });
-      const plans = await vtug.getDataPlans(body.network);
-      return res.status(200).json({ plans: plans.map((p) => ({
-        code: p.code, name: p.name, validity: p.validity, category: categoryOf(p), price_kobo: aza.sellPriceKobo('data', p.cost_kobo),
-      })).sort((a, b) => a.price_kobo - b.price_kobo) });
+      const { plans, unavailable } = buildCatalog(body.network, await vtug.getDataPlans(body.network));
+      if (!plans.length) return res.status(200).json({ title: NETWORK_TITLE[body.network], plans: [], unavailable, notice: 'No plans are available for this network right now. Please try again shortly.' });
+      return res.status(200).json({
+        title: NETWORK_TITLE[body.network], unavailable,
+        plans: plans.map((p) => ({ code: p.code, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: aza.sellPriceKobo('data', p.cost_kobo) })),
+      });
     }
 
     // ---- create an order (price is always worked out HERE, never taken from the browser) ----
     if (sub === 'create') {
+      const user = await optionalUser(req, sb);
       const { kind, network, phone } = body;
       if (!['airtime', 'data'].includes(kind)) return res.status(400).json({ error: 'Invalid type' });
       if (!aza.NETWORKS[network]) return res.status(400).json({ error: 'Choose a network' });
       if (!PHONE.test(String(phone || ''))) return res.status(400).json({ error: 'Enter a valid 11-digit Nigerian phone number' });
-      let row = { user_id: user.id, kind, network, phone };
+      let row = { kind, network, phone, txn_ref: newTxnRef() };
+      let guestToken = null;
+      if (user) row.user_id = user.id;
+      else {
+        const buyer = String(body.buyer_phone || '');
+        if (!PHONE.test(buyer)) return res.status(400).json({ error: 'Enter your phone number (11 digits) so we can send your receipt' });
+        const since = new Date(Date.now() - 3600 * 1000).toISOString();
+        const { count } = await sb.from('vtu_orders').select('id', { count: 'exact', head: true }).eq('is_guest', true).eq('guest_phone', buyer).eq('status', 'awaiting_payment').gte('created_at', since);
+        if ((count || 0) >= 15) return res.status(429).json({ error: 'Too many unpaid orders from this number. Please wait a bit and try again.' });
+        guestToken = crypto.randomBytes(18).toString('hex');
+        row = { ...row, user_id: null, is_guest: true, guest_phone: buyer, guest_token: guestToken };
+      }
       if (kind === 'airtime') {
         const n = Number(body.amount_naira);
-        if (!Number.isInteger(n) || n < 50 || n > 50000) return res.status(400).json({ error: 'Airtime must be between ₦50 and ₦50,000' });
+        if (!Number.isInteger(n) || n < AIRTIME_MIN || n > AIRTIME_MAX) return res.status(400).json({ error: `Airtime must be between ₦${AIRTIME_MIN} and ₦${AIRTIME_MAX.toLocaleString('en-NG')}` });
         row = { ...row, cost_kobo: n * 100, amount_kobo: aza.sellPriceKobo('airtime', n * 100) };
       } else {
-        const plan = (await vtug.getDataPlans(network)).find((p) => p.code === String(body.plan_code));
+        const { plans } = buildCatalog(network, await vtug.getDataPlans(network));
+        const plan = plans.find((p) => p.code === String(body.plan_code));
         if (!plan) return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
-        row = { ...row, plan_code: plan.code, plan_name: `${plan.name}${plan.validity ? ' · ' + plan.validity : ''}`, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo) };
+        row = { ...row, plan_code: plan.code, plan_name: plan.name, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo) };
       }
       const { data, error } = await sb.from('vtu_orders').insert(row).select('*').single();
       if (error) return res.status(500).json({ error: `Could not start order: ${error.message}` });
-      return res.status(200).json({ order: publicOrder(data) });
+      return res.status(200).json({ order: publicOrder(data), ...(guestToken ? { guest_token: guestToken } : {}) });
     }
 
-    // ---- everything below works on an existing order the caller owns ----
+    // ---- order history: my orders + guest orders placed with my phone number ----
+    if (sub === 'history') {
+      const user = await requireUser(req, res, sb); if (!user) return;
+      const { data: mine } = await sb.from('vtu_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(60);
+      let guest = [];
+      const { data: prof } = await sb.from('profiles').select('phone_number').eq('id', user.id).maybeSingle();
+      const p11 = local11(prof && prof.phone_number);
+      if (p11) { const { data: g } = await sb.from('vtu_orders').select('*').eq('is_guest', true).eq('guest_phone', p11).order('created_at', { ascending: false }).limit(60); guest = g || []; }
+      const all = [...(mine || []), ...guest].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 80);
+      return res.status(200).json({ orders: all.map(publicOrder) });
+    }
+
+    // ---- everything below works on an existing order ----
     const { data: order } = await sb.from('vtu_orders').select('*').eq('id', String(body.order_id || '')).maybeSingle();
     if (!order) return res.status(404).json({ error: 'Order not found' });
-    if (order.user_id !== user.id) return res.status(403).json({ error: 'This order does not belong to you' });
+    const user = await optionalUser(req, sb);
+    const mineOrder = (user && order.user_id === user.id) || (order.is_guest && tokenOk(body.guest_token, order.guest_token));
+    if (!mineOrder) return res.status(403).json({ error: 'This order does not belong to you' });
 
     if (sub === 'status') return res.status(200).json({ order: publicOrder(order) });
 
-    if (sub === 'pay') {                                  // pay from wallet
+    if (sub === 'pay') {                                  // pay from wallet — accounts only
+      if (!user || order.user_id !== user.id) return res.status(401).json({ error: 'Please sign in to pay from your wallet' });
       if (order.status !== 'awaiting_payment') return res.status(200).json({ ok: true, already: true, order: publicOrder(order) });
       const { data: claimed } = await sb.from('vtu_orders').update({ status: 'paid', payment_method: 'wallet', updated_at: new Date().toISOString() })
         .eq('id', order.id).eq('status', 'awaiting_payment').select('id');

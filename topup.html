@@ -8,72 +8,127 @@
 <title>Camplugie — Airtime & Data</title>
 <link rel="stylesheet" href="style.css">
 <style>
-.tu-bar { position: sticky; top: 0; z-index: 20; display:flex; align-items:center; gap:10px; padding: calc(var(--safe-top) + 10px) 12px 10px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
-.tu-bar h1 { flex:1; margin:0; font-size:18px; font-weight:800; }
-.tu-wallet { display:flex; align-items:center; gap:6px; padding:7px 11px; border-radius:999px; background: var(--brand-soft); color: var(--brand-dark); font-size:12.5px; font-weight:800; text-decoration:none; }
+/* ===== Camplugie Airtime & Data — premium layer (same theme tokens: --brand purple, --accent amber) ===== */
+.tu-bar { position: sticky; top: 0; z-index: 20; display:flex; align-items:center; gap:10px; padding: calc(var(--safe-top) + 10px) 12px 10px; background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
+.tu-bar h1 { flex:1; margin:0; font-size:18px; font-weight:800; letter-spacing:-.01em; }
+.tu-wallet { display:flex; align-items:center; gap:6px; padding:8px 12px; border-radius:999px; background: var(--brand-soft); color: var(--brand-dark); font-size:12.5px; font-weight:800; text-decoration:none; }
 :root[data-theme="dark"] .tu-wallet { color: var(--brand); }
-.tu-wrap { padding: 14px 14px calc(110px + var(--safe-bottom)); }
-.tu-seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:16px; background: var(--surface2); }
-.tu-seg button { border:0; background:transparent; color: var(--text2); font:inherit; font-weight:800; font-size:14px; padding:11px; border-radius:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px; }
+.tu-auth { display:flex; gap:6px; }
+.tu-auth a { font-size:12.5px; font-weight:800; text-decoration:none; padding:8px 12px; border-radius:999px; color: var(--brand-dark); background: var(--brand-soft); }
+.tu-auth a.solid { background: var(--brand); color:#fff; }
+:root[data-theme="dark"] .tu-auth a:not(.solid) { color: var(--brand); }
+.tu-wrap { padding: 14px 14px calc(124px + var(--safe-bottom)); }
+
+/* hero */
+.tu-hero-card { position:relative; overflow:hidden; border-radius:26px; padding:20px 18px 18px; color:#fff; background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%); box-shadow: 0 16px 34px -14px rgba(91,33,182,.55); }
+.tu-hero-card::before { content:''; position:absolute; right:-40px; top:-50px; width:170px; height:170px; border-radius:50%; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 68%); }
+.tu-hero-card::after { content:''; position:absolute; left:-30px; bottom:-60px; width:150px; height:150px; border-radius:50%; background: radial-gradient(circle, rgba(251,191,36,.28), transparent 70%); }
+.tu-hero-card > * { position:relative; z-index:1; }
+.tu-hero-card h2 { position:relative; margin:0; font-size:22px; font-weight:900; letter-spacing:-.02em; }
+.tu-hero-card p { position:relative; margin:4px 0 16px; font-size:13px; font-weight:600; opacity:.86; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.tu-hero-card p i { font-style:normal; display:inline-flex; align-items:center; gap:5px; background: rgba(255,255,255,.16); padding:4px 9px; border-radius:999px; font-size:11.5px; font-weight:800; }
+.tu-seg { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:18px; background: rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.18); }
+.tu-seg button { border:0; background:transparent; color: rgba(255,255,255,.88); font:inherit; font-weight:800; font-size:14px; padding:11px; border-radius:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px; transition:.2s; }
 .tu-seg button svg { width:17px; height:17px; }
-.tu-seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.tu-label { font-size:12.5px; font-weight:800; color: var(--text2); margin: 20px 2px 9px; display:flex; justify-content:space-between; align-items:baseline; }
-.tu-label small { font-weight:600; color: var(--text3); }
+.tu-seg button.on { background:#fff; color: var(--brand-dark); box-shadow: 0 6px 16px -6px rgba(0,0,0,.35); }
+
+.tu-label { font-size:12.5px; font-weight:800; color: var(--text2); margin: 22px 3px 10px; display:flex; justify-content:space-between; align-items:baseline; letter-spacing:.01em; }
+.tu-label small { font-weight:700; color: var(--text3); }
 .tu-nets { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
-.tu-net { border:1.5px solid var(--border); background: var(--surface); border-radius:18px; padding:12px 4px 10px; display:flex; flex-direction:column; align-items:center; gap:7px; font:inherit; color: var(--text); font-size:12px; font-weight:700; cursor:pointer; }
-.tu-net i { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:13px; color:#fff; }
-.tu-net.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
-.tu-field { display:flex; align-items:center; gap:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:16px; padding:0 14px; }
-.tu-field:focus-within { border-color: var(--brand); }
-.tu-field svg { width:19px; height:19px; color: var(--text3); flex-shrink:0; }
-.tu-field input { flex:1; min-width:0; border:0; outline:0; background:transparent; color: var(--text); font:inherit; font-size:17px; font-weight:700; padding:15px 0; letter-spacing:.02em; }
-.tu-field input::placeholder { color: var(--text3); font-weight:500; letter-spacing:0; }
-.tu-err { color: var(--danger); font-size:12px; font-weight:600; margin:6px 4px 0; min-height:0; }
+.tu-net { position:relative; border:1.5px solid var(--border); background: var(--surface); border-radius:20px; padding:13px 4px 11px; display:flex; flex-direction:column; align-items:center; gap:8px; font:inherit; color: var(--text); font-size:12px; font-weight:800; cursor:pointer; transition:.18s; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+.tu-net i { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:13px; color:#fff; box-shadow: 0 6px 14px -6px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.28); }
+.tu-net.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); transform: translateY(-1px); }
+.tu-net.on::after { content:'✓'; position:absolute; top:-6px; right:-4px; width:20px; height:20px; border-radius:50%; background: var(--accent); color: var(--on-accent); font-size:11px; font-weight:900; display:grid; place-items:center; border:2px solid var(--surface); }
+.tu-field { display:flex; align-items:center; gap:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:18px; padding:0 15px; box-shadow: 0 8px 22px -16px rgba(91,33,182,.5); transition:.15s; }
+.tu-field:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.tu-field svg { width:19px; height:19px; color: var(--brand); flex-shrink:0; }
+.tu-field input { flex:1; min-width:0; border:0; outline:0; background:transparent; color: var(--text); font:inherit; font-size:18px; font-weight:800; padding:16px 0; letter-spacing:.03em; }
+.tu-field input::placeholder { color: var(--text3); font-weight:500; letter-spacing:0; font-size:16px; }
+.tu-field .pre { font-weight:900; color: var(--text3); font-size:18px; }
+.tu-err { color: var(--danger); font-size:12px; font-weight:700; margin:7px 5px 0; min-height:0; }
 .tu-chips { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
-.tu-chip { border:1.5px solid var(--border); background: var(--surface); border-radius:16px; padding:13px 4px; font:inherit; font-size:15px; font-weight:800; color: var(--text); cursor:pointer; }
-.tu-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.tu-cats { display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
-.tu-cats::-webkit-scrollbar { display:none; }
-.tu-cat { flex-shrink:0; border:1.5px solid var(--border); background: var(--surface); color: var(--text2); border-radius:12px; padding:8px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
-.tu-cat.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.tu-plans { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
-.tu-plan { text-align:left; border:1.5px solid var(--border); background: var(--surface); border-radius:18px; padding:14px 13px; font:inherit; color: var(--text); cursor:pointer; display:flex; flex-direction:column; gap:3px; position:relative; }
-.tu-plan b { font-size:17px; font-weight:900; letter-spacing:-.01em; }
-.tu-plan span { font-size:12px; color: var(--text3); font-weight:600; }
-.tu-plan em { font-style:normal; font-size:15px; font-weight:900; color: var(--accent); margin-top:7px; }
-.tu-plan.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
-.tu-plan.on::after { content:'✓'; position:absolute; top:10px; right:11px; width:20px; height:20px; border-radius:50%; background: var(--accent); color: var(--on-accent); font-size:12px; font-weight:900; display:grid; place-items:center; }
-.tu-skel { height:92px; border-radius:18px; background: linear-gradient(90deg, var(--surface2), var(--surface3), var(--surface2)); background-size:200% 100%; animation: tuSh 1.2s infinite linear; }
+.tu-chip { border:1.5px solid var(--border); background: var(--surface); border-radius:16px; padding:14px 4px; font:inherit; font-size:15.5px; font-weight:900; color: var(--text); cursor:pointer; transition:.15s; }
+.tu-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* data plans */
+.tu-title-row { display:flex; align-items:center; justify-content:space-between; margin: 22px 3px 10px; }
+.tu-title-row b { font-size:16px; font-weight:900; letter-spacing:-.01em; }
+.tu-title-row small { font-size:12px; font-weight:700; color: var(--text3); }
+.tu-cats { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; padding:4px; border-radius:16px; background: var(--surface2); }
+.tu-cat { border:0; background:transparent; color: var(--text2); border-radius:12px; padding:10px 6px; font:inherit; font-size:13.5px; font-weight:800; cursor:pointer; transition:.18s; }
+.tu-cat.on { background: var(--surface); color: var(--brand-dark); box-shadow: 0 4px 12px -6px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .tu-cat.on { color: var(--brand); }
+.tu-cats:empty { display:none; }
+.tu-plans { display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:13px; }
+.tu-plan { text-align:left; border:1.5px solid var(--border); background: var(--surface); border-radius:22px; padding:15px 14px 14px; font:inherit; color: var(--text); cursor:pointer; display:flex; flex-direction:column; gap:7px; position:relative; transition:.16s; overflow:hidden; }
+.tu-plan::before { content:''; position:absolute; right:-22px; top:-22px; width:70px; height:70px; border-radius:50%; background: var(--brand-soft); }
+.tu-plan b { position:relative; font-size:23px; font-weight:900; letter-spacing:-.02em; line-height:1.05; }
+.tu-plan span { position:relative; align-self:flex-start; font-size:11.5px; color: var(--brand-dark); background: var(--brand-soft); font-weight:800; padding:4px 9px; border-radius:999px; }
+:root[data-theme="dark"] .tu-plan span { color: var(--brand); }
+.tu-plan em { position:relative; font-style:normal; font-size:17px; font-weight:900; color: var(--accent); margin-top:3px; }
+.tu-plan.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 26px -16px rgba(180,83,9,.6); transform: translateY(-1px); }
+.tu-plan.on::after { content:'✓'; position:absolute; top:11px; right:12px; width:22px; height:22px; border-radius:50%; background: var(--accent); color: var(--on-accent); font-size:12px; font-weight:900; display:grid; place-items:center; }
+.tu-skel { height:112px; border-radius:22px; background: linear-gradient(90deg, var(--surface2), var(--surface3), var(--surface2)); background-size:200% 100%; animation: tuSh 1.2s infinite linear; }
 @keyframes tuSh { to { background-position:-200% 0; } }
-.tu-empty { grid-column:1/-1; text-align:center; color: var(--text3); font-size:13.5px; padding:26px 10px; }
-.tu-empty button { margin-top:10px; border:0; background: var(--brand-soft); color: var(--brand-dark); font:inherit; font-weight:800; padding:9px 16px; border-radius:12px; cursor:pointer; }
-.tu-soon { margin-top:22px; display:flex; align-items:center; gap:12px; padding:14px; border-radius:18px; border:1.5px dashed var(--border); background: var(--surface); width:100%; font:inherit; color: var(--text); text-align:left; cursor:pointer; }
+.tu-empty { grid-column:1/-1; text-align:center; color: var(--text2); font-size:14px; font-weight:600; padding:30px 14px; border:1.5px dashed var(--border); border-radius:22px; background: var(--surface); line-height:1.5; }
+.tu-empty .ico { width:46px; height:46px; margin:0 auto 10px; border-radius:50%; display:grid; place-items:center; background: rgba(225,29,72,.1); color: var(--danger); font-size:22px; font-weight:900; }
+.tu-empty.soft .ico { background: var(--brand-soft); color: var(--brand); }
+.tu-empty button { margin-top:12px; border:0; background: var(--brand); color:#fff; font:inherit; font-weight:800; padding:10px 20px; border-radius:14px; cursor:pointer; }
+.tu-soon { margin-top:24px; display:flex; align-items:center; gap:12px; padding:14px; border-radius:20px; border:1.5px dashed var(--border); background: var(--surface); width:100%; font:inherit; color: var(--text); text-align:left; cursor:pointer; }
 .tu-soon .ic { width:42px; height:42px; border-radius:14px; background: var(--brand-soft); color: var(--brand-dark); display:grid; place-items:center; flex-shrink:0; }
 :root[data-theme="dark"] .tu-soon .ic { color: var(--brand); }
 .tu-soon .ic svg { width:21px; height:21px; }
 .tu-soon b { display:block; font-size:14.5px; }
 .tu-soon small { color: var(--text3); font-size:12px; font-weight:600; }
 .tu-badge { margin-left:auto; flex-shrink:0; background: var(--accent-soft); color: var(--accent); font-size:11px; font-weight:900; padding:5px 9px; border-radius:999px; letter-spacing:.02em; }
-.tu-cta { position: fixed; left:0; right:0; bottom:0; z-index:30; padding:12px 14px calc(12px + var(--safe-bottom)); background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top:1px solid var(--border); }
-.tu-cta .sum { display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; color: var(--text3); font-weight:600; margin: 0 2px 9px; }
-.tu-cta .sum b { font-size:19px; color: var(--text); font-weight:900; }
-.tu-btn { width:100%; border:0; border-radius:16px; padding:16px; font:inherit; font-size:16px; font-weight:900; color: var(--on-accent); background: var(--accent); cursor:pointer; }
-.tu-btn:disabled { opacity:.4; cursor:not-allowed; }
-.tu-btn.ghost { background: var(--surface2); color: var(--text); margin-top:10px; }
+
+/* order history */
+.tu-hist { margin-top:26px; }
+.tu-ord { display:flex; align-items:center; gap:12px; padding:12px; margin-bottom:9px; border:1px solid var(--border); background: var(--surface); border-radius:18px; }
+.tu-ord i { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:11.5px; color:#fff; flex-shrink:0; }
+.tu-ord div { flex:1; min-width:0; }
+.tu-ord b { display:block; font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tu-ord small { display:block; font-size:11.5px; color: var(--text3); font-weight:600; margin-top:2px; }
+.tu-ord .r { text-align:right; flex:none; }
+.tu-ord .r b { font-size:14px; }
+.tu-ord .st { display:inline-block; margin-top:3px; font-size:10.5px; font-weight:900; padding:3px 8px; border-radius:999px; letter-spacing:.02em; }
+.st.success { background: rgba(5,150,105,.14); color: var(--money); } .st.failed { background: rgba(225,29,72,.12); color: var(--danger); } .st.wait { background: var(--brand-soft); color: var(--brand-dark); }
+.tu-ord .gt { font-size:10px; font-weight:900; color: var(--accent); background: var(--accent-soft); padding:2px 7px; border-radius:999px; margin-left:6px; vertical-align:middle; }
+
+/* sticky pay bar */
+.tu-cta { position: fixed; left:0; right:0; bottom:0; z-index:30; padding:12px 14px calc(12px + var(--safe-bottom)); background: var(--glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top:1px solid var(--border); box-shadow: 0 -14px 30px -22px rgba(0,0,0,.4); }
+.tu-cta .sum { display:flex; justify-content:space-between; align-items:center; gap:10px; margin: 0 3px 10px; }
+.tu-cta .sum span { font-size:12.5px; color: var(--text3); font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tu-cta .sum b { font-size:22px; color: var(--text); font-weight:900; letter-spacing:-.02em; }
+.tu-btn { width:100%; border:0; border-radius:18px; padding:17px; font:inherit; font-size:16px; font-weight:900; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), #92400E); cursor:pointer; box-shadow: 0 14px 24px -14px rgba(180,83,9,.85); transition:.15s; }
+:root[data-theme="dark"] .tu-btn { background: linear-gradient(135deg, #FBBF24, #F59E0B); box-shadow: 0 14px 24px -14px rgba(251,191,36,.7); }
+.tu-btn:active { transform: scale(.985); }
+.tu-btn:disabled { opacity:.38; cursor:not-allowed; box-shadow:none; }
+.tu-btn.ghost { background: var(--surface2); color: var(--text); margin-top:10px; box-shadow:none; }
+.tu-btn.soft { background: var(--brand-soft); color: var(--brand-dark); margin-top:10px; box-shadow:none; }
+:root[data-theme="dark"] .tu-btn.soft { color: var(--brand); }
+
 /* checkout */
-.tu-card { background: var(--surface); border:1px solid var(--border); border-radius:22px; padding:18px; box-shadow: var(--shadow); }
+.tu-card { background: var(--surface); border:1px solid var(--border); border-radius:24px; padding:18px; box-shadow: var(--shadow); }
 .tu-hero { display:flex; align-items:center; gap:13px; padding-bottom:16px; border-bottom:1px dashed var(--border); }
-.tu-hero i { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:14px; color:#fff; flex-shrink:0; }
-.tu-hero b { display:block; font-size:18px; font-weight:900; }
+.tu-hero i { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:14px; color:#fff; flex-shrink:0; box-shadow: 0 8px 18px -8px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.28); }
+.tu-hero b { display:block; font-size:18px; font-weight:900; letter-spacing:-.01em; }
 .tu-hero span { font-size:13px; color: var(--text3); font-weight:600; }
 .tu-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; font-size:14px; }
 .tu-row span { color: var(--text3); font-weight:600; }
-.tu-row b { font-weight:800; text-align:right; }
+.tu-row b { font-weight:800; text-align:right; word-break:break-all; }
 .tu-row.total { border-top:1px dashed var(--border); margin-top:4px; padding-top:15px; }
-.tu-row.total b { font-size:21px; color: var(--accent); font-weight:900; }
-.tu-pay { width:100%; display:flex; align-items:center; gap:13px; padding:14px; margin-bottom:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:18px; font:inherit; color: var(--text); text-align:left; cursor:pointer; }
+.tu-row.total b { font-size:22px; color: var(--accent); font-weight:900; }
+.tu-guest { margin-top:14px; border-radius:22px; padding:16px; background: linear-gradient(135deg, var(--brand-soft), var(--accent-soft)); border:1px solid var(--border); }
+.tu-guest .tag { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:900; letter-spacing:.03em; text-transform:uppercase; color: var(--brand-dark); background: var(--surface); padding:5px 10px; border-radius:999px; }
+:root[data-theme="dark"] .tu-guest .tag { color: var(--brand); }
+.tu-guest p { margin:9px 2px 13px; font-size:13px; color: var(--text2); font-weight:600; line-height:1.45; }
+.tu-guest .tu-field input { font-size:17px; padding:14px 0; }
+.tu-guest .same { display:inline-block; margin:9px 3px 0; font:inherit; font-size:12.5px; font-weight:800; color: var(--brand-dark); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; }
+:root[data-theme="dark"] .tu-guest .same { color: var(--brand); }
+.tu-pay { width:100%; display:flex; align-items:center; gap:13px; padding:14px; margin-bottom:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:20px; font:inherit; color: var(--text); text-align:left; cursor:pointer; transition:.15s; }
 .tu-pay:disabled { opacity:.55; cursor:not-allowed; }
-.tu-pay .ic { width:42px; height:42px; border-radius:14px; display:grid; place-items:center; flex-shrink:0; background: var(--brand-soft); color: var(--brand-dark); }
+.tu-pay .ic { width:44px; height:44px; border-radius:15px; display:grid; place-items:center; flex-shrink:0; background: var(--brand-soft); color: var(--brand-dark); }
 :root[data-theme="dark"] .tu-pay .ic { color: var(--brand); }
 .tu-pay .ic svg { width:21px; height:21px; }
 .tu-pay b { display:block; font-size:14.5px; }
@@ -83,18 +138,29 @@
 .tu-pay.on .rd { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
 .tu-pay a { color: var(--brand); font-weight:800; }
 .tu-note { font-size:11.5px; color: var(--text3); text-align:center; margin:14px 10px 0; line-height:1.5; }
-/* result */
-.tu-res { text-align:center; padding: 38px 8px 10px; }
-.tu-res .ring { width:92px; height:92px; border-radius:50%; margin:0 auto 18px; display:grid; place-items:center; }
-.tu-res .ring svg { width:44px; height:44px; }
-.tu-res.ok .ring { background: rgba(5,150,105,.14); color: var(--money); }
-.tu-res.bad .ring { background: rgba(225,29,72,.12); color: var(--danger); }
-.tu-res.wait .ring { background: var(--brand-soft); color: var(--brand); }
-.tu-res h2 { margin:0 0 6px; font-size:23px; font-weight:900; letter-spacing:-.02em; }
-.tu-res p { margin:0 auto 22px; max-width:300px; font-size:14px; color: var(--text2); line-height:1.5; }
+.tu-links { text-align:center; margin-top:16px; font-size:13px; font-weight:700; color: var(--text3); }
+.tu-links a { color: var(--brand); font-weight:900; text-decoration:none; }
+
+/* result / receipt */
+.tu-res { text-align:center; padding: 30px 8px 6px; }
+.tu-res .ring { width:96px; height:96px; border-radius:50%; margin:0 auto 18px; display:grid; place-items:center; position:relative; }
+.tu-res .ring svg { width:46px; height:46px; }
+.tu-res.ok .ring { background: rgba(5,150,105,.14); color: var(--money); box-shadow: 0 0 0 10px rgba(5,150,105,.07); }
+.tu-res.bad .ring { background: rgba(225,29,72,.12); color: var(--danger); box-shadow: 0 0 0 10px rgba(225,29,72,.06); }
+.tu-res.wait .ring { background: var(--brand-soft); color: var(--brand); box-shadow: 0 0 0 10px var(--brand-soft); }
+.tu-res h2 { margin:0 0 6px; font-size:25px; font-weight:900; letter-spacing:-.02em; }
+.tu-res p { margin:0 auto 20px; max-width:310px; font-size:14px; color: var(--text2); line-height:1.5; }
+.tu-res .amt { font-size:34px; font-weight:900; letter-spacing:-.03em; color: var(--text); margin:-4px 0 6px; }
+.tu-txn { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 2px 14px; padding:13px 14px; border-radius:18px; background: linear-gradient(135deg, var(--brand-soft), var(--accent-soft)); border:1px dashed var(--brand); }
+.tu-txn small { display:block; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color: var(--text3); text-align:left; }
+.tu-txn b { display:block; font-size:17px; font-weight:900; letter-spacing:.04em; text-align:left; font-variant-numeric: tabular-nums; }
+.tu-txn button { border:0; background: var(--surface); color: var(--brand-dark); font:inherit; font-weight:800; font-size:12.5px; padding:9px 13px; border-radius:12px; cursor:pointer; }
+:root[data-theme="dark"] .tu-txn button { color: var(--brand); }
+.tu-ticket { position:relative; }
+.tu-ticket::before, .tu-ticket::after { content:''; position:absolute; top:-1px; width:14px; height:14px; border-radius:50%; background: var(--bg, var(--surface2)); }
 .tu-spin { width:44px; height:44px; border-radius:50%; border:4px solid var(--brand-soft); border-top-color: var(--brand); animation: tuSp .8s linear infinite; }
 @keyframes tuSp { to { transform: rotate(360deg); } }
-.tu-toast { position:fixed; left:50%; bottom:calc(120px + var(--safe-bottom)); transform:translateX(-50%) translateY(20px); opacity:0; z-index:60; background:#1E1B2E; color:#fff; padding:11px 16px; border-radius:14px; font-size:13px; font-weight:700; max-width:88%; text-align:center; transition:.25s; pointer-events:none; }
+.tu-toast { position:fixed; left:50%; bottom:calc(130px + var(--safe-bottom)); transform:translateX(-50%) translateY(20px); opacity:0; z-index:60; background:#1E1B2E; color:#fff; padding:12px 17px; border-radius:15px; font-size:13px; font-weight:700; max-width:88%; text-align:center; transition:.25s; pointer-events:none; }
 .tu-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 .hide { display:none !important; }
 </style>
@@ -109,32 +175,37 @@
   <header class="tu-bar">
     <button class="icon-btn" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
     <h1 id="barTitle">Airtime & Data</h1>
-    <a class="tu-wallet" href="wallet.html" aria-label="Wallet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span id="walletPill">₦—</span></a>
+    <a class="tu-wallet hide" id="walletLink" href="wallet.html" aria-label="Wallet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span id="walletPill">₦—</span></a>
+    <div class="tu-auth hide" id="authLinks"><a href="auth.html">Log in</a><a class="solid" href="auth.html?view=signup">Sign up</a></div>
   </header>
 
   <!-- STEP 1 · details -->
   <main class="tu-wrap" id="stepForm">
-    <div class="tu-seg" id="kindSeg">
-      <button data-kind="airtime" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Airtime</button>
-      <button data-kind="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M2 9a15 15 0 0 1 20 0"/></svg>Data</button>
-    </div>
+    <section class="tu-hero-card">
+      <h2 id="heroTitle">Top up in seconds</h2>
+      <p><i>⚡ Instant delivery</i><i id="heroChip">🔓 No account needed</i></p>
+      <div class="tu-seg" id="kindSeg">
+        <button data-kind="airtime" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Airtime</button>
+        <button data-kind="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M2 9a15 15 0 0 1 20 0"/></svg>Data</button>
+      </div>
+    </section>
 
     <div class="tu-label">Network</div>
     <div class="tu-nets" id="nets"></div>
 
-    <div class="tu-label">Phone number</div>
+    <div class="tu-label">Recipient phone number</div>
     <label class="tu-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><input id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="080 1234 5678" autocomplete="tel-national"></label>
     <div class="tu-err" id="phoneErr"></div>
 
     <section id="airtimeBox">
-      <div class="tu-label">Amount <small>₦50 – ₦50,000</small></div>
+      <div class="tu-label">Amount <small>Any amount · ₦50 – ₦50,000</small></div>
       <div class="tu-chips" id="amtChips"></div>
-      <label class="tu-field" style="margin-top:10px"><span style="font-weight:900;color:var(--text3);font-size:17px">₦</span><input id="amount" type="number" inputmode="numeric" min="50" max="50000" placeholder="Other amount"></label>
+      <label class="tu-field" style="margin-top:11px"><span class="pre">₦</span><input id="amount" type="number" inputmode="numeric" min="50" max="50000" placeholder="Enter any amount"></label>
       <div class="tu-err" id="amtErr"></div>
     </section>
 
     <section id="dataBox" class="hide">
-      <div class="tu-label">Choose a plan</div>
+      <div class="tu-title-row"><b id="planTitle">Choose a plan</b><small id="planCount"></small></div>
       <div class="tu-cats" id="cats"></div>
       <div class="tu-plans" id="plans"></div>
       <button class="tu-soon" id="sellSoon" type="button">
@@ -143,6 +214,7 @@
         <span class="tu-badge">Coming soon</span>
       </button>
     </section>
+    <section class="tu-hist hide" id="histBox"><div class="tu-title-row" style="margin-top:0"><b>Recent orders</b><small id="histSub"></small></div><div id="histList"></div></section>
   </main>
 
   <!-- STEP 2 · checkout -->
@@ -150,27 +222,48 @@
     <div class="tu-card">
       <div class="tu-hero"><i id="pyNet"></i><div><b id="pyTitle"></b><span id="pySub"></span></div></div>
       <div class="tu-row"><span>Network</span><b id="pyNetName"></b></div>
-      <div class="tu-row"><span>Phone number</span><b id="pyPhone"></b></div>
+      <div class="tu-row"><span>Recipient</span><b id="pyPhone"></b></div>
       <div class="tu-row"><span>Fee</span><b>₦0</b></div>
       <div class="tu-row total"><span>Total</span><b id="pyTotal"></b></div>
     </div>
-    <div class="tu-label">Pay with</div>
-    <button class="tu-pay on" id="payWallet" type="button">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span>
-      <span><b>Camplugie wallet</b><small id="walletHint"></small></span><span class="rd"></span>
-    </button>
-    <button class="tu-pay" id="payCard" type="button">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
-      <span><b>Card / bank transfer</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
-    </button>
-    <p class="tu-note">If we can't deliver, your money goes straight back to your wallet.</p>
+
+    <!-- guests: Guest Checkout is the default. Only a receipt phone + payment. No password, username or email. -->
+    <section id="guestBox" class="hide">
+      <div class="tu-guest">
+        <span class="tag">🔓 Guest checkout</span>
+        <p>No account, password or email needed. Enter your number so we can send your receipt, then pay.</p>
+        <label class="tu-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="11" y1="18" x2="13" y2="18"/></svg><input id="buyer" type="tel" inputmode="numeric" maxlength="11" placeholder="Your phone number" autocomplete="tel-national"></label>
+        <div class="tu-err" id="buyerErr"></div>
+        <button type="button" class="same" id="sameBtn">Use the recipient’s number</button>
+      </div>
+      <div class="tu-label">Pay with</div>
+      <button class="tu-pay on" type="button" id="guestPay">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+        <span><b>Card / bank transfer</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
+      </button>
+      <p class="tu-links">Prefer an account? <a href="auth.html">Log in</a> · <a href="auth.html?view=signup">Sign up</a></p>
+    </section>
+
+    <!-- signed-in users -->
+    <section id="userBox" class="hide">
+      <div class="tu-label">Pay with</div>
+      <button class="tu-pay on" id="payWallet" type="button">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></span>
+        <span><b>Camplugie wallet</b><small id="walletHint"></small></span><span class="rd"></span>
+      </button>
+      <button class="tu-pay" id="payCard" type="button">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+        <span><b>Card / bank transfer</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
+      </button>
+    </section>
+    <p class="tu-note" id="payNote">If we can’t deliver, you’re refunded automatically.</p>
   </main>
 
   <!-- STEP 3 · result -->
-  <main class="tu-wrap hide" id="stepRes"><div id="resBox"></div></main>
+  <main class="tu-wrap hide" id="stepRes" style="padding-bottom:40px"><div id="resBox"></div></main>
 
   <div class="tu-cta" id="cta">
-    <div class="sum"><span id="ctaLabel">Total</span><b id="ctaTotal">₦0</b></div>
+    <div class="sum"><span id="ctaLabel">You pay</span><b id="ctaTotal">₦0</b></div>
     <button class="tu-btn" id="ctaBtn" disabled>Continue</button>
   </div>
 </div>
@@ -179,7 +272,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=3"></script>
+<script src="payments.js?v=4"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -193,15 +286,18 @@ const NETS = {
   '9mobile':{ label: '9mobile', short: '9m',  color: '#00774A' },
 };
 const AMOUNTS = [100, 200, 500, 1000, 2000, 5000];
-const S = { kind: 'airtime', net: null, phone: '', amount: 0, plan: null, cat: 'All', plans: {}, step: 'form', user: null, balance: 0, method: 'wallet', busy: false, order: null };
+const CATS = ['Daily', 'Weekly', 'Monthly'];
+const S = { kind: 'airtime', net: null, phone: '', buyer: '', amount: 0, plan: null, cat: 'Daily', plans: {}, step: 'form', user: null, balance: 0, method: 'wallet', busy: false, order: null, guestToken: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const naira = (n) => '₦' + Number(n).toLocaleString('en-NG');
 const koboToNaira = (k) => naira(k / 100);
 const cleanPhone = (v) => String(v || '').replace(/\D/g, '');
 const phoneOk = (v) => /^0[789][01]\d{8}$/.test(v);
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200); }
+const isGuest = () => !S.user;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3400); }
 const total = () => S.kind === 'airtime' ? S.amount * 100 : (S.plan ? S.plan.price_kobo : 0);
+const dataTitle = () => `${NETS[S.net].label} Data`;
 
 /* ---------- step 1 ---------- */
 function drawNets() {
@@ -213,25 +309,27 @@ function drawChips() {
 }
 function drawPlans() {
   const box = $('plans'), cats = $('cats');
-  if (!S.net) { cats.innerHTML = ''; box.innerHTML = `<div class="tu-empty">Pick a network to see its data plans.</div>`; return; }
+  $('planTitle').textContent = S.net ? dataTitle() : 'Choose a plan'; $('planCount').textContent = '';
+  const msg = (cls, ico, text, retry) => { cats.innerHTML = ''; box.innerHTML = `<div class="tu-empty ${cls}"><div class="ico">${ico}</div>${esc(text)}${retry ? '<br><button type="button" id="retryPlans">Try again</button>' : ''}</div>`; };
+  if (!S.net) return msg('soft', '📶', 'Pick a network to see its data plans.');
   const st = S.plans[S.net];
   if (!st || st.loading) { cats.innerHTML = ''; box.innerHTML = '<div class="tu-skel"></div>'.repeat(4); return; }
-  if (st.error) { cats.innerHTML = ''; box.innerHTML = `<div class="tu-empty">${esc(st.error)}<br><button type="button" id="retryPlans">Try again</button></div>`; return; }
+  if (st.error) return msg('', '!', st.error, true);
   const list = st.list || [];
-  const names = ['All', ...['Daily', 'Weekly', 'Monthly', 'Other'].filter(c => list.some(p => p.category === c))];
-  if (!names.includes(S.cat)) S.cat = 'All';
+  if (!list.length) return msg('soft', '📭', st.notice || 'No plans are available for this network right now.', true);
+  const names = CATS.filter(c => list.some(p => p.category === c));
+  if (!names.includes(S.cat)) S.cat = names[0];
   cats.innerHTML = names.map(c => `<button class="tu-cat ${S.cat === c ? 'on' : ''}" data-cat="${c}" type="button">${c}</button>`).join('');
-  const shown = list.filter(p => S.cat === 'All' || p.category === S.cat);
-  box.innerHTML = shown.length ? shown.map(p => {
-    const [size, ...rest] = (p.name || '').split(/\s*[·|-]\s*/);
-    return `<button class="tu-plan ${S.plan && S.plan.code === p.code ? 'on' : ''}" data-code="${esc(p.code)}" type="button"><b>${esc(size || p.name)}</b><span>${esc(p.validity || rest.join(' · ') || p.category)}</span><em>${koboToNaira(p.price_kobo)}</em></button>`;
-  }).join('') : `<div class="tu-empty">No plans in this group.</div>`;
+  const shown = list.filter(p => p.category === S.cat);
+  $('planCount').textContent = `${shown.length} plan${shown.length === 1 ? '' : 's'}`;
+  box.innerHTML = shown.map(p =>
+    `<button class="tu-plan ${S.plan && S.plan.code === p.code ? 'on' : ''}" data-code="${esc(p.code)}" type="button"><b>${esc(p.size)}</b><span>${esc(p.validity)}</span><em>${koboToNaira(p.price_kobo)}</em></button>`).join('');
 }
 async function loadPlans(net, force) {
   if (!force && S.plans[net] && S.plans[net].list) return drawPlans();
   S.plans[net] = { loading: true }; drawPlans();
-  try { S.plans[net] = { list: (await CPPay.vtuPlans(net)).plans || [] }; }
-  catch (e) { S.plans[net] = { error: e.message || 'Could not load plans' }; }
+  try { const r = await CPPay.vtuPlans(net); S.plans[net] = { list: r.plans || [], notice: r.notice }; }
+  catch (e) { S.plans[net] = { error: e.message || 'Could not load plans. Please try again.' }; }
   if (S.net === net) drawPlans();
 }
 function refreshForm() {
@@ -239,8 +337,10 @@ function refreshForm() {
   $('airtimeBox').classList.toggle('hide', !isAir); $('dataBox').classList.toggle('hide', isAir);
   document.querySelectorAll('#kindSeg button').forEach(b => b.classList.toggle('on', b.dataset.kind === S.kind));
   $('barTitle').textContent = isAir ? 'Buy airtime' : 'Buy data';
+  $('heroTitle').textContent = isAir ? 'Top up airtime' : 'Buy data bundles';
   const t = total(); $('ctaTotal').textContent = t ? koboToNaira(t) : '₦0';
-  $('ctaLabel').textContent = isAir ? 'You pay' : (S.plan ? S.plan.name : 'You pay');
+  $('ctaLabel').textContent = isAir ? 'You pay' : (S.plan ? `${dataTitle()} · ${S.plan.name}` : 'You pay');
+  $('ctaBtn').textContent = 'Continue';
   $('ctaBtn').disabled = !(S.net && phoneOk(S.phone) && t > 0 && (isAir ? S.amount >= 50 && S.amount <= 50000 : !!S.plan));
 }
 $('nets').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (!b) return; const changed = S.net !== b.dataset.net; S.net = b.dataset.net; if (changed) S.plan = null; drawNets(); if (S.kind === 'data') loadPlans(S.net); refreshForm(); });
@@ -264,63 +364,88 @@ function show(step) {
   if (step === 'form') refreshForm();
   window.scrollTo(0, 0);
 }
+function guestReady() { return phoneOk(S.buyer); }
 function openCheckout() {
-  const n = NETS[S.net], t = total(), enough = S.balance >= t;
+  const n = NETS[S.net], t = total();
   $('barTitle').textContent = 'Checkout';
   $('pyNet').style.background = n.color; $('pyNet').textContent = n.short;
-  $('pyTitle').textContent = S.kind === 'airtime' ? naira(S.amount) + ' airtime' : S.plan.name;
-  $('pySub').textContent = S.kind === 'airtime' ? 'Instant top-up' : (S.plan.validity || 'Data bundle');
+  $('pyTitle').textContent = S.kind === 'airtime' ? naira(S.amount) + ' Airtime' : dataTitle();
+  $('pySub').textContent = S.kind === 'airtime' ? 'Instant top-up' : S.plan.name;
   $('pyNetName').textContent = n.label; $('pyPhone').textContent = S.phone; $('pyTotal').textContent = koboToNaira(t);
-  S.method = enough ? 'wallet' : 'card';
-  $('walletHint').innerHTML = enough ? `Balance ${koboToNaira(S.balance)}` : `Balance ${koboToNaira(S.balance)} — not enough · <a href="wallet.html">Top up</a>`;
-  $('payWallet').disabled = !enough;
-  drawMethod(); $('ctaLabel').textContent = 'Total'; $('ctaTotal').textContent = koboToNaira(t); $('ctaBtn').textContent = `Pay ${koboToNaira(t)}`; $('ctaBtn').disabled = false;
+  $('guestBox').classList.toggle('hide', !isGuest()); $('userBox').classList.toggle('hide', isGuest());
+  $('payNote').textContent = isGuest() ? 'If we can’t deliver, your payment is refunded to your card / bank automatically.' : 'If we can’t deliver, your money goes straight back to your wallet.';
+  if (isGuest()) { S.method = 'card'; $('buyer').value = S.buyer; }
+  else {
+    const enough = S.balance >= t; S.method = enough ? 'wallet' : 'card';
+    $('walletHint').innerHTML = enough ? `Balance ${koboToNaira(S.balance)}` : `Balance ${koboToNaira(S.balance)} — not enough · <a href="wallet.html">Top up</a>`;
+    $('payWallet').disabled = !enough; drawMethod();
+  }
+  $('ctaLabel').textContent = 'Total'; $('ctaTotal').textContent = koboToNaira(t); $('ctaBtn').textContent = `Pay ${koboToNaira(t)}`;
+  $('ctaBtn').disabled = isGuest() ? !guestReady() : false;
   show('pay');
 }
 function drawMethod() { $('payWallet').classList.toggle('on', S.method === 'wallet'); $('payCard').classList.toggle('on', S.method === 'card'); }
 $('payWallet').addEventListener('click', e => { if (e.target.closest('a')) return; if ($('payWallet').disabled) return; S.method = 'wallet'; drawMethod(); });
 $('payCard').addEventListener('click', () => { S.method = 'card'; drawMethod(); });
+$('buyer').addEventListener('input', e => { const v = cleanPhone(e.target.value).slice(0, 11); e.target.value = v; S.buyer = v; $('buyerErr').textContent = v.length === 11 && !phoneOk(v) ? 'That doesn’t look like a Nigerian number' : ''; $('ctaBtn').disabled = !guestReady(); });
+$('sameBtn').addEventListener('click', () => { S.buyer = S.phone; $('buyer').value = S.phone; $('buyerErr').textContent = ''; $('ctaBtn').disabled = !guestReady(); });
 
+const ICON = {
+  ok:  '<polyline points="20 6 9 17 4 12"/>',
+  bad: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  wait:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+};
+const svgRing = (k, w) => `<div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></div>`;
 const RES = {
-  ok:   (o) => `<div class="tu-res ok"><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div><h2>Top-up successful</h2><p>${esc(o.title)} has been sent to ${esc(o.phone)}.</p></div>`,
-  bad:  (o) => `<div class="tu-res bad"><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div><h2>Couldn’t deliver</h2><p>We weren’t able to send ${esc(o.title)} to ${esc(o.phone)}. <b>${koboToNaira(o.amount_kobo)}</b> is back in your wallet.</p></div>`,
-  wait: (o) => `<div class="tu-res wait"><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><h2>Still processing</h2><p>${esc(o.title)} for ${esc(o.phone)} is taking longer than usual. We’ll notify you — if it fails you’re refunded automatically.</p></div>`,
-  busy: ()  => `<div class="tu-res wait"><div class="ring" style="background:none"><div class="tu-spin"></div></div><h2>Sending…</h2><p>Please keep this screen open for a moment.</p></div>`,
+  ok:   (o) => `<div class="tu-res ok">${svgRing('ok', 3)}<h2>Order Successful</h2><div class="amt">${koboToNaira(o.amount_kobo)}</div><p>${esc(o.title)} has been sent to <b>${esc(o.phone)}</b>.</p></div>`,
+  bad:  (o) => `<div class="tu-res bad">${svgRing('bad', 3)}<h2>Couldn’t deliver</h2><p>We weren’t able to send ${esc(o.title)} to ${esc(o.phone)}. ${o.guest ? 'Your payment of <b>' + koboToNaira(o.amount_kobo) + '</b> is being refunded to your card / bank — it can take a few business days to show.' : '<b>' + koboToNaira(o.amount_kobo) + '</b> is back in your wallet.'}</p></div>`,
+  wait: (o) => `<div class="tu-res wait">${svgRing('wait', 2.6)}<h2>Still processing</h2><p>${esc(o.title)} for ${esc(o.phone)} is taking longer than usual. ${o.guest ? 'Keep your Transaction ID below. If it can’t be delivered you’ll be refunded.' : 'We’ll notify you — if it fails you’re refunded automatically.'}</p></div>`,
+  busy: ()  => `<div class="tu-res wait"><div class="ring" style="background:none;box-shadow:none"><div class="tu-spin"></div></div><h2>Sending…</h2><p>Please keep this screen open for a moment.</p></div>`,
 };
 function receipt(o) {
   const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  return `<div class="tu-card" style="margin:0 2px"><div class="tu-row"><span>Product</span><b>${esc(o.title)}</b></div><div class="tu-row"><span>Network</span><b>${esc(NETS[o.network].label)}</b></div><div class="tu-row"><span>Phone number</span><b>${esc(o.phone)}</b></div><div class="tu-row"><span>Paid with</span><b>${o.payment_method === 'wallet' ? 'Wallet' : 'Card / transfer'}</b></div><div class="tu-row"><span>Date</span><b>${esc(when)}</b></div><div class="tu-row total"><span>Amount</span><b>${koboToNaira(o.amount_kobo)}</b></div></div>
-  <div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button><button class="tu-btn ghost" id="againBtn">Buy again</button></div>`;
+  const txn = o.txn_ref ? `<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">${esc(o.txn_ref)}</b></div><button type="button" id="copyTxn">Copy</button></div>` : '';
+  const paidWith = o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer';
+  const guestRows = o.guest && o.buyer ? `<div class="tu-row"><span>Receipt for</span><b>${esc(o.buyer)}</b></div>` : '';
+  const acct = o.guest ? `<button class="tu-btn soft" id="signupBtn">Create account to track your orders</button>` : '';
+  return `${txn}<div class="tu-card" style="margin:0 2px"><div class="tu-row"><span>Product</span><b>${esc(o.title)}</b></div>${o.sub ? `<div class="tu-row"><span>Plan</span><b>${esc(o.sub)}</b></div>` : ''}<div class="tu-row"><span>Network</span><b>${esc(NETS[o.network].label)}</b></div><div class="tu-row"><span>Recipient</span><b>${esc(o.phone)}</b></div>${guestRows}<div class="tu-row"><span>Paid with</span><b>${paidWith}</b></div><div class="tu-row"><span>Date</span><b>${esc(when)}</b></div><div class="tu-row total"><span>Amount</span><b>${koboToNaira(o.amount_kobo)}</b></div></div>
+  <div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${acct}<button class="tu-btn ghost" id="againBtn">Buy again</button></div>`;
 }
 function showResult(kind, o) {
-  $('barTitle').textContent = kind === 'busy' ? 'Processing' : 'Receipt';
+  $('barTitle').textContent = kind === 'busy' ? 'Processing' : (kind === 'ok' ? 'Order Successful' : 'Receipt');
   $('resBox').innerHTML = RES[kind](o) + (kind === 'busy' ? '' : receipt(o));
   show('res');
-  const d = $('doneBtn'); if (d) { d.onclick = () => location.href = 'home.html'; $('againBtn').onclick = resetAll; }
+  const d = $('doneBtn'); if (d) { d.onclick = () => location.href = isGuest() ? 'index.html' : 'home.html'; $('againBtn').onclick = resetAll; }
+  const c = $('copyTxn'); if (c) c.onclick = () => { try { navigator.clipboard.writeText(o.txn_ref); } catch (_) {} c.textContent = 'Copied ✓'; setTimeout(() => c.textContent = 'Copy', 1800); };
+  const su = $('signupBtn'); if (su) su.onclick = () => location.href = 'auth.html?view=signup';   // optional — never blocks the order
 }
-function resetAll() { Object.assign(S, { net: S.net, phone: '', amount: 0, plan: null, order: null, busy: false }); $('phone').value = ''; $('amount').value = ''; drawNets(); drawChips(); drawPlans(); $('ctaBtn').textContent = 'Continue'; show('form'); loadBalance(); }
+function resetAll() { Object.assign(S, { phone: '', amount: 0, plan: null, order: null, busy: false, guestToken: null }); $('phone').value = ''; $('amount').value = ''; drawNets(); drawChips(); drawPlans(); show('form'); if (S.user) loadBalance(); }
 
 async function pollUntilDone(orderId) {
   for (let i = 0; i < 14; i++) {
     await new Promise(r => setTimeout(r, i === 0 ? 1200 : 2500));
-    try { const { order } = await CPPay.vtuStatus(orderId); if (order.status === 'success' || order.status === 'failed') return order; } catch (_) { /* keep trying */ }
+    try { const { order } = await CPPay.vtuStatus(orderId, S.guestToken); if (order.status === 'success' || order.status === 'failed') return order; } catch (_) { /* keep trying */ }
   }
   return null;
 }
 async function pay() {
-  if (S.busy) return; S.busy = true; $('ctaBtn').disabled = true;
-  const t = total(), title = S.kind === 'airtime' ? naira(S.amount) + ' airtime' : S.plan.name;
-  const base = { phone: S.phone, network: S.net, title };
+  if (S.busy) return;
+  if (isGuest() && !guestReady()) { $('buyerErr').textContent = 'Enter your 11-digit phone number for the receipt'; return; }
+  S.busy = true; $('ctaBtn').disabled = true;
+  const t = total();
+  const title = S.kind === 'airtime' ? naira(S.amount) + ' Airtime' : dataTitle();
+  const base = { phone: S.phone, network: S.net, title, sub: S.kind === 'data' ? S.plan.name : '', guest: isGuest(), buyer: S.buyer };
   try {
     // 1 · the server creates the order and fixes the price (the browser's number is never trusted)
-    const { order } = await CPPay.vtuCreate({ kind: S.kind, network: S.net, phone: S.phone, amount_naira: S.amount, plan_code: S.plan && S.plan.code });
+    const created = await CPPay.vtuCreate({ kind: S.kind, network: S.net, phone: S.phone, amount_naira: S.amount, plan_code: S.plan && S.plan.code, ...(isGuest() ? { buyer_phone: S.buyer } : {}) });
+    const order = created.order; S.guestToken = created.guest_token || null;
     if (order.amount_kobo !== t) { S.plan = null; S.busy = false; show('form'); toast('The price changed — please choose again'); return; }
     S.order = order;
     let result;
-    if (S.method === 'wallet') { showResult('busy', base); result = (await CPPay.vtuPayWithWallet(order.id)).order; }
-    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: S.user.email }).then(() => null); showResult('busy', base); }
+    if (!isGuest() && S.method === 'wallet') { showResult('busy', base); result = (await CPPay.vtuPayWithWallet(order.id)).order; }
+    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken }).then(() => null); showResult('busy', base); }
     if (!result || (result.status !== 'success' && result.status !== 'failed')) result = await pollUntilDone(order.id) || result;
-    const o = { ...base, ...(result || order), amount_kobo: order.amount_kobo, payment_method: S.method === 'wallet' ? 'wallet' : 'paystack' };
+    const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : 'paystack' };
     showResult(result && result.status === 'success' ? 'ok' : result && result.status === 'failed' ? 'bad' : 'wait', o);
   } catch (e) {
     S.busy = false; $('ctaBtn').disabled = false;
@@ -328,20 +453,36 @@ async function pay() {
     toast(e.message === 'Payment window closed' ? 'Payment cancelled' : (e.message || 'Something went wrong'));
     return;
   }
-  S.busy = false; loadBalance();
+  S.busy = false; if (S.user) loadBalance();
 }
 $('ctaBtn').addEventListener('click', () => S.step === 'form' ? openCheckout() : pay());
-$('backBtn').addEventListener('click', () => { if (S.step === 'pay' && !S.busy) { $('ctaBtn').textContent = 'Continue'; show('form'); } else if (S.step === 'res') location.href = 'home.html'; else history.length > 1 ? history.back() : location.href = 'home.html'; });
+$('backBtn').addEventListener('click', () => { if (S.step === 'pay' && !S.busy) { show('form'); } else if (S.step === 'res') location.href = isGuest() ? 'index.html' : 'home.html'; else history.length > 1 ? history.back() : location.href = isGuest() ? 'index.html' : 'home.html'; });
 
+async function loadHistory() {
+  try {
+    const { orders } = await CPPay.vtuHistory();
+    if (!orders || !orders.length) return;
+    const stc = (o) => o.status === 'success' ? ['success', 'Successful'] : o.status === 'failed' ? ['failed', o.refunded ? 'Refunded' : 'Failed'] : ['wait', 'Processing'];
+    $('histSub').textContent = orders.some(o => o.is_guest) ? 'Includes your guest orders' : '';
+    $('histList').innerHTML = orders.slice(0, 8).map(o => {
+      const n = NETS[o.network] || NETS.mtn, [cls, txt] = stc(o);
+      const title = o.kind === 'airtime' ? 'Airtime' : `${n.label} Data`, sub = o.kind === 'airtime' ? '' : o.plan_name + ' · ';
+      const when = new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+      return `<div class="tu-ord"><i style="background:${n.color}">${n.short}</i><div><b>${esc(title)}${o.is_guest ? '<span class="gt">GUEST ORDER</span>' : ''}</b><small>${esc(sub)}${esc(o.phone)} · ${when}${o.txn_ref ? ' · ' + esc(o.txn_ref) : ''}</small></div><div class="r"><b>${koboToNaira(o.amount_kobo)}</b><span class="st ${cls}">${txt}</span></div></div>`;
+    }).join('');
+    $('histBox').classList.remove('hide');
+  } catch (_) { /* history is a nice-to-have; never block buying */ }
+}
 async function loadBalance() {
   try { S.balance = await CPPay.getWalletBalance(S.user.id); $('walletPill').textContent = koboToNaira(S.balance); } catch (_) { $('walletPill').textContent = '₦—'; }
 }
 (async function init() {
-  const { data: { session } } = await window.sb.auth.getSession();
-  if (!session) { location.replace('auth.html'); return; }
-  S.user = session.user;
+  // Browsing and buying never require an account. A signed-in user simply gets wallet payment + history.
+  try { const { data: { session } } = await window.sb.auth.getSession(); S.user = session ? session.user : null; } catch (_) { S.user = null; }
+  if (S.user) $('heroChip').textContent = '💳 Wallet or card';
+  $('walletLink').classList.toggle('hide', isGuest()); $('authLinks').classList.toggle('hide', !isGuest());
   const q = new URLSearchParams(location.search); if (q.get('t') === 'data') S.kind = 'data';
-  drawNets(); drawChips(); drawPlans(); refreshForm(); loadBalance();
+  drawNets(); drawChips(); drawPlans(); refreshForm(); if (S.user) { loadBalance(); loadHistory(); }
 })();
 </script>
 </body>

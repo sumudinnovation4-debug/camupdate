@@ -54,3 +54,13 @@
 - Data price = (cost + ₦100) + Paystack allowance (1.5%, +₦100 if ≥₦2,500), rounded up to ₦50. Env VTU_DATA_PROFIT_NAIRA / VTU_DATA_FEE_PCT / VTU_DATA_ROUND_NAIRA.
 - Data pricing is now tiered (₦20→₦40, ₦85→₦100, ₦290→₦450, ₦850→₦950; ≥₦1,000 = +₦100 +1.5%). Override with VTU_DATA_TIERS.
 - Airtime now also goes through VTUGATE (/api/v1/buyairtime). AzaBazaar is no longer used for purchases.
+
+## Data catalogue, guest checkout, premium UI
+- `api/_catalog.js` (new): the ONLY data plans sold (MTN 18, Airtel 18, Glo 14, 9mobile 12), grouped Daily / Weekly / Monthly, smallest → biggest.
+  Matched to VTUGATE plans by size + validity; backend type preference SME → CG; gifting / datashare / awoof are never used. Customers only see e.g. "MTN Data" and "1GB - 30 Days".
+  A plan VTUGATE doesn't currently offer is simply hidden (the plans response lists these under `unavailable`, visible in the browser's network tab).
+- Guest checkout (default for visitors): no account / password / email. Needs recipient phone + buyer phone (receipt) + Paystack payment. Delivery via VTUGATE, then "Order Successful" with a Transaction ID (CP-XXXXXXXXXX).
+  Guests are refunded to their card through Paystack if delivery fails. Ownership of a guest order is proven by a secret token held by the buyer's browser.
+- Signed-in users: wallet or card, plus "Recent orders" (includes guest orders placed with the phone number on their profile).
+- Airtime: only MTN / Airtel / Glo / 9mobile, any amount ₦50–₦50,000, priced exactly at face value (fixed a ₦10 round-up).
+- **RUN ONCE in Supabase → SQL Editor:  sql/vtu-guest.sql**  (makes user_id optional + adds guest columns). Guest checkout won't work until you do.

@@ -122,6 +122,7 @@ function parsePlans(d, net) {
     const type = String(first(p, ['plan_type', 'type', 'category']));
     const name = (base || [size, type].filter(Boolean).join(' ')).trim();
     return {
+      type, search: [base, type, size, validity, first(p, ['description'])].filter(Boolean).join(' '),   // everything we can match size/validity/type on
       code: String(first(p, ['plan_id', 'planId', 'variation_id', 'product_id', 'productId', 'plan_code', 'code', 'id', 'service_id'])),
       name: (type && name && !new RegExp(type, 'i').test(name) ? `${name} ${type}` : name),
       validity: base && /day|week|month|hr|hour/i.test(base) ? '' : validity,

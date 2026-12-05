@@ -25,6 +25,7 @@ const handlers = {
   'vtu-create': require('../_handlers/vtu'),
   'vtu-pay': require('../_handlers/vtu'),
   'vtu-status': require('../_handlers/vtu'),
+  'vtu-history': require('../_handlers/vtu'),
 };
 
 module.exports = async (req, res) => {

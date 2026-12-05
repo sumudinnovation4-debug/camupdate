@@ -128,7 +128,7 @@ const buyData = ({ phone, planCode, networkKey, reference }) =>
 //     ₦1,000 and above    → +₦100 + 1.5% (Paystack),   round up to ₦50
 //  Override all tiers in Vercel with VTU_DATA_TIERS, e.g. [[50,20,10],[200,15,10],[300,150,50],[1000,100,50]]
 //  = [costBelow, profitNaira, roundToNaira] rows; anything above the last row uses VTU_DATA_TOP_PROFIT / _PCT.
-//  AIRTIME: face value + optional VTU_AIRTIME_MARKUP_PCT (default 0), rounded up to the next ₦10.
+//  AIRTIME: exactly the amount entered (+ optional VTU_AIRTIME_MARKUP_PCT, default 0), rounded up to a whole naira.
 const envNum = (k, d) => { const v = Number(process.env[k]); return process.env[k] !== undefined && process.env[k] !== '' && Number.isFinite(v) && v >= 0 ? v : d; };
 const DEFAULT_TIERS = [[50, 20, 10], [200, 15, 10], [300, 150, 50], [1000, 100, 50]];
 function tiers() {
@@ -148,7 +148,7 @@ function sellPriceKobo(kind, costKobo) {
     return Math.max(price, Math.ceil(cost) + 1) * 100;
   }
   const markup = envNum('VTU_AIRTIME_MARKUP_PCT', 0);
-  return Math.ceil(cost * (1 + markup / 100) / 10) * 10 * 100;
+  return Math.ceil(cost * (1 + markup / 100)) * 100;          // whole naira — ₦75 airtime costs exactly ₦75
 }
 
 function verifyWebhookSignature(rawBuf, signature) {

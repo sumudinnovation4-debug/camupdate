@@ -5,9 +5,10 @@ const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib')
 const aza = require('../_azabazaar');      // pricing (sellPriceKobo) + network list
 const mele = require('../_meledata');      // Mele Data: plan list (ids) — purchases happen in _vtu.js
 const { buildCatalog, NETWORK_TITLE } = require('../_catalog');
+const np = require('../_netprefix');        // phone cleaning + network detection from the number's prefix
 const { fulfill } = require('../_vtu');
 
-const PHONE = /^0[789][01]\d{8}$/;
+const PHONE = /^0[789][01]\d{8}$/;   // legacy shape check (kept for the guest receipt number); recipient numbers go through np.checkPhone
 const AIRTIME_MIN = 50, AIRTIME_MAX = 50000;
 const publicOrder = (o) => o && ({
   id: o.id, txn_ref: o.txn_ref, kind: o.kind, network: o.network, phone: o.phone, plan_name: o.plan_name, amount_kobo: o.amount_kobo, service_fee_kobo: o.service_fee_kobo || 0,
@@ -42,22 +43,25 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         title: NETWORK_TITLE[body.network],
         plans: plans.map((p) => ({ code: p.key, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: p.sell_kobo })),
+        unavailable,        // sizes in our price list that Mele doesn't currently offer (hidden from customers)
       });
     }
 
     // ---- create an order (price is always worked out HERE, never taken from the browser) ----
     if (sub === 'create') {
       const user = await optionalUser(req, sb);
-      const { kind, network, phone } = body;
+      const { kind } = body;
       if (!['airtime', 'data'].includes(kind)) return res.status(400).json({ error: 'Invalid type' });
-      if (!aza.NETWORKS[network]) return res.status(400).json({ error: 'Choose a network' });
-      if (!PHONE.test(String(phone || ''))) return res.status(400).json({ error: 'Enter a valid 11-digit Nigerian phone number' });
+      // The network is decided by the NUMBER, never by the button the user tapped. A mismatch is refused before any order/payment exists.
+      const chk = np.checkPhone(body.phone, aza.NETWORKS[body.network] ? body.network : null);
+      if (!chk.ok) return res.status(400).json({ error: chk.error, code: 'PHONE_NETWORK' });
+      const network = chk.network, phone = chk.phone;
       let row = { kind, network, phone, txn_ref: newTxnRef() };
       let guestToken = null;
       if (user) row.user_id = user.id;
       else {
-        const buyer = String(body.buyer_phone || '');
-        if (!PHONE.test(buyer)) return res.status(400).json({ error: 'Enter your phone number (11 digits) so we can send your receipt' });
+        const buyer = np.normalizePhone(body.buyer_phone);
+        if (!np.isValidPhone(buyer)) return res.status(400).json({ error: 'Enter your phone number (11 digits) so we can send your receipt' });
         const since = new Date(Date.now() - 3600 * 1000).toISOString();
         const { count } = await sb.from('vtu_orders').select('id', { count: 'exact', head: true }).eq('is_guest', true).eq('guest_phone', buyer).eq('status', 'awaiting_payment').gte('created_at', since);
         if ((count || 0) >= 15) return res.status(429).json({ error: 'Too many unpaid orders from this number. Please wait a bit and try again.' });

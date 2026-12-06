@@ -1458,7 +1458,7 @@ body.chat-page { overflow: hidden; height: 100vh; height: 100dvh; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=6"></script>
+<script src="payments.js?v=7"></script>
 <script src="chat-core.js?v=4"></script>
 <script>
 // Shared Supabase client — loaded on every page after the Supabase UMD script.
@@ -2158,9 +2158,9 @@ function askPrice({ title, sub, initial, min = 100, okLabel = 'Continue' }) {
       const bad = n < min || n > 50000000;
       hint.className = 'ps-hint' + (n && bad ? ' err' : '');
       hint.textContent = !n ? `Minimum ${window.CP.fmtNaira(min)}` : n < min ? `Minimum is ${window.CP.fmtNaira(min)}` : n > 50000000 ? 'That amount is too large' : '';
-      const fee = Math.round(n * 0.05);
+      const fee = 0;
       brk.innerHTML = `<div><span>Buyer pays</span><span>${window.CP.fmtNaira(n)}</span></div>
-        <div><span>Camplugie fee (5%)</span><span>− ${window.CP.fmtNaira(fee)}</span></div>
+        <div><span>Camplugie fee</span><span>None</span></div>
         <div class="total"><span>You receive</span><span>${window.CP.fmtNaira(n - fee)}</span></div>`;
       ok.disabled = !n || bad;
     }
@@ -2187,7 +2187,7 @@ async function startTransaction() {
   catch (e) { alert(e.message); return; }
 
   const amount_kobo = window.CPPay.nairaToKobo(price);
-  const commission_kobo = Math.round(amount_kobo * 0.05);
+  const commission_kobo = 0;
   const { error } = await window.sb.from('escrow_orders').insert({
     kind: 'item', conversation_id: convo.id, listing_id: listing.id,
     buyer_id: convo.buyer_id, seller_id: myUserId,
@@ -2213,7 +2213,7 @@ async function changePrice(escrow, listing) {
   });
   if (!price || window.CPPay.nairaToKobo(price) === escrow.amount_kobo) return;
   const amount_kobo = window.CPPay.nairaToKobo(price);
-  const commission_kobo = Math.round(amount_kobo * 0.05);
+  const commission_kobo = 0;
   const { data, error } = await window.sb.from('escrow_orders')
     .update({ amount_kobo, commission_kobo, payout_kobo: amount_kobo - commission_kobo })
     .eq('id', escrow.id).eq('status', 'awaiting_payment').select('id');

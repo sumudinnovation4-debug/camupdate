@@ -78,7 +78,9 @@ async function handler(req, res) {
       .eq('type', 'withdrawal').like('note', `%${tag}%`).limit(1).maybeSingle();
     if (!withdrawal) return res.status(200).json({ ok: true, ignored: true });
 
-    if (event.event === 'transfer.success') return res.status(200).json({ ok: true });
+    const setWdStatus = async (status) => { try { await sb.from('wallet_withdrawals').update({ status, updated_at: new Date().toISOString() }).eq('reference', reference); } catch (_) {} };
+    if (event.event === 'transfer.success') { await setWdStatus('success'); return res.status(200).json({ ok: true }); }
+    await setWdStatus('failed');
 
     // failed / reversed -> give the money back, once
     const { data: alreadyRefunded } = await sb.from('wallet_transactions').select('id')

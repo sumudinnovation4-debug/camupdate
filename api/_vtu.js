@@ -3,7 +3,7 @@
 // at the same time can never deliver twice or refund twice.
 const { adjustWallet, notifySeller, paystack } = require('./_lib');
 const aza = require('./_azabazaar');   // pricing helpers + (legacy) webhook
-const vtug = require('./_vtugate');    // data
+const mele = require('./_meledata');   // Mele Data: airtime + data
 
 const naira = (kobo) => '₦' + (kobo / 100).toLocaleString('en-NG');
 const NETNAME = { mtn: 'MTN', airtel: 'Airtel', glo: 'Glo', '9mobile': '9mobile' };
@@ -51,24 +51,28 @@ async function markSuccess(sb, order, ref, note) {
 async function fulfill(sb, orderId) {
   const order = await setStatus(sb, orderId, ['paid'], { status: 'processing' });
   if (!order) return;                                   // already being handled / finished
-  const prov = vtug;                                   // data AND airtime → VTUGATE
-  let r;
+  // DATA and AIRTIME → Mele Data. Data tries the SME plan first and silently switches to CG/Corporate if SME fails.
+  let out, source = null, reference = order.id;
   try {
-    r = order.kind === 'airtime'
-      ? await vtug.buyAirtime({ phone: order.phone, amountNaira: order.amount_kobo / 100, networkKey: order.network, reference: order.id })
-      : await vtug.buyData({ phone: order.phone, planCode: order.plan_code, networkKey: order.network, reference: order.id });
+    if (order.kind === 'airtime') {
+      const face = (order.face_kobo || (order.amount_kobo - (order.service_fee_kobo || 0))) / 100;
+      out = mele.interpret(await mele.buyAirtime({ phone: order.phone, amountNaira: face, networkKey: order.network, reference: order.id }));
+      for (let i = 0; out.outcome === 'pending' && i < 3; i++) {
+        await new Promise((ok) => setTimeout(ok, 2500));
+        try { out = mele.interpret(await mele.transactionStatus({ reference: order.id })); } catch (_) { break; }
+      }
+    } else {
+      ({ out, source, reference } = await mele.buyDataWithFallback(order));
+    }
   } catch (e) {
     if (e.config) return refund(sb, order, 'Service not configured'); // our setup problem → nothing was sent
     await sb.from('vtu_orders').update({ provider_note: `No answer from provider: ${e.message}`.slice(0, 300), updated_at: new Date().toISOString() }).eq('id', order.id);
-    return;                                             // uncertain: stay "processing"; the webhook decides
+    return;                                             // uncertain: stay "processing"; an admin / status check decides
   }
-  let out = prov.interpret(r);
-  // VTUGATE has no webhook wired in here, so if it says "pending" ask it again a few times before waiting.
-  for (let i = 0; out.outcome === 'pending' && i < 3; i++) {
-    await new Promise((ok) => setTimeout(ok, 2500));
-    try { out = vtug.interpret(await vtug.transactionStatus({ reference: order.id })); } catch (_) { break; }
-  }
-  if (out.ref) await sb.from('vtu_orders').update({ provider_ref: out.ref }).eq('id', order.id);
+  const patch = { provider: 'meledata', updated_at: new Date().toISOString() };
+  if (source) patch.source_used = source;               // SME or CG — admin only, customers never see it
+  if (out.ref) patch.provider_ref = out.ref;
+  await sb.from('vtu_orders').update(patch).eq('id', order.id);
   if (out.outcome === 'success') return markSuccess(sb, order, out.ref, out.note);
   if (out.outcome === 'failed') return refund(sb, order, out.note);
   await sb.from('vtu_orders').update({ provider_note: out.note || 'Waiting for provider', updated_at: new Date().toISOString() }).eq('id', order.id);

@@ -71,3 +71,21 @@
 - **Bug fix:** "Request delivery" from a paid chat deal led to a locked "seller hasn't marked this as sold" card because nothing ever sets listings.status = 'sold'. Delivery now unlocks when the buyer's escrow for that listing is paid (or released).
 - **Light/dark:** payment method sheet (payments.js) was always dark; auth.html, download.html, offline.html and console.html now follow the theme too. New `--on-money` token for text on green buttons. Call screens stay dark on purpose (full-screen video).
 - payments.js?v=6, sw.js cache v14.
+
+## Round 6 — Mele Data (data + airtime only)
+- **New provider:** `api/_meledata.js` replaces VTUGATE for airtime and data, written to Mele's published docs (base https://api.meledata.ng/api/v1/developer, `Authorization: Token`, GET /data/plans, POST /data, POST /topup, GET /airtime/status). Only `MELEDATA_API_KEY` is needed in Vercel (use the Test Secret Key first, then the Live one). "Corp Gift" plans are the CG fallback; HOT / Social / Always ON / gifting plans are never sold.
+- **Webhook:** `api/webhooks/meledata.js` (replaces the AzaBazaar one; same function count). Set the URL `https://camplugie.com/api/webhooks/meledata` on Mele's /developer page and put its whsec_… secret in Vercel as `MELEDATA_WEBHOOK_SECRET`.
+- **Plans:** `api/_catalog.js` now holds the exact 62 plans (MTN 18, Airtel 18, Glo 14, 9mobile 12) with fixed cost + sell price. Only those plans show, one per size, named like "1GB - 30 Days", in Daily | Weekly | Monthly tabs, smallest first. SME / CG / Corporate never reach the browser.
+- **SME → CG fallback:** data tries the SME plan id; if it is disabled, out of stock or fails, the same size + validity is bought from CG/Corporate. The customer pays the same sell price. `vtu_orders.source_used` records `SME` or `CG`. Gifting / DataShare plans are never used. Uncertain results (timeouts) never trigger a second purchase.
+- **Airtime:** MTN, Airtel, Glo, 9mobile only, any amount ₦50–₦50,000, sold at face value. Expected Mele discount (MTN 2.5%, Airtel 3%, Glo 3.5%, 9mobile 3%; adjust with MELEDATA_DISCOUNT_MTN etc.) is logged in `cost_kobo`.
+- **Guest checkout:** guests choose Debit card or Bank transfer (Paystack is locked to the chosen channel). No fee either way (the earlier ₦50 card fee was removed in Round 8).
+- **Run `sql/vtu-mele.sql` once in Supabase before deploying.**
+- **Swift map:** tiles fall back to OpenStreetMap if CARTO errors, and routing tries a second router before drawing a straight line.
+
+## Round 7 — Withdrawal fee (the wallet-to-bank fee)
+- Wallet → bank withdrawals now cost **1.5% of the amount, capped at ₦300, no minimum** (was a 5% commission). Taken before the transfer: withdraw ₦20,000 → fee ₦300 → bank receives ₦19,700. Server rule: `withdrawalFee()` in `api/_lib.js`; the same rule drives the live preview in the withdraw sheet ("You withdraw / Fee (1.5%) or Fee … (capped) / You will receive").
+- New `wallet_withdrawals` table (withdrawal_amount, withdrawal_fee, net_amount, user_id, status, bank, date). Status moves pending → success / failed from the transfer result and the Paystack webhook; failed withdrawals are refunded in full. wallet.html has a new "Withdrawals" history list. **Run `sql/wallet-withdrawals.sql`.**
+
+## Round 8 — Withdrawal fee is the ONLY fee
+- Removed the ₦50 guest card fee. Removed the 5% commission everywhere (`COMMISSION_RATE = 0`; chat deals, cart, listing, Swift orders now store 0 commission; price sheets and Swift runner cards show no fee). Terms, refund policy and the landing page now say the only fee is the 1.5% (max ₦300) withdrawal fee.
+- Ambassador rewards are unchanged (still 20% of 5% of a sale = 1%, paid by Camplugie, not charged to users).

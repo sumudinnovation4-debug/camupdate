@@ -63,6 +63,7 @@ window.CPPay = (function () {
         email,
         amount: amountKobo,
         ref: init.reference,
+        ...(init.channels ? { channels: init.channels } : {}),
         // Re-state what we are paying for so Paystack's webhook (charge.success) can credit the
         // wallet / order even if this browser tab dies before the verify call below.
         metadata: { order_type: orderType, order_id: orderId },

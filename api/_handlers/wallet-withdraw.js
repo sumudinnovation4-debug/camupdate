@@ -1,8 +1,8 @@
 // POST { amount_kobo }
 // Header: Authorization: Bearer <user's Supabase access token>
 // Withdraws from the signed-in user's wallet to their saved bank account.
-// This is where P2P money finally leaves the platform, so the 5% commission
-// is taken HERE (not when it was originally sent P2P).
+// Fee: 1.5% of the amount, capped at ₦300 (see withdrawalFee in _lib.js). It is taken out of the amount
+// before the transfer, so the bank receives amount − fee. Every withdrawal is also recorded in wallet_withdrawals.
 //
 // Instant payout: the wallet is debited first, then the Paystack transfer is
 // sent straight away from the Paystack balance (transfers must be enabled and
@@ -10,7 +10,7 @@
 // rejects the transfer the wallet is refunded on the spot, and if Paystack
 // reports a failure later the webhook (api/paystack-webhook.js) refunds it.
 const crypto = require('crypto');
-const { paystack, supabaseAdmin, computeCommission, setCors, requireUser, isAdminUser, adjustWallet, notifySeller, describePaystackError } = require('../_lib');
+const { paystack, supabaseAdmin, withdrawalFee, setCors, requireUser, isAdminUser, adjustWallet, notifySeller, describePaystackError } = require('../_lib');
 
 const FAILED_STATUSES = ['failed', 'rejected', 'blocked', 'otp', 'abandoned', 'reversed', 'cancelled'];
 
@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
     const { data: recipientRow } = await sb.from('payout_recipients').select('*').eq('user_id', user_id).maybeSingle();
     if (!recipientRow?.paystack_recipient_code) return res.status(400).json({ error: 'Add a payout bank account first' });
 
-    const { commission, payout } = computeCommission(amount_kobo);
+    const { fee: commission, net: payout } = withdrawalFee(amount_kobo);
     if (payout <= 0) return res.status(400).json({ error: 'Amount is too small to withdraw' });
     const reference = `wd_${crypto.randomUUID()}`;
     const tag = `[ref:${reference}]`;
@@ -55,8 +55,16 @@ module.exports = async (req, res) => {
     }
     await sb.from('wallet_transactions').insert({
       user_id, type: 'withdrawal', amount_kobo: -amount_kobo,
-      note: `Withdrew ₦${(amount_kobo / 100).toFixed(2)}, paid out ₦${(payout / 100).toFixed(2)} after 5% commission ${tag}`,
+      note: `Withdrew ₦${(amount_kobo / 100).toFixed(2)}, fee ₦${(commission / 100).toFixed(2)}, paid out ₦${(payout / 100).toFixed(2)} ${tag}`,
     });
+    // History row (amount, fee, net, bank, status). Best effort: a missing table must never block a withdrawal.
+    const setWd = async (patch) => { try { await sb.from('wallet_withdrawals').update({ ...patch, updated_at: new Date().toISOString() }).eq('reference', reference); } catch (_) {} };
+    try {
+      await sb.from('wallet_withdrawals').insert({
+        user_id, reference, status: 'pending', withdrawal_amount: amount_kobo, withdrawal_fee: commission, net_amount: payout,
+        bank_name: recipientRow.bank_name || null, account_number_last4: String(recipientRow.account_number || '').slice(-4) || null, account_name: recipientRow.account_name || null,
+      });
+    } catch (e) { console.error('wallet_withdrawals insert failed (run sql/wallet-withdrawals.sql):', e.message); }
 
     // Gives the money back to the wallet — but only ONCE, even if the webhook (or a second
     // request) gets there at the same moment: the refund marker row is written first.
@@ -75,6 +83,7 @@ module.exports = async (req, res) => {
       } catch (e) {
         console.error('CRITICAL: could not refund wallet after failed withdrawal', reference, e.message);
       }
+      await setWd({ status: 'failed' });
       console.error('Withdrawal failed:', reference, why);
     };
 
@@ -130,12 +139,13 @@ module.exports = async (req, res) => {
     }
 
     if (status === 'success') {
+      await setWd({ status: 'success' });
       await notifySeller(sb, { sellerId: user_id, type: 'order', title: 'Withdrawal sent 💸', body: `₦${(payout / 100).toLocaleString('en-NG')} is on its way to your bank account.` });
     }
 
     return res.status(200).json({
       ok: true, status: status === 'success' ? 'success' : 'pending',
-      payout_kobo: payout, commission_kobo: commission,
+      payout_kobo: payout, net_kobo: payout, fee_kobo: commission, commission_kobo: commission,
       transfer_code: transfer.data?.transfer_code, reference,
     });
   } catch (err) {

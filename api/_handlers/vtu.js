@@ -3,14 +3,14 @@
 const crypto = require('crypto');
 const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib');
 const aza = require('../_azabazaar');      // pricing (sellPriceKobo) + network list
-const vtug = require('../_vtugate');       // all purchases + plan list
+const mele = require('../_meledata');      // Mele Data: plan list (ids) — purchases happen in _vtu.js
 const { buildCatalog, NETWORK_TITLE } = require('../_catalog');
 const { fulfill } = require('../_vtu');
 
 const PHONE = /^0[789][01]\d{8}$/;
 const AIRTIME_MIN = 50, AIRTIME_MAX = 50000;
 const publicOrder = (o) => o && ({
-  id: o.id, txn_ref: o.txn_ref, kind: o.kind, network: o.network, phone: o.phone, plan_name: o.plan_name, amount_kobo: o.amount_kobo,
+  id: o.id, txn_ref: o.txn_ref, kind: o.kind, network: o.network, phone: o.phone, plan_name: o.plan_name, amount_kobo: o.amount_kobo, service_fee_kobo: o.service_fee_kobo || 0,
   status: o.status, payment_method: o.payment_method, refunded: o.refunded, is_guest: !!o.is_guest, created_at: o.created_at,
 });
 const newTxnRef = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.randomBytes(10); return 'CP-' + [...b].map((x) => A[x % A.length]).join(''); };
@@ -36,11 +36,12 @@ module.exports = async (req, res) => {
     // ---- data plans: ONLY the plans in our catalogue, one per size, clean names, our selling price (cost never sent) ----
     if (sub === 'plans') {
       if (!aza.NETWORKS[body.network]) return res.status(400).json({ error: 'Unknown network' });
-      const { plans, unavailable } = buildCatalog(body.network, await vtug.getDataPlans(body.network));
+      const { plans, unavailable } = buildCatalog(body.network, await mele.getDataPlans(body.network));
       if (!plans.length) return res.status(200).json({ title: NETWORK_TITLE[body.network], plans: [], unavailable, notice: 'No plans are available for this network right now. Please try again shortly.' });
+      // Only clean names + fixed sell price go to the browser. Provider ids and SME/CG types never leave the server.
       return res.status(200).json({
-        title: NETWORK_TITLE[body.network], unavailable,
-        plans: plans.map((p) => ({ code: p.code, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: aza.sellPriceKobo('data', p.cost_kobo, { network: body.network, size: p.size, category: p.category }) })),
+        title: NETWORK_TITLE[body.network],
+        plans: plans.map((p) => ({ code: p.key, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: p.sell_kobo })),
       });
     }
 
@@ -63,15 +64,20 @@ module.exports = async (req, res) => {
         guestToken = crypto.randomBytes(18).toString('hex');
         row = { ...row, user_id: null, is_guest: true, guest_phone: buyer, guest_token: guestToken };
       }
+      // Guests choose how they pay: card or bank transfer. Both are free of any Camplugie fee.
+      const channel = user ? null : (body.pay_channel === 'transfer' ? 'transfer' : 'card');
       if (kind === 'airtime') {
         const n = Number(body.amount_naira);
         if (!Number.isInteger(n) || n < AIRTIME_MIN || n > AIRTIME_MAX) return res.status(400).json({ error: `Airtime must be between ₦${AIRTIME_MIN} and ₦${AIRTIME_MAX.toLocaleString('en-NG')}` });
-        row = { ...row, cost_kobo: n * 100, amount_kobo: aza.sellPriceKobo('airtime', n * 100) };
+        const face = n * 100;
+        const fee = 0;                                    // no service fee for anyone — the only fee in the app is the wallet withdrawal fee
+        // Sold at FACE VALUE. Our profit is Mele's discount, so cost_kobo is just a log of what we expect to pay.
+        row = { ...row, face_kobo: face, service_fee_kobo: fee, pay_channel: channel, cost_kobo: Math.round(face * (1 - mele.discountFor(network))), amount_kobo: face + fee, provider: 'meledata' };
       } else {
-        const { plans } = buildCatalog(network, await vtug.getDataPlans(network));
-        const plan = plans.find((p) => p.code === String(body.plan_code));
+        const { plans } = buildCatalog(network, await mele.getDataPlans(network));
+        const plan = plans.find((p) => p.key === String(body.plan_code));
         if (!plan) return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
-        row = { ...row, plan_code: plan.code, plan_name: plan.name, cost_kobo: plan.cost_kobo, amount_kobo: aza.sellPriceKobo('data', plan.cost_kobo, { network, size: plan.size, category: plan.category }) };
+        row = { ...row, plan_code: plan.code_sme || plan.code_cg, plan_code_sme: plan.code_sme, plan_code_cg: plan.code_cg, plan_name: plan.name, face_kobo: plan.sell_kobo, service_fee_kobo: 0, pay_channel: channel, cost_kobo: plan.cost_kobo, amount_kobo: plan.sell_kobo, provider: 'meledata' };
       }
       const { data, error } = await sb.from('vtu_orders').insert(row).select('*').single();
       if (error) return res.status(500).json({ error: `Could not start order: ${error.message}` });

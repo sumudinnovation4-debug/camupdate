@@ -151,7 +151,7 @@
     "api/paystack-webhook.js": {
       "maxDuration": 30
     },
-    "api/webhooks/azabazaar.js": {
+    "api/webhooks/meledata.js": {
       "maxDuration": 30
     }
   }

@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
     // Guests (no account) may only pay for their own airtime/data order, proven by the secret token they were given.
     let user = null; let guestOrder = null;
     if (order_type === 'vtu' && !(req.headers.authorization || '').trim()) {
-      const { data: g } = await sb.from('vtu_orders').select('id, is_guest, guest_token, guest_phone, amount_kobo, status').eq('id', order_id || '').maybeSingle();
+      const { data: g } = await sb.from('vtu_orders').select('id, is_guest, guest_token, guest_phone, amount_kobo, status, pay_channel').eq('id', order_id || '').maybeSingle();
       const gOk = g && g.is_guest && guest_token && String(g.guest_token) === String(guest_token);
       if (!gOk) return res.status(401).json({ error: 'Please sign in again.' });
       guestOrder = g;
@@ -54,12 +54,15 @@ module.exports = async (req, res) => {
       if (order.amount_kobo !== amount_kobo) return res.status(400).json({ error: 'Amount does not match the order' });
     }
 
+    // Guests pick card or bank transfer at checkout (card carries a small fee on small airtime) — lock Paystack to that channel.
+    const channels = guestOrder && guestOrder.pay_channel === 'transfer' ? ['bank_transfer'] : guestOrder && guestOrder.pay_channel === 'card' ? ['card'] : undefined;
     const data = await paystack('/transaction/initialize', {
       method: 'POST',
       body: JSON.stringify({
         email: user ? (user.email || email) : `${guestOrder.guest_phone}@guest.camplugie.com`,
         amount: amount_kobo, // Paystack amount is already in kobo
         metadata: { order_type, order_id },
+        ...(channels ? { channels } : {}),
       }),
     });
 
@@ -67,6 +70,7 @@ module.exports = async (req, res) => {
       authorization_url: data.data.authorization_url,
       access_code: data.data.access_code,
       reference: data.data.reference,
+      ...(channels ? { channels } : {}),
       email: user ? (user.email || email) : `${guestOrder.guest_phone}@guest.camplugie.com`,
     });
   } catch (err) {

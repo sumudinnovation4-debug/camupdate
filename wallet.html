@@ -53,6 +53,20 @@
 .wb-brand span i { width:5px; height:5px; border-radius:50%; background:#FBBF24; margin-top:2px; }
 .wallet-title { font-size: 22px; font-weight: 800; padding: 14px 14px 0; }
 .wallet-balance-card { margin-top: 10px; }
+
+.wd-calc { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-top: 4px; }
+.wd-calc div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: var(--text2); }
+.wd-calc b { color: var(--text); }
+.wd-calc .net { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; font-size: 15px; font-weight: 800; }
+.wd-calc .net b, .wd-calc .net span { color: var(--money); }
+.wd-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.wd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; color: var(--text); }
+.wd-st { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--surface3); color: var(--text2); }
+.wd-st.success { background: var(--money-soft, rgba(16,185,129,.15)); color: var(--money); }
+.wd-st.failed { background: rgba(239,68,68,.14); color: var(--danger); }
+.wd-grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12.5px; color: var(--text2); }
+.wd-grid b { color: var(--text); text-align: right; }
+.wd-date { font-size: 11px; color: var(--text3); margin-top: 8px; }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7C3AED">
@@ -102,6 +116,11 @@
   </div>
 
   <div class="wallet-section">
+    <div class="wallet-section-head"><h3>Withdrawals</h3></div>
+    <div id="wdList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
+  </div>
+
+  <div class="wallet-section">
     <div class="wallet-section-head"><h3>Transactions</h3></div>
     <div id="txList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
   </div>
@@ -131,7 +150,7 @@
     <div class="form-group"><label class="form-label">Note (optional)</label>
       <input class="form-input" id="sendNote" placeholder="What's this for?"></div>
     <button class="form-submit" id="sendSubmitBtn">Send</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Money goes straight into their wallet — no fee. We only take our cut when they withdraw to their bank.</p>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Money goes straight into their wallet — no fee. The only fee in Camplugie is when you withdraw to your bank.</p>
   </div>
 </div>
 
@@ -142,9 +161,10 @@
     <h3>Withdraw to bank</h3>
     <div class="form-group"><label class="form-label">Amount (₦)</label>
       <input class="form-input" id="withdrawAmount" type="number" min="1" placeholder="0.00"></div>
-    <p id="withdrawPreview" style="font-size:12px;color:var(--text3)"></p>
+    <div id="withdrawPreview"></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:8px 0 12px">Instant, any day. Fee is 1.5% of the amount, never more than ₦300, taken before the transfer.</p>
     <button class="form-submit" id="withdrawSubmitBtn">Withdraw</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">5% platform commission is deducted here — the rest lands in your bank account via Paystack.</p>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">A 1.5% fee (max ₦300) is deducted here — the rest lands in your bank account via Paystack.</p>
   </div>
 </div>
 
@@ -167,7 +187,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=6"></script>
+<script src="payments.js?v=7"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -278,7 +298,26 @@ document.getElementById('txList').addEventListener('click', async (e) => {
   setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = old; }, 1400);
 });
 
+async function loadWithdrawals() {
+  const box = document.getElementById('wdList'); if (!box) return;
+  const f = (k) => window.CP.fmtNaira(k / 100);
+  try {
+    const { data, error } = await window.sb.from('wallet_withdrawals').select('*').eq('user_id', myUserId).order('created_at', { ascending: false }).limit(30);
+    if (error) throw error;
+    if (!data.length) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">No withdrawals yet.</p>'; return; }
+    const label = { success: 'Sent', pending: 'Processing', failed: 'Failed · refunded' };
+    box.innerHTML = data.map(w => {
+      const bank = [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ') || 'Bank account';
+      const d = new Date(w.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return `<div class="wd-item"><div class="wd-top"><b>${CP.esc(bank)}</b><span class="wd-st ${CP.esc(w.status)}">${CP.esc(label[w.status] || w.status)}</span></div>
+        <div class="wd-grid"><span>Amount</span><b>${f(w.withdrawal_amount)}</b><span>Fee</span><b>${f(w.withdrawal_fee)}</b><span>Net received</span><b>${f(w.net_amount)}</b></div>
+        <div class="wd-date">${CP.esc(d)}</div></div>`;
+    }).join('');
+  } catch (err) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">Withdrawal history will appear here.</p>'; console.warn('withdrawals load:', err.message); }
+}
+
 async function refreshWallet() {
+  loadWithdrawals();
   const balanceEl = document.getElementById('walletBalance');
   const list = document.getElementById('txList');
 
@@ -397,8 +436,14 @@ document.getElementById('fundSubmitBtn').addEventListener('click', async (e) => 
 
 document.getElementById('withdrawAmount').addEventListener('input', (e) => {
   const amt = Number(e.target.value) || 0;
-  const commission = amt * 0.05;
-  document.getElementById('withdrawPreview').textContent = amt ? `You'll receive ${window.CP.fmtNaira(amt - commission)} after a ${window.CP.fmtNaira(commission)} commission.` : '';
+  const el = document.getElementById('withdrawPreview');
+  if (!amt) { el.innerHTML = ''; return; }
+  // Same rule as the server: 1.5% of the amount, never more than ₦300, no minimum.
+  const raw = Math.round(amt * 0.015 * 100) / 100, fee = Math.min(raw, 300), capped = raw > 300, f = window.CP.fmtNaira;
+  el.innerHTML = `<div class="wd-calc">
+    <div><span>You withdraw</span><b>${f(amt)}</b></div>
+    <div><span>${capped ? 'Fee' : 'Fee (1.5%)'}</span><b>${f(fee)}${capped ? ' (capped)' : ''}</b></div>
+    <div class="net"><span>You will receive</span><b>${f(amt - fee)}</b></div></div>`;
 });
 
 document.getElementById('withdrawSubmitBtn').addEventListener('click', async (e) => {

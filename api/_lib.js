@@ -30,7 +30,8 @@ function vapidStatus() {
 }
 
 const PAYSTACK_BASE = 'https://api.paystack.co';
-const COMMISSION_RATE = 0.05; // 5% platform commission
+const COMMISSION_RATE = 0; // no platform commission on sales. The ONLY fee users pay is the 1.5% (max ₦300) withdrawal fee — see withdrawalFee().
+const AMBASSADOR_BASE_RATE = 0.05; // ambassador reward = 20% of 5% of the sale (1%), paid by Camplugie — not charged to users
 const AMBASSADOR_SHARE = 0.20; // ambassadors get 20% of the platform's 5% cut, per sale their referred student makes
 
 function supabaseAdmin() {
@@ -90,6 +91,14 @@ function describePaystackError(raw) {
   ];
   for (const [code, re, message] of rules) if (re.test(m)) return { code, message };
   return { code: 'unknown', message: 'We couldn\u2019t send your withdrawal right now. Your money is safe and back in your wallet \u2014 please try again in a few minutes.' };
+}
+
+// Wallet → bank withdrawal fee: 1.5% of the amount, never more than ₦300, no minimum. This is the ONLY fee we charge users on a wallet.
+const WITHDRAWAL_FEE_RATE = 0.015, WITHDRAWAL_FEE_CAP_KOBO = 30000;
+function withdrawalFee(amountKobo) {
+  const raw = Math.round(amountKobo * WITHDRAWAL_FEE_RATE);
+  const fee = Math.min(raw, WITHDRAWAL_FEE_CAP_KOBO);
+  return { fee, net: amountKobo - fee, capped: raw > WITHDRAWAL_FEE_CAP_KOBO };
 }
 
 function computeCommission(amountKobo) {
@@ -297,7 +306,7 @@ async function payAmbassadorCommission(sb, { buyerId, amountKobo, orderType, ord
   const { data: ambassador } = await sb.from('ambassadors').select('user_id, status').eq('id', ambassadorId).maybeSingle();
   if (!ambassador || ambassador.status !== 'approved') return; // revoked ambassadors stop earning
 
-  const platformCommission = Math.round(amountKobo * COMMISSION_RATE);
+  const platformCommission = Math.round(amountKobo * AMBASSADOR_BASE_RATE);
   const ambassadorCut = Math.round(platformCommission * AMBASSADOR_SHARE);
   if (ambassadorCut <= 0) return;
 
@@ -428,4 +437,4 @@ async function adjustWallet(sb, userId, delta) {
   throw new Error('Your wallet is busy — please try again in a moment.');
 }
 
-module.exports = { adjustWallet, supabaseAdmin, paystack, describePaystackError, computeCommission, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };
+module.exports = { adjustWallet, supabaseAdmin, paystack, describePaystackError, computeCommission, withdrawalFee, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };

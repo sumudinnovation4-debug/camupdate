@@ -1315,7 +1315,7 @@ img { max-width: 100%; display: block; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=6"></script>
+<script src="payments.js?v=7"></script>
 <script>
 // Shared Supabase client — loaded on every page after the Supabase UMD script.
 // Uses the same project as the React app (public anon key, safe to expose client-side; RLS enforces access).
@@ -1622,7 +1622,15 @@ function mapsDirectionsUrl(lat, lng) {
 const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
 function baseTiles() {
   const path = isDarkTheme() ? 'dark_all' : 'rastertiles/voyager';
-  return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' });
+  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' });
+  // If CARTO's tile server errors out ("API not found", blocked, rate-limited), quietly swap to plain OpenStreetMap tiles.
+  let swapped = false;
+  carto.on('tileerror', () => {
+    if (swapped || !carto._map) return; swapped = true;
+    const map = carto._map; map.removeLayer(carto);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }).addTo(map);
+  });
+  return carto;
 }
 function routeColors() {
   return isDarkTheme()
@@ -1668,17 +1676,25 @@ function closeDeliveryMap() {
 // or self-host OSRM, since the public one rate-limits and gives no uptime
 // guarantee. pickup/dropoff are [lat, lng]; OSRM wants lng,lat.
 async function fetchRoute(from, to) {
-  const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('routing request failed');
-  const data = await res.json();
-  const route = data.routes?.[0];
-  if (!route) throw new Error('no route found');
-  return {
-    latlngs: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
-    durationSec: route.duration,
-    distanceM: route.distance,
-  };
+  // Two public routers, tried in order; if both fail the caller draws a straight dashed line.
+  const coords = `${from[1]},${from[0]};${to[1]},${to[0]}`;
+  const urls = [
+    `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`,
+    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coords}?overview=full&geometries=geojson`,
+  ];
+  let lastErr;
+  for (const url of urls) {
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+      const res = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
+      if (!res.ok) throw new Error('routing request failed');
+      const data = await res.json();
+      const route = data.routes && data.routes[0];
+      if (!route) throw new Error('no route found');
+      return { latlngs: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]), durationSec: route.duration, distanceM: route.distance };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('routing failed');
 }
 
 function fmtEta(durationSec, distanceM) {
@@ -2095,9 +2111,9 @@ function checkPrice() {
   if (!n) { m.textContent = 'Enter the amount you will pay the runner.'; m.classList.add('err'); return false; }
   if (n < MIN_PRICE) { m.textContent = `Minimum price is ${window.CP.fmtNaira(MIN_PRICE)}.`; m.classList.add('err'); return false; }
   if (n > MAX_PRICE) { m.textContent = `Maximum price is ${window.CP.fmtNaira(MAX_PRICE)}.`; m.classList.add('err'); return false; }
-  const runnerGets = n - Math.round(n * 0.05);
-  if (n < suggestedFee) { m.textContent = `Below the suggested ${window.CP.fmtNaira(suggestedFee)} \u2014 runners may take longer to accept. Runner earns ${window.CP.fmtNaira(runnerGets)} after the 5% fee.`; m.classList.add('warn'); }
-  else m.textContent = `Runner earns ${window.CP.fmtNaira(runnerGets)} after the 5% Camplugie fee.`;
+  const runnerGets = n;
+  if (n < suggestedFee) { m.textContent = `Below the suggested ${window.CP.fmtNaira(suggestedFee)} \u2014 runners may take longer to accept. Runner earns ${window.CP.fmtNaira(runnerGets)}.`; m.classList.add('warn'); }
+  else m.textContent = `Runner earns ${window.CP.fmtNaira(runnerGets)} — no Camplugie fee.`;
   return true;
 }
 function paintFee(km, source) {
@@ -2296,7 +2312,7 @@ async function loadActiveOrder(userId) {
     let { data: escrow } = await window.sb.from('escrow_orders').select('*').eq('swift_order_id', data.id).maybeSingle();
     if (!escrow) {
       const amount_kobo = window.CPPay.nairaToKobo(data.fee || 0);
-      const { commission, payout } = { commission: Math.round(amount_kobo * 0.05), payout: amount_kobo - Math.round(amount_kobo * 0.05) };
+      const { commission, payout } = { commission: 0, payout: amount_kobo };
       const { data: created } = await window.sb.from('escrow_orders').insert({
         kind: 'swift', swift_order_id: data.id, buyer_id: userId, seller_id: data.runner_id,
         amount_kobo, commission_kobo: commission, payout_kobo: payout,
@@ -2467,7 +2483,7 @@ async function confirmPickup(data, runner, entered) {
 async function confirmDelivery(data, runner, entered) {
   if (String(entered) !== String(data.delivery_pin)) { alert('Wrong delivery PIN.'); return false; }
   await window.sb.from('swift_orders').update({ status: 'delivered', updated_at: new Date().toISOString() }).eq('id', data.id);
-  // Correct PIN = proof of delivery -> auto-release escrow to the runner (minus 5% commission), no buyer tap needed.
+  // Correct PIN = proof of delivery -> auto-release escrow to the runner (no commission), no buyer tap needed.
   const { data: escrow } = await window.sb.from('escrow_orders').select('*').eq('swift_order_id', data.id).maybeSingle();
   if (escrow && escrow.status === 'paid_escrow') {
     try { await window.CPPay.swiftAutoRelease(escrow.id, entered); }
@@ -2590,7 +2606,7 @@ async function loadIncomingOrders(runner) {
   list.innerHTML = data.map(o => `
     <div class="order-req-card" data-id="${o.id}">
       <div class="order-req-top"><span>${o.pickup_place || 'Pickup on campus'}</span><span>${o.fee ? window.CP.fmtNaira(o.fee) : ''}</span></div>
-      ${o.fee ? `<div class="order-req-sub" style="color:var(--money);font-weight:700">Price set by requester \u00B7 you earn ${window.CP.fmtNaira(o.fee - Math.round(o.fee * 0.05))}</div>` : ''}
+      ${o.fee ? `<div class="order-req-sub" style="color:var(--money);font-weight:700">Price set by requester \u00B7 you earn ${window.CP.fmtNaira(o.fee)}</div>` : ''}
       <div class="order-req-sub">${CP.esc(o.note || o.errand_type || 'Delivery request')} · ${window.CP.timeAgo(o.created_at)}</div>
       <div class="order-req-actions">
         <button class="btn btn-primary accept-order-btn">Accept</button>

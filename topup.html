@@ -223,7 +223,7 @@
       <div class="tu-hero"><i id="pyNet"></i><div><b id="pyTitle"></b><span id="pySub"></span></div></div>
       <div class="tu-row"><span>Network</span><b id="pyNetName"></b></div>
       <div class="tu-row"><span>Recipient</span><b id="pyPhone"></b></div>
-      <div class="tu-row"><span>Fee</span><b>₦0</b></div>
+      <div class="tu-row"><span>Fee</span><b id="pyFee">₦0</b></div>
       <div class="tu-row total"><span>Total</span><b id="pyTotal"></b></div>
     </div>
 
@@ -237,9 +237,13 @@
         <button type="button" class="same" id="sameBtn">Use the recipient’s number</button>
       </div>
       <div class="tu-label">Pay with</div>
-      <button class="tu-pay on" type="button" id="guestPay">
+      <button class="tu-pay on" type="button" id="gCard">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
-        <span><b>Card / bank transfer</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
+        <span><b>Debit card</b><small id="gCardHint">Pay securely with Paystack</small></span><span class="rd"></span>
+      </button>
+      <button class="tu-pay" type="button" id="gTransfer">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><line x1="9" y1="21" x2="9" y2="14"/><line x1="15" y1="21" x2="15" y2="14"/></svg></span>
+        <span><b>Bank transfer</b><small>No service fee</small></span><span class="rd"></span>
       </button>
       <p class="tu-links">Prefer an account? <a href="auth.html">Log in</a> · <a href="auth.html?view=signup">Sign up</a></p>
     </section>
@@ -272,7 +276,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=6"></script>
+<script src="payments.js?v=7"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -287,7 +291,7 @@ const NETS = {
 };
 const AMOUNTS = [100, 200, 500, 1000, 2000, 5000];
 const CATS = ['Daily', 'Weekly', 'Monthly'];
-const S = { kind: 'airtime', net: null, phone: '', buyer: '', amount: 0, plan: null, cat: 'Daily', plans: {}, step: 'form', user: null, balance: 0, method: 'wallet', busy: false, order: null, guestToken: null };
+const S = { kind: 'airtime', net: null, phone: '', buyer: '', amount: 0, plan: null, cat: 'Daily', plans: {}, step: 'form', user: null, balance: 0, method: 'wallet', busy: false, order: null, guestToken: null, gch: 'card' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const naira = (n) => '₦' + Number(n).toLocaleString('en-NG');
@@ -296,8 +300,9 @@ const cleanPhone = (v) => String(v || '').replace(/\D/g, '');
 const phoneOk = (v) => /^0[789][01]\d{8}$/.test(v);
 const isGuest = () => !S.user;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3400); }
-const AIRTIME_FEE = 10; // must match VTU_FLAT_MARKUP_NAIRA on the server (default 10)
-const total = () => S.kind === 'airtime' ? (S.amount ? (S.amount + AIRTIME_FEE) * 100 : 0) : (S.plan ? S.plan.price_kobo : 0);
+// Airtime is sold at FACE VALUE and there is no service fee for anyone (the only fee in Camplugie is the wallet withdrawal fee).
+const feeNaira = () => 0;
+const total = () => S.kind === 'airtime' ? (S.amount ? (S.amount + feeNaira()) * 100 : 0) : (S.plan ? S.plan.price_kobo : 0);
 const dataTitle = () => `${NETS[S.net].label} Data`;
 
 /* ---------- step 1 ---------- */
@@ -367,15 +372,16 @@ function show(step) {
 }
 function guestReady() { return phoneOk(S.buyer); }
 function openCheckout() {
+  S.step = 'pay';
   const n = NETS[S.net], t = total();
   $('barTitle').textContent = 'Checkout';
   $('pyNet').style.background = n.color; $('pyNet').textContent = n.short;
   $('pyTitle').textContent = S.kind === 'airtime' ? naira(S.amount) + ' Airtime' : dataTitle();
   $('pySub').textContent = S.kind === 'airtime' ? 'Instant top-up' : S.plan.name;
-  $('pyNetName').textContent = n.label; $('pyPhone').textContent = S.phone; $('pyTotal').textContent = koboToNaira(t);
+  $('pyNetName').textContent = n.label; $('pyPhone').textContent = S.phone; $('pyTotal').textContent = koboToNaira(t); $('pyFee').textContent = feeNaira() ? naira(feeNaira()) : '₦0';
   $('guestBox').classList.toggle('hide', !isGuest()); $('userBox').classList.toggle('hide', isGuest());
   $('payNote').textContent = isGuest() ? 'If we can’t deliver, your payment is refunded to your card / bank automatically.' : 'If we can’t deliver, your money goes straight back to your wallet.';
-  if (isGuest()) { S.method = 'card'; $('buyer').value = S.buyer; }
+  if (isGuest()) { S.method = 'card'; $('buyer').value = S.buyer; drawGuestChannel(); }
   else {
     const enough = S.balance >= t; S.method = enough ? 'wallet' : 'card';
     $('walletHint').innerHTML = enough ? `Balance ${koboToNaira(S.balance)}` : `Balance ${koboToNaira(S.balance)} — not enough · <a href="wallet.html">Top up</a>`;
@@ -385,6 +391,15 @@ function openCheckout() {
   $('ctaBtn').disabled = isGuest() ? !guestReady() : false;
   show('pay');
 }
+function drawGuestChannel() {
+  const t = total();
+  $('gCard').classList.toggle('on', S.gch === 'card'); $('gTransfer').classList.toggle('on', S.gch === 'transfer');
+  $('gCardHint').textContent = 'No service fee';
+  $('pyTotal').textContent = koboToNaira(t); $('pyFee').textContent = feeNaira() ? naira(feeNaira()) : '₦0';
+  $('ctaTotal').textContent = koboToNaira(t); if (S.step === 'pay') $('ctaBtn').textContent = `Pay ${koboToNaira(t)}`;
+}
+$('gCard').addEventListener('click', () => { S.gch = 'card'; drawGuestChannel(); });
+$('gTransfer').addEventListener('click', () => { S.gch = 'transfer'; drawGuestChannel(); });
 function drawMethod() { $('payWallet').classList.toggle('on', S.method === 'wallet'); $('payCard').classList.toggle('on', S.method === 'card'); }
 $('payWallet').addEventListener('click', e => { if (e.target.closest('a')) return; if ($('payWallet').disabled) return; S.method = 'wallet'; drawMethod(); });
 $('payCard').addEventListener('click', () => { S.method = 'card'; drawMethod(); });
@@ -438,7 +453,7 @@ async function pay() {
   const base = { phone: S.phone, network: S.net, title, sub: S.kind === 'data' ? S.plan.name : '', guest: isGuest(), buyer: S.buyer };
   try {
     // 1 · the server creates the order and fixes the price (the browser's number is never trusted)
-    const created = await CPPay.vtuCreate({ kind: S.kind, network: S.net, phone: S.phone, amount_naira: S.amount, plan_code: S.plan && S.plan.code, ...(isGuest() ? { buyer_phone: S.buyer } : {}) });
+    const created = await CPPay.vtuCreate({ kind: S.kind, network: S.net, phone: S.phone, amount_naira: S.amount, plan_code: S.plan && S.plan.code, ...(isGuest() ? { buyer_phone: S.buyer, pay_channel: S.gch } : {}) });
     const order = created.order; S.guestToken = created.guest_token || null;
     if (order.amount_kobo !== t) { S.plan = null; S.busy = false; show('form'); toast('The price changed — please choose again'); return; }
     S.order = order;

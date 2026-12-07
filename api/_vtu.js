@@ -4,7 +4,7 @@
 const { adjustWallet, notifySeller, paystack } = require('./_lib');
 const aza = require('./_azabazaar');   // pricing helpers + (legacy) webhook
 const mele = require('./_meledata');   // Mele Data: airtime + data
-const { toMB, sourceForMB } = require('./_catalog');
+const { toMB, smallLaneOK, daysOf } = require('./_catalog');
 
 const naira = (kobo) => '₦' + (kobo / 100).toLocaleString('en-NG');
 const NETNAME = { mtn: 'MTN', airtel: 'Airtel', glo: 'Glo', '9mobile': '9mobile' };
@@ -38,7 +38,7 @@ async function refund(sb, order, reason) {
     throw e;
   }
   if (order.user_id) await notifySeller(sb, { sellerId: order.user_id, type: 'order', title: 'Top-up failed — money refunded',
-    body: `We couldn't deliver ${label(order)} to ${order.phone}.${order.source === 'GIFTING' ? ' Small plan unavailable, try 1GB.' : ''} ${naira(order.amount_kobo)} is back in your wallet.` }).catch(() => {});
+    body: `We couldn't deliver ${label(order)} to ${order.phone}.${order.source === 'GIFTING' ? (order.plan_size === '1GB' ? ' Plan unavailable, try another plan.' : ' Small plan unavailable, try 1GB.') : ''} ${naira(order.amount_kobo)} is back in your wallet.` }).catch(() => {});
 }
 
 async function markSuccess(sb, order, ref, note) {
@@ -64,10 +64,10 @@ async function fulfill(sb, orderId) {
       }
     } else {
       // Routing guard: small data (<1GB) may only ever be bought from the Gifting source, big data (1GB+) only from SME. Never trust a mismatch.
-      const expected = sourceForMB(toMB(order.plan_size));
-      if (order.source && order.plan_size && order.source !== expected) {
-        console.error(`[vtu] ROUTING MISMATCH order=${order.id} size=${order.plan_size} source=${order.source} expected=${expected} — not sent`);
-        return refund(sb, order, `Routing check failed (${order.plan_size} must use ${expected})`);
+      const mbSize = toMB(order.plan_size), allowedSmall = smallLaneOK(mbSize, daysOf(order.plan_validity || ''));
+      if (order.source && order.plan_size && ((order.source === 'GIFTING') !== allowedSmall)) {
+        console.error(`[vtu] ROUTING MISMATCH order=${order.id} size=${order.plan_size} source=${order.source} — not sent`);
+        return refund(sb, order, `Routing check failed (${order.plan_size} sent to the wrong lane)`);
       }
       ({ out, source, reference } = await mele.buyDataWithFallback(order));
     }
@@ -78,11 +78,11 @@ async function fulfill(sb, orderId) {
   }
   const patch = { provider: 'meledata', updated_at: new Date().toISOString() };
   if (source) patch.source_used = source;               // SME, CG or GIFTING — admin only, customers never see it
-  if (order.kind === 'data') console.log(`[vtu] order=${order.id} ${order.network} ${order.plan_size || order.plan_name} source=${order.source || 'legacy'} delivered_by=${source || 'none'} outcome=${out.outcome}`);
+  if (order.kind === 'data') console.log(`[vtu] order=${order.id} ${order.network} ${order.plan_size || order.plan_name} source=${order.source || 'legacy'} type=${order.provider_type || '-'} delivered_by=${source || 'none'} outcome=${out.outcome}`);
   if (out.ref) patch.provider_ref = out.ref;
   await sb.from('vtu_orders').update(patch).eq('id', order.id);
   if (out.outcome === 'success') return markSuccess(sb, order, out.ref, out.note);
-  if (out.outcome === 'failed') return refund(sb, order, order.source === 'GIFTING' ? `Small plan unavailable, try 1GB${out.note ? ' (' + out.note + ')' : ''}` : out.note);
+  if (out.outcome === 'failed') return refund(sb, order, order.source === 'GIFTING' ? `${order.plan_size === '1GB' ? 'Plan unavailable, try another plan' : 'Small plan unavailable, try 1GB'}${out.note ? ' (' + out.note + ')' : ''}` : out.note);
   await sb.from('vtu_orders').update({ provider_note: out.note || 'Waiting for provider', updated_at: new Date().toISOString() }).eq('id', order.id);
 }
 

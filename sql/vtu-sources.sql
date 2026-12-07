@@ -10,3 +10,4 @@ alter table public.vtu_orders add column if not exists plan_code_gift     text; 
 do $$ begin
   alter table public.vtu_orders add constraint vtu_orders_source_chk check (source is null or source in ('SME','GIFTING'));
 exception when duplicate_object then null; end $$;
+alter table public.vtu_orders add column if not exists provider_type text;   -- the provider's own category for the plan that was bought (for small data it can be any category)

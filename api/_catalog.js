@@ -1,8 +1,9 @@
 // The ONLY data plans Camplugie sells. Anything the provider offers that is not in this list is hidden.
 // TWO SOURCES (customers never see these words):
 //   BIG data  (1GB and up)  → SME (CG as the in-source backup)  — fixed prices in PRICES below, unchanged.
-//   SMALL data (under 1GB)  → GIFTING / DIRECT plans            — sizes in SMALL below, price = provider price + a small markup.
-// A plan is never bought from the other source: small data is never bought through SME, big data never through Gifting.
+//   SMALL data (under 1GB, plus a 1-day 1GB) → the cheapest suitable plan from ANY provider category (Gifting, Direct, Awoof, Corporate, regular…)
+//                                               — sizes in SMALL below, sold AT the provider's cost price (no markup unless GIFTING_MARKUP_NAIRA is set).
+// Each plan is bought from the ONE plan chosen when the catalog is built; there is no fallback to a different plan, and big data is never bought through the small lane.
 // Customers never see SME / CG / Corporate / Gifting / DataShare — those are only backend delivery types.
 // Row format: [size, validity, cost ₦, sell ₦]   validity: D = Daily (1 Day) · W = Weekly (7 Days) · M = Monthly (30 Days)
 // The SELL price is fixed here (it is what the customer pays). COST is what Mele Data charges us (kept for admin/profit logs).
@@ -56,16 +57,20 @@ const typeRank = (t) => {
 
 // ---- SMALL data (Gifting source) ------------------------------------------------------------------------
 const SMALL = {
-  mtn:      ['75MB', '110MB', '200MB', '230MB', '500MB'],
-  airtel:   ['75MB', '100MB', '200MB', '300MB', '500MB'],
-  glo:      ['200MB', '500MB'],
-  '9mobile':['300MB', '500MB'],
+  mtn:      ['75MB', '100MB', '110MB', '200MB', '230MB', '500MB'],
+  airtel:   ['75MB', '100MB', '200MB', '230MB', '300MB', '500MB'],
+  glo:      ['100MB', '200MB', '230MB', '500MB'],
+  '9mobile':['100MB', '230MB', '300MB', '500MB'],
 };
+// Also sold from the small lane on every network: 1GB that lasts 1 day (picked from non-SME categories — the SME 1GB Daily row stays as it is).
+const SMALL_1GB_DAILY = true;
 const SMALL_MAX_DAYS = 7;                                   // small plans are short-lived (1–7 days)
-const BIG_FROM_MB = 1000;                                   // 1GB and up → SME, below → Gifting
+const BIG_FROM_MB = 1000;                                   // 1GB and up → SME, below → small lane
 const sourceForMB = (mb) => (mb > 0 && mb < BIG_FROM_MB ? 'GIFTING' : 'SME');
-// markup on top of the provider's price for small plans: ₦10–₦30 (env GIFTING_MARKUP_NAIRA, default ₦20)
-const giftMarkupKobo = () => { const n = Number(process.env.GIFTING_MARKUP_NAIRA); return Math.round((Number.isFinite(n) ? Math.min(30, Math.max(10, n)) : 20) * 100); };
+// Is a plan of this size/validity allowed in the small lane? (under 1GB, or exactly 1GB for 1 day)
+const smallLaneOK = (mb, days) => mb > 0 && (mb < BIG_FROM_MB || (mb === BIG_FROM_MB && days === 1));
+// small plans sell AT the provider's cost price. Optional markup in ₦ (0–30) via GIFTING_MARKUP_NAIRA.
+const giftMarkupKobo = () => { const n = Number(process.env.GIFTING_MARKUP_NAIRA); return Math.round((Number.isFinite(n) ? Math.min(30, Math.max(0, n)) : 0) * 100); };
 const daysOf = (t) => {
   const s = String(t).toLowerCase();
   let m = s.match(/(\d+)\s*days?\b|\b(\d+)d\b/); if (m) return Number(m[1] || m[2]);
@@ -77,14 +82,16 @@ const daysOf = (t) => {
   return null;
 };
 const dayLabel = (d) => `${d} ${d === 1 ? 'Day' : 'Days'}`;
-// Is this provider plan a Gifting / Direct plan? SME is never accepted. Glo's "CG" counts as its gifting type.
-const isGiftType = (t, network) => {
+// Which provider plans may be sold as small data? ALL categories (Gifting, Direct, Awoof, Corporate/CG, regular, SME…) except special-purpose
+// bundles that only work for one app or time of day, and data-share plans. SME is only a candidate for sizes under 1GB
+// (set SMALL_ALLOW_SME=off to leave SME out of the small lane altogether).
+const isSmallType = (t, { allowSme = true } = {}) => {
   const s = String(t).toLowerCase();
-  if (/\bsme\b|sme2|sme\+/.test(s)) return false;
-  if (/\bcorp(orate)?\s*gift\b|\bcg\b|corporate/.test(s)) return network === 'glo';
-  if (/awoof|coupon|social|night|video|router|\bxtra|always\s*on|data\s*share|datashare|\bdg\b|\bhot\b/.test(s)) return false;
-  return /\bgift(ing|ed)?\b|\bdirect\b/.test(s);
+  if (/social|whatsapp|facebook|instagram|tiktok|youtube|netflix|video|night|router|\bxtra|always\s*on|data\s*share|datashare|coupon|\bdg\b|\bhot\b|\bmifi\b|\bsim\s*swap/.test(s)) return false;
+  if (!allowSme && /\bsme\b|sme2|sme\+/.test(s)) return false;
+  return true;
 };
+const isSmeType = (t) => /\bsme\b|sme2|sme\+/.test(String(t).toLowerCase());
 
 // providerPlans: [{ code, name, type, cost_kobo, available }]  →  the plans we show for `network`, smallest → biggest within each tab.
 // For every plan in our price table we find the provider's SME plan and its CG/Corporate plan (same size + validity).
@@ -110,27 +117,35 @@ function buildCatalog(network, providerPlans) {
     });
   }
 
-  // SMALL data: Gifting/Direct plans only (never SME), validity 1–7 days, price = provider price + markup.
-  for (const size of SMALL[network] || []) {
-    const mb = toMB(size);
+  // SMALL data: cheapest suitable plan from any category, validity 1–7 days (1GB: exactly 1 day), sold at cost.
+  const wants = (SMALL[network] || []).map((size) => ({ size, mb: toMB(size), maxDays: SMALL_MAX_DAYS, only1: false }));
+  if (SMALL_1GB_DAILY) wants.push({ size: '1GB', mb: 1000, maxDays: 1, only1: true });
+  const allowSme = String(process.env.SMALL_ALLOW_SME || '').toLowerCase() !== 'off';
+  for (const w of wants) {
     const hits = providerPlans.filter((p) => p.available !== false && p.cost_kobo > 0).map((p) => {
       const text = p.search || `${p.name} ${p.type || ''}`;
-      return { p, mb: sizeOf(p.name) || sizeOf(text), days: daysOf(text), gift: isGiftType(text, network) };
-    }).filter((c) => c.gift && c.days && c.days <= SMALL_MAX_DAYS && c.mb && Math.abs(c.mb - mb) / mb <= 0.025);
-    if (!hits.length) { unavailable.push(`${size} small`); continue; }
+      return { p, text, mb: sizeOf(p.name) || sizeOf(text), days: daysOf(text) };
+    }).filter((c) => c.days && c.days <= w.maxDays && (!w.only1 || c.days === 1) && c.mb && Math.abs(c.mb - w.mb) / w.mb <= 0.025
+        && isSmallType(c.text, { allowSme: allowSme && !w.only1 }));     // the 1GB-daily row never comes from SME (SME 1GB Daily is already sold as is)
+    if (!hits.length) { unavailable.push(`${w.size} small`); continue; }
     const byDays = {};
     for (const c of hits) if (!byDays[c.days] || c.p.cost_kobo < byDays[c.days].p.cost_kobo) byDays[c.days] = c;     // cheapest per validity
     for (const c of Object.values(byDays)) {
       out.push({
-        key: `${network}-${size}-d${c.days}`, size, mb, category: 'Daily', validity: dayLabel(c.days), name: `${size} - ${dayLabel(c.days)}`,
+        key: `${network}-${w.size}-d${c.days}`, size: w.size, mb: w.mb, category: 'Daily', validity: dayLabel(c.days), name: `${w.size} - ${dayLabel(c.days)}`,
         code_sme: null, code_cg: null, code_gift: c.p.code,
         cost_kobo: c.p.cost_kobo, sell_kobo: Math.ceil((c.p.cost_kobo + giftMarkupKobo()) / 100) * 100,
-        source: 'GIFTING', provider_name: 'meledata', days: c.days,
+        source: 'GIFTING', provider_name: 'meledata', provider_type: c.p.type || null, days: c.days,
       });
     }
+  }
+  // Same size + validity offered twice (1GB / 1 Day): show only the cheaper one.
+  for (const g of out.filter((x) => x.source === 'GIFTING' && x.mb === 1000)) {
+    const i = out.findIndex((x) => x.source === 'SME' && x.mb === 1000 && x.days === g.days);
+    if (i >= 0) { if (g.sell_kobo < out[i].sell_kobo) out.splice(i, 1); else out.splice(out.indexOf(g), 1); }
   }
   const order = { Daily: 0, Weekly: 1, Monthly: 2 };
   out.sort((a, b) => order[a.category] - order[b.category] || a.mb - b.mb || (a.days || 0) - (b.days || 0));
   return { plans: out, unavailable };
 }
-module.exports = { PRICES, SMALL, CATALOG, NETWORK_TITLE, VALIDITY, buildCatalog, toMB, sourceForMB, isGiftType, daysOf };
+module.exports = { PRICES, SMALL, CATALOG, NETWORK_TITLE, VALIDITY, buildCatalog, toMB, sourceForMB, smallLaneOK, isSmallType, isSmeType, daysOf };

@@ -81,13 +81,13 @@ module.exports = async (req, res) => {
         const { plans } = buildCatalog(network, await mele.getDataPlans(network));
         const plan = plans.find((p) => p.key === String(body.plan_code));
         if (!plan) {
-          const wantedMB = toMB(String(body.plan_code || '').split('-')[1]);
-          return res.status(400).json({ error: sourceForMB(wantedMB) === 'GIFTING' ? 'Small plan unavailable, try 1GB' : 'That data plan is no longer available — please pick another' });
+          const k = String(body.plan_code || ''), isSmall = sourceForMB(toMB(k.split('-')[1])) === 'GIFTING' || /-d\d+$/.test(k);
+          return res.status(400).json({ error: isSmall ? (/^[a-z0-9]+-1GB-/i.test(k) ? 'Plan unavailable, try another plan' : 'Small plan unavailable, try 1GB') : 'That data plan is no longer available — please pick another' });
         }
         const code = plan.source === 'GIFTING' ? plan.code_gift : (plan.code_sme || plan.code_cg);
         // Every plan carries its source: 'GIFTING' (small) or 'SME' (big). The purchase step only uses the codes of that source.
         row = { ...row, plan_code: code, plan_code_sme: plan.code_sme || null, plan_code_cg: plan.code_cg || null, plan_code_gift: plan.code_gift || null,
-          plan_id: plan.key, plan_size: plan.size, plan_validity: plan.validity, source: plan.source, provider_plan_code: code,
+          plan_id: plan.key, plan_size: plan.size, plan_validity: plan.validity, source: plan.source, provider_type: plan.provider_type || null, provider_plan_code: code,
           plan_name: plan.name, face_kobo: plan.sell_kobo, service_fee_kobo: 0, pay_channel: channel, cost_kobo: plan.cost_kobo, amount_kobo: plan.sell_kobo, provider: plan.provider_name || 'meledata' };
       }
       const { data, error } = await sb.from('vtu_orders').insert(row).select('*').single();

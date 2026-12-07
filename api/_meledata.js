@@ -81,7 +81,7 @@ async function getDataPlans(networkKey) {
   }
   const plans = list.map((p) => {
     const size = String(first(p, ['data_size', 'size', 'bundle', 'volume', 'data', 'databundle']));
-    const validity = String(first(p, ['validity', 'duration', 'expiry', 'days']));
+    let validity = String(first(p, ['validity', 'duration', 'expiry', 'days'])); if (/^\d+$/.test(validity.trim())) validity += ' days';   // bare "7" means 7 days
     const base = String(first(p, ['plan_name', 'name', 'title', 'plan', 'description', 'data_plan']));
     const type = String(first(p, ['plan_type', 'type', 'category']));
     const name = (base || [size, type].filter(Boolean).join(' ')).trim();
@@ -124,13 +124,21 @@ function interpret({ httpStatus, data }) {
   return { outcome: 'uncertain', ref, note: note || `Unclear response (HTTP ${httpStatus})` };
 }
 
-// DATA with automatic source fallback: SME first; if SME definitively fails (disabled / out of stock / rejected),
-// the same size + validity is bought from CG/Corporate. Charging the customer is unchanged. Returns which source delivered.
-// order: { id, phone, network, plan_code_sme, plan_code_cg }
+// DATA — each order is bought from exactly ONE source and never crosses over:
+//   order.source === 'GIFTING' (small data, under 1GB): only the Gifting plan. If it fails, it fails — we never try SME.
+//   order.source === 'SME'     (big data, 1GB and up) : SME first; if SME definitively fails, the same size + validity from CG/Corporate (still not Gifting).
+//   order.source empty (orders created before the two-source update): old behaviour — SME then CG.
+// order: { id, phone, network, source, plan_code_sme, plan_code_cg, plan_code_gift }
+// Returns which source delivered ('GIFTING' | 'SME' | 'CG') so it can be logged on the order.
 async function buyDataWithFallback(order) {
   const tries = [];
-  if (order.plan_code_sme) tries.push({ source: 'SME', code: order.plan_code_sme, ref: order.id });
-  if (order.plan_code_cg) tries.push({ source: 'CG', code: order.plan_code_cg, ref: tries.length ? `${order.id}-cg` : order.id });
+  if (order.source === 'GIFTING') {
+    if (order.plan_code_gift) tries.push({ source: 'GIFTING', code: order.plan_code_gift, ref: order.id });
+  } else {
+    if (order.plan_code_sme) tries.push({ source: 'SME', code: order.plan_code_sme, ref: order.id });
+    // CG/Corporate is the backup INSIDE big data. Set BIG_DATA_CG_FALLBACK=off in Vercel to use it only when a plan has no SME version at all.
+    if (order.plan_code_cg && (!tries.length || process.env.BIG_DATA_CG_FALLBACK !== 'off')) tries.push({ source: 'CG', code: order.plan_code_cg, ref: tries.length ? `${order.id}-cg` : order.id });
+  }
   if (!tries.length) return { out: { outcome: 'failed', ref: '', note: 'No plan available' }, source: null, reference: order.id };
   let last = null;
   for (const t of tries) {
@@ -143,9 +151,9 @@ async function buyDataWithFallback(order) {
       try { out = interpret(await transactionStatus({ reference: t.ref })); } catch (_) { break; }
     }
     last = { out, source: t.source, reference: t.ref };
-    if (out.outcome !== 'failed') return last;       // success / pending / uncertain → never try the other source (could double-deliver)
+    if (out.outcome !== 'failed') return last;       // success / pending / uncertain → never try another plan (could double-deliver)
   }
-  return last;                                       // both sources failed definitively
+  return last;                                       // every allowed plan of this source failed definitively
 }
 
 module.exports = { NETWORKS, discountFor, getDataPlans, buyDataWithFallback, buyAirtime, transactionStatus, interpret };

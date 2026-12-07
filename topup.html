@@ -366,7 +366,7 @@ function drawPlans() {
   if (!list.length) return msg('soft', '📭', st.notice || 'No plans are available for this network right now.', true);
   const names = CATS.filter(c => list.some(p => p.category === c));
   if (!names.includes(S.cat)) S.cat = names[0];
-  cats.innerHTML = names.map(c => `<button class="tu-cat ${S.cat === c ? 'on' : ''}" data-cat="${c}" type="button">${c}</button>`).join('');
+  cats.innerHTML = names.map(c => `<button class="tu-cat ${S.cat === c ? 'on' : ''}" data-cat="${c}" type="button">${c === 'Daily' ? 'Small / Daily' : c}</button>`).join('');
   const shown = list.filter(p => p.category === S.cat);
   $('planCount').textContent = `${shown.length} plan${shown.length === 1 ? '' : 's'}`;
   box.innerHTML = shown.map(p =>
@@ -455,7 +455,7 @@ const ICON = {
 const svgRing = (k, w) => `<div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></div>`;
 const RES = {
   ok:   (o) => `<div class="tu-res ok">${svgRing('ok', 3)}<h2>Order Successful</h2><div class="amt">${koboToNaira(o.amount_kobo)}</div><p>${esc(o.title)} has been sent to <b>${esc(o.phone)}</b>.</p></div>`,
-  bad:  (o) => `<div class="tu-res bad">${svgRing('bad', 3)}<h2>Couldn’t deliver</h2><p>We weren’t able to send ${esc(o.title)} to ${esc(o.phone)}. ${o.guest ? 'Your payment of <b>' + koboToNaira(o.amount_kobo) + '</b> is being refunded to your card / bank — it can take a few business days to show.' : '<b>' + koboToNaira(o.amount_kobo) + '</b> is back in your wallet.'}</p></div>`,
+  bad:  (o) => `<div class="tu-res bad">${svgRing('bad', 3)}<h2>Couldn’t deliver</h2><p>${o.small ? 'Small plan unavailable, try 1GB. ' : ''}We weren’t able to send ${esc(o.title)} to ${esc(o.phone)}. ${o.guest ? 'Your payment of <b>' + koboToNaira(o.amount_kobo) + '</b> is being refunded to your card / bank — it can take a few business days to show.' : '<b>' + koboToNaira(o.amount_kobo) + '</b> is back in your wallet.'}</p></div>`,
   wait: (o) => `<div class="tu-res wait">${svgRing('wait', 2.6)}<h2>Still processing</h2><p>${esc(o.title)} for ${esc(o.phone)} is taking longer than usual. ${o.guest ? 'Keep your Transaction ID below. If it can’t be delivered you’ll be refunded.' : 'We’ll notify you — if it fails you’re refunded automatically.'}</p></div>`,
   busy: ()  => `<div class="tu-res wait"><div class="ring" style="background:none;box-shadow:none"><div class="tu-spin"></div></div><h2>Sending…</h2><p>Please keep this screen open for a moment.</p></div>`,
 };
@@ -492,7 +492,7 @@ async function pay() {
   S.busy = true; $('ctaBtn').disabled = true;
   const t = total();
   const title = S.kind === 'airtime' ? naira(S.amount) + ' Airtime' : dataTitle();
-  const base = { phone: S.phone, network: S.net, title, sub: S.kind === 'data' ? S.plan.name : '', guest: isGuest(), buyer: S.buyer };
+  const base = { phone: S.phone, network: S.net, title, sub: S.kind === 'data' ? S.plan.name : '', guest: isGuest(), buyer: S.buyer, small: S.kind === 'data' && !!S.plan.small };
   try {
     // 1 · the server creates the order and fixes the price (the browser's number is never trusted)
     const created = await CPPay.vtuCreate({ kind: S.kind, network: S.net, phone: S.phone, amount_naira: S.amount, plan_code: S.plan && S.plan.code, ...(isGuest() ? { buyer_phone: S.buyer, pay_channel: S.gch } : {}) });

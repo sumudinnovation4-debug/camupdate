@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib');
 const aza = require('../_azabazaar');      // pricing (sellPriceKobo) + network list
 const mele = require('../_meledata');      // Mele Data: plan list (ids) — purchases happen in _vtu.js
-const { buildCatalog, NETWORK_TITLE } = require('../_catalog');
+const { buildCatalog, NETWORK_TITLE, toMB, sourceForMB } = require('../_catalog');
 const np = require('../_netprefix');        // phone cleaning + network detection from the number's prefix
 const { fulfill } = require('../_vtu');
 
@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
       // Only clean names + fixed sell price go to the browser. Provider ids and SME/CG types never leave the server.
       return res.status(200).json({
         title: NETWORK_TITLE[body.network],
-        plans: plans.map((p) => ({ code: p.key, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: p.sell_kobo })),
+        plans: plans.map((p) => ({ code: p.key, size: p.size, name: p.name, validity: p.validity, category: p.category, price_kobo: p.sell_kobo, small: p.source === 'GIFTING' })),   // 'small' is only a flag for the page's wording — the source name never leaves the server
         unavailable,        // sizes in our price list that Mele doesn't currently offer (hidden from customers)
       });
     }
@@ -80,8 +80,15 @@ module.exports = async (req, res) => {
       } else {
         const { plans } = buildCatalog(network, await mele.getDataPlans(network));
         const plan = plans.find((p) => p.key === String(body.plan_code));
-        if (!plan) return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
-        row = { ...row, plan_code: plan.code_sme || plan.code_cg, plan_code_sme: plan.code_sme, plan_code_cg: plan.code_cg, plan_name: plan.name, face_kobo: plan.sell_kobo, service_fee_kobo: 0, pay_channel: channel, cost_kobo: plan.cost_kobo, amount_kobo: plan.sell_kobo, provider: 'meledata' };
+        if (!plan) {
+          const wantedMB = toMB(String(body.plan_code || '').split('-')[1]);
+          return res.status(400).json({ error: sourceForMB(wantedMB) === 'GIFTING' ? 'Small plan unavailable, try 1GB' : 'That data plan is no longer available — please pick another' });
+        }
+        const code = plan.source === 'GIFTING' ? plan.code_gift : (plan.code_sme || plan.code_cg);
+        // Every plan carries its source: 'GIFTING' (small) or 'SME' (big). The purchase step only uses the codes of that source.
+        row = { ...row, plan_code: code, plan_code_sme: plan.code_sme || null, plan_code_cg: plan.code_cg || null, plan_code_gift: plan.code_gift || null,
+          plan_id: plan.key, plan_size: plan.size, plan_validity: plan.validity, source: plan.source, provider_plan_code: code,
+          plan_name: plan.name, face_kobo: plan.sell_kobo, service_fee_kobo: 0, pay_channel: channel, cost_kobo: plan.cost_kobo, amount_kobo: plan.sell_kobo, provider: plan.provider_name || 'meledata' };
       }
       const { data, error } = await sb.from('vtu_orders').insert(row).select('*').single();
       if (error) return res.status(500).json({ error: `Could not start order: ${error.message}` });

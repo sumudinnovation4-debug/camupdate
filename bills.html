@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="theme.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camplugie — Bills</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* ===== Camplugie Airtime & Data — premium layer (same theme tokens: --brand purple, --accent amber) ===== */
+.tu-bar { position: sticky; top: 0; z-index: 20; display:flex; align-items:center; gap:10px; padding: calc(var(--safe-top) + 10px) 12px 10px; background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
+.tu-bar h1 { flex:1; margin:0; font-size:18px; font-weight:800; letter-spacing:-.01em; }
+.tu-wallet { display:flex; align-items:center; gap:6px; padding:8px 12px; border-radius:999px; background: var(--brand-soft); color: var(--brand-dark); font-size:12.5px; font-weight:800; text-decoration:none; }
+:root[data-theme="dark"] .tu-wallet { color: var(--brand); }
+.tu-auth { display:flex; gap:6px; }
+.tu-auth a { font-size:12.5px; font-weight:800; text-decoration:none; padding:8px 12px; border-radius:999px; color: var(--brand-dark); background: var(--brand-soft); }
+.tu-auth a.solid { background: var(--brand); color:#fff; }
+:root[data-theme="dark"] .tu-auth a:not(.solid) { color: var(--brand); }
+.tu-wrap { padding: 14px 14px calc(124px + var(--safe-bottom)); }
+
+/* hero */
+.tu-hero-card { position:relative; overflow:hidden; border-radius:26px; padding:20px 18px 18px; color:#fff; background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%); box-shadow: 0 16px 34px -14px rgba(91,33,182,.55); }
+.tu-hero-card::before { content:''; position:absolute; right:-40px; top:-50px; width:170px; height:170px; border-radius:50%; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 68%); }
+.tu-hero-card::after { content:''; position:absolute; left:-30px; bottom:-60px; width:150px; height:150px; border-radius:50%; background: radial-gradient(circle, rgba(251,191,36,.28), transparent 70%); }
+.tu-hero-card > * { position:relative; z-index:1; }
+.tu-hero-card h2 { position:relative; margin:0; font-size:22px; font-weight:900; letter-spacing:-.02em; }
+.tu-hero-card p { position:relative; margin:4px 0 16px; font-size:13px; font-weight:600; opacity:.86; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.tu-hero-card p i { font-style:normal; display:inline-flex; align-items:center; gap:5px; background: rgba(255,255,255,.16); padding:4px 9px; border-radius:999px; font-size:11.5px; font-weight:800; }
+.tu-seg { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:18px; background: rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.18); }
+.tu-seg button { border:0; background:transparent; color: rgba(255,255,255,.88); font:inherit; font-weight:800; font-size:14px; padding:11px; border-radius:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px; transition:.2s; }
+.tu-seg button svg { width:17px; height:17px; }
+.tu-seg button.on { background:#fff; color: var(--brand-dark); box-shadow: 0 6px 16px -6px rgba(0,0,0,.35); }
+
+.tu-label { font-size:12.5px; font-weight:800; color: var(--text2); margin: 22px 3px 10px; display:flex; justify-content:space-between; align-items:baseline; letter-spacing:.01em; }
+.tu-label small { font-weight:700; color: var(--text3); }
+.tu-nets { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
+.tu-net { position:relative; border:1.5px solid var(--border); background: var(--surface); border-radius:20px; padding:13px 4px 11px; display:flex; flex-direction:column; align-items:center; gap:8px; font:inherit; color: var(--text); font-size:12px; font-weight:800; cursor:pointer; transition:.18s; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+.tu-net i { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:13px; color:#fff; box-shadow: 0 6px 14px -6px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.28); }
+.tu-net { cursor:default; } .tu-net.dim { opacity:.35; filter:grayscale(.6); }
+.tu-net.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); transform: translateY(-1px); }
+.tu-net.on::after { content:'✓'; position:absolute; top:-6px; right:-4px; width:20px; height:20px; border-radius:50%; background: var(--accent); color: var(--on-accent); font-size:11px; font-weight:900; display:grid; place-items:center; border:2px solid var(--surface); }
+.tu-field { display:flex; align-items:center; gap:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:18px; padding:0 15px; box-shadow: 0 8px 22px -16px rgba(91,33,182,.5); transition:.15s; }
+.tu-field:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.tu-field svg { width:19px; height:19px; color: var(--brand); flex-shrink:0; }
+.tu-field input { flex:1; min-width:0; border:0; outline:0; background:transparent; color: var(--text); font:inherit; font-size:18px; font-weight:800; padding:16px 0; letter-spacing:.03em; }
+.tu-field input::placeholder { color: var(--text3); font-weight:500; letter-spacing:0; font-size:16px; }
+.tu-field .pre { font-weight:900; color: var(--text3); font-size:18px; }
+.tu-detect { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; flex-shrink:0; }
+.tu-detect i { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:10.5px; color:#fff; }
+.tu-detect.bad { color: var(--danger); }
+.tu-field.bad { border-color: var(--danger); } .tu-field.good { border-color: var(--money); }
+.tu-hint { color: var(--text3); font-size:12px; font-weight:700; margin:7px 5px 0; }
+.tu-err { color: var(--danger); font-size:12px; font-weight:700; margin:7px 5px 0; min-height:0; }
+.tu-chips { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+.tu-chip { border:1.5px solid var(--border); background: var(--surface); border-radius:16px; padding:14px 4px; font:inherit; font-size:15.5px; font-weight:900; color: var(--text); cursor:pointer; transition:.15s; }
+.tu-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* data plans */
+.tu-title-row { display:flex; align-items:center; justify-content:space-between; margin: 22px 3px 10px; }
+.tu-title-row b { font-size:16px; font-weight:900; letter-spacing:-.01em; }
+.tu-title-row small { font-size:12px; font-weight:700; color: var(--text3); }
+.tu-cats { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; padding:4px; border-radius:16px; background: var(--surface2); }
+.tu-cat { border:0; background:transparent; color: var(--text2); border-radius:12px; padding:10px 6px; font:inherit; font-size:13.5px; font-weight:800; cursor:pointer; transition:.18s; }
+.tu-cat.on { background: var(--surface); color: var(--brand-dark); box-shadow: 0 4px 12px -6px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .tu-cat.on { color: var(--brand); }
+.tu-cats:empty { display:none; }
+.tu-plans { display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:13px; }
+.tu-plan { text-align:left; border:1.5px solid var(--border); background: var(--surface); border-radius:22px; padding:15px 14px 14px; font:inherit; color: var(--text); cursor:pointer; display:flex; flex-direction:column; gap:7px; position:relative; transition:.16s; overflow:hidden; }
+.tu-plan::before { content:''; position:absolute; right:-22px; top:-22px; width:70px; height:70px; border-radius:50%; background: var(--brand-soft); }
+.tu-plan b { position:relative; font-size:23px; font-weight:900; letter-spacing:-.02em; line-height:1.05; }
+.tu-plan span { position:relative; align-self:flex-start; font-size:11.5px; color: var(--brand-dark); background: var(--brand-soft); font-weight:800; padding:4px 9px; border-radius:999px; }
+:root[data-theme="dark"] .tu-plan span { color: var(--brand); }
+.tu-plan em { position:relative; font-style:normal; font-size:17px; font-weight:900; color: var(--accent); margin-top:3px; }
+.tu-plan.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 26px -16px rgba(180,83,9,.6); transform: translateY(-1px); }
+.tu-plan.on::after { content:'✓'; position:absolute; top:11px; right:12px; width:22px; height:22px; border-radius:50%; background: var(--accent); color: var(--on-accent); font-size:12px; font-weight:900; display:grid; place-items:center; }
+.tu-skel { height:112px; border-radius:22px; background: linear-gradient(90deg, var(--surface2), var(--surface3), var(--surface2)); background-size:200% 100%; animation: tuSh 1.2s infinite linear; }
+@keyframes tuSh { to { background-position:-200% 0; } }
+.tu-empty { grid-column:1/-1; text-align:center; color: var(--text2); font-size:14px; font-weight:600; padding:30px 14px; border:1.5px dashed var(--border); border-radius:22px; background: var(--surface); line-height:1.5; }
+.tu-empty .ico { width:46px; height:46px; margin:0 auto 10px; border-radius:50%; display:grid; place-items:center; background: rgba(225,29,72,.1); color: var(--danger); font-size:22px; font-weight:900; }
+.tu-empty.soft .ico { background: var(--brand-soft); color: var(--brand); }
+.tu-empty button { margin-top:12px; border:0; background: var(--brand); color:#fff; font:inherit; font-weight:800; padding:10px 20px; border-radius:14px; cursor:pointer; }
+.tu-soon { margin-top:24px; display:flex; align-items:center; gap:12px; padding:14px; border-radius:20px; border:1.5px dashed var(--border); background: var(--surface); width:100%; font:inherit; color: var(--text); text-align:left; cursor:pointer; }
+.tu-soon .ic { width:42px; height:42px; border-radius:14px; background: var(--brand-soft); color: var(--brand-dark); display:grid; place-items:center; flex-shrink:0; }
+:root[data-theme="dark"] .tu-soon .ic { color: var(--brand); }
+.tu-soon .ic svg { width:21px; height:21px; }
+.tu-soon b { display:block; font-size:14.5px; }
+.tu-soon small { color: var(--text3); font-size:12px; font-weight:600; }
+.tu-badge { margin-left:auto; flex-shrink:0; background: var(--accent-soft); color: var(--accent); font-size:11px; font-weight:900; padding:5px 9px; border-radius:999px; letter-spacing:.02em; }
+
+/* order history */
+.tu-hist { margin-top:26px; }
+.tu-ord { display:flex; align-items:center; gap:12px; padding:12px; margin-bottom:9px; border:1px solid var(--border); background: var(--surface); border-radius:18px; }
+.tu-ord i { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:11.5px; color:#fff; flex-shrink:0; }
+.tu-ord div { flex:1; min-width:0; }
+.tu-ord b { display:block; font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tu-ord small { display:block; font-size:11.5px; color: var(--text3); font-weight:600; margin-top:2px; }
+.tu-ord .r { text-align:right; flex:none; }
+.tu-ord .r b { font-size:14px; }
+.tu-ord .st { display:inline-block; margin-top:3px; font-size:10.5px; font-weight:900; padding:3px 8px; border-radius:999px; letter-spacing:.02em; }
+.st.success { background: rgba(5,150,105,.14); color: var(--money); } .st.failed { background: rgba(225,29,72,.12); color: var(--danger); } .st.wait { background: var(--brand-soft); color: var(--brand-dark); }
+.tu-ord .gt { font-size:10px; font-weight:900; color: var(--accent); background: var(--accent-soft); padding:2px 7px; border-radius:999px; margin-left:6px; vertical-align:middle; }
+
+/* sticky pay bar */
+.tu-cta { position: fixed; left:0; right:0; bottom:0; z-index:30; padding:12px 14px calc(12px + var(--safe-bottom)); background: var(--glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top:1px solid var(--border); box-shadow: 0 -14px 30px -22px rgba(0,0,0,.4); }
+.tu-cta .sum { display:flex; justify-content:space-between; align-items:center; gap:10px; margin: 0 3px 10px; }
+.tu-cta .sum span { font-size:12.5px; color: var(--text3); font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tu-cta .sum b { font-size:22px; color: var(--text); font-weight:900; letter-spacing:-.02em; }
+.tu-btn { width:100%; border:0; border-radius:18px; padding:17px; font:inherit; font-size:16px; font-weight:900; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), #92400E); cursor:pointer; box-shadow: 0 14px 24px -14px rgba(180,83,9,.85); transition:.15s; }
+:root[data-theme="dark"] .tu-btn { background: linear-gradient(135deg, #FBBF24, #F59E0B); box-shadow: 0 14px 24px -14px rgba(251,191,36,.7); }
+.tu-btn:active { transform: scale(.985); }
+.tu-btn:disabled { opacity:.38; cursor:not-allowed; box-shadow:none; }
+.tu-btn.ghost { background: var(--surface2); color: var(--text); margin-top:10px; box-shadow:none; }
+.tu-btn.soft { background: var(--brand-soft); color: var(--brand-dark); margin-top:10px; box-shadow:none; }
+:root[data-theme="dark"] .tu-btn.soft { color: var(--brand); }
+
+/* checkout */
+.tu-card { background: var(--surface); border:1px solid var(--border); border-radius:24px; padding:18px; box-shadow: var(--shadow); }
+.tu-hero { display:flex; align-items:center; gap:13px; padding-bottom:16px; border-bottom:1px dashed var(--border); }
+.tu-hero i { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; font-size:14px; color:#fff; flex-shrink:0; box-shadow: 0 8px 18px -8px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.28); }
+.tu-hero b { display:block; font-size:18px; font-weight:900; letter-spacing:-.01em; }
+.tu-hero span { font-size:13px; color: var(--text3); font-weight:600; }
+.tu-row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; font-size:14px; }
+.tu-row span { color: var(--text3); font-weight:600; }
+.tu-row b { font-weight:800; text-align:right; word-break:break-all; }
+.tu-row.total { border-top:1px dashed var(--border); margin-top:4px; padding-top:15px; }
+.tu-row.total b { font-size:22px; color: var(--accent); font-weight:900; }
+.tu-guest { margin-top:14px; border-radius:22px; padding:16px; background: linear-gradient(135deg, var(--brand-soft), var(--accent-soft)); border:1px solid var(--border); }
+.tu-guest .tag { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:900; letter-spacing:.03em; text-transform:uppercase; color: var(--brand-dark); background: var(--surface); padding:5px 10px; border-radius:999px; }
+:root[data-theme="dark"] .tu-guest .tag { color: var(--brand); }
+.tu-guest p { margin:9px 2px 13px; font-size:13px; color: var(--text2); font-weight:600; line-height:1.45; }
+.tu-guest .tu-field input { font-size:17px; padding:14px 0; }
+.tu-guest .same { display:inline-block; margin:9px 3px 0; font:inherit; font-size:12.5px; font-weight:800; color: var(--brand-dark); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; }
+:root[data-theme="dark"] .tu-guest .same { color: var(--brand); }
+.tu-pay { width:100%; display:flex; align-items:center; gap:13px; padding:14px; margin-bottom:10px; border:1.5px solid var(--border); background: var(--surface); border-radius:20px; font:inherit; color: var(--text); text-align:left; cursor:pointer; transition:.15s; }
+.tu-pay:disabled { opacity:.55; cursor:not-allowed; }
+.tu-pay .ic { width:44px; height:44px; border-radius:15px; display:grid; place-items:center; flex-shrink:0; background: var(--brand-soft); color: var(--brand-dark); }
+:root[data-theme="dark"] .tu-pay .ic { color: var(--brand); }
+.tu-pay .ic svg { width:21px; height:21px; }
+.tu-pay b { display:block; font-size:14.5px; }
+.tu-pay small { display:block; font-size:12px; color: var(--text3); font-weight:600; margin-top:2px; }
+.tu-pay .rd { margin-left:auto; width:22px; height:22px; border-radius:50%; border:2px solid var(--border); flex-shrink:0; }
+.tu-pay.on { border-color: var(--accent); background: var(--accent-soft); }
+.tu-pay.on .rd { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
+.tu-pay a { color: var(--brand); font-weight:800; }
+.tu-note { font-size:11.5px; color: var(--text3); text-align:center; margin:14px 10px 0; line-height:1.5; }
+.tu-links { text-align:center; margin-top:16px; font-size:13px; font-weight:700; color: var(--text3); }
+.tu-links a { color: var(--brand); font-weight:900; text-decoration:none; }
+
+/* result / receipt */
+.tu-res { text-align:center; padding: 30px 8px 6px; }
+.tu-res .ring { width:96px; height:96px; border-radius:50%; margin:0 auto 18px; display:grid; place-items:center; position:relative; }
+.tu-res .ring svg { width:46px; height:46px; }
+.tu-res.ok .ring { background: rgba(5,150,105,.14); color: var(--money); box-shadow: 0 0 0 10px rgba(5,150,105,.07); }
+.tu-res.bad .ring { background: rgba(225,29,72,.12); color: var(--danger); box-shadow: 0 0 0 10px rgba(225,29,72,.06); }
+.tu-res.wait .ring { background: var(--brand-soft); color: var(--brand); box-shadow: 0 0 0 10px var(--brand-soft); }
+.tu-res h2 { margin:0 0 6px; font-size:25px; font-weight:900; letter-spacing:-.02em; }
+.tu-res p { margin:0 auto 20px; max-width:310px; font-size:14px; color: var(--text2); line-height:1.5; }
+.tu-res .amt { font-size:34px; font-weight:900; letter-spacing:-.03em; color: var(--text); margin:-4px 0 6px; }
+.tu-txn { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 2px 14px; padding:13px 14px; border-radius:18px; background: linear-gradient(135deg, var(--brand-soft), var(--accent-soft)); border:1px dashed var(--brand); }
+.tu-txn small { display:block; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color: var(--text3); text-align:left; }
+.tu-txn b { display:block; font-size:17px; font-weight:900; letter-spacing:.04em; text-align:left; font-variant-numeric: tabular-nums; }
+.tu-txn button { border:0; background: var(--surface); color: var(--brand-dark); font:inherit; font-weight:800; font-size:12.5px; padding:9px 13px; border-radius:12px; cursor:pointer; }
+:root[data-theme="dark"] .tu-txn button { color: var(--brand); }
+.tu-ticket { position:relative; }
+.tu-ticket::before, .tu-ticket::after { content:''; position:absolute; top:-1px; width:14px; height:14px; border-radius:50%; background: var(--bg, var(--surface2)); }
+.tu-spin { width:44px; height:44px; border-radius:50%; border:4px solid var(--brand-soft); border-top-color: var(--brand); animation: tuSp .8s linear infinite; }
+@keyframes tuSp { to { transform: rotate(360deg); } }
+.tu-toast { position:fixed; left:50%; bottom:calc(130px + var(--safe-bottom)); transform:translateX(-50%) translateY(20px); opacity:0; z-index:60; background:#1E1B2E; color:#fff; padding:12px 17px; border-radius:15px; font-size:13px; font-weight:700; max-width:88%; text-align:center; transition:.25s; pointer-events:none; }
+.tu-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+.hide { display:none !important; }
+</style><link rel="stylesheet" href="theme.css">
+<style>.b-btn{width:100%;margin-top:14px;padding:15px;border:0;border-radius:18px;background:var(--brand-dark);color:#fff;font:inherit;font-weight:800}.b-btn:disabled{opacity:.45}
+.b-card{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:8px 16px;box-shadow:var(--shadow)}.b-card div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;color:var(--text3)}.b-card b{color:var(--text);text-align:right}.b-card .tot{border-top:2px dashed var(--border);font-size:20px}
+.b-mid{text-align:center;padding:30px 0}.b-mid p{color:var(--text3)}.b-tick,.b-spin{width:72px;height:72px;margin:0 auto 14px;border-radius:50%}.b-tick{background:var(--money);color:var(--on-money);display:grid;place-items:center;font-size:36px}.b-spin{border:6px solid var(--brand-soft);border-top-color:var(--brand);animation:r 1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+.b-token{background:var(--accent-soft);color:var(--accent);border-radius:18px;padding:16px;margin-bottom:12px;text-align:center;font-size:19px;font-weight:900}.b-token small{display:block;font-size:12px}</style></head><body><div class="app-shell"><header class="tu-bar"><button class="icon-btn" id="back" aria-label="Back">‹</button><h1 id="bar"></h1><a class="tu-wallet" href="wallet.html" id="bal"></a></header><main class="tu-wrap" id="app"></main></div>
+<script src="receipt.js?v=2"></script>
+<script>
+const FEE=70,Q=new URLSearchParams(location.search);
+const DEMO=Q.has('demo')&&['','localhost','127.0.0.1'].includes(location.hostname); // never on the live site
+const DISCOS='IE EKEDC AEDC IBEDC KEDCO PHED JEDC KAEDCO EEDC BEDC ABEDC YEDC'.split(' ');
+const TV={GOtv:[['Easy',4000],['Starter',6000],['Select',11000],['Sports',21000]],DStv:[['Starter',6000],['Select',11000],['Sports',21000],['Premium',44500]],StarTimes:[['Nova',2100],['Basic',4000],['Classic',6000]]};
+const $=s=>document.querySelector(s),N=n=>'₦'+n.toLocaleString('en-NG');
+const S={s:Q.get('s')=='tv'?'tv':'power',step:'form',disco:'IBEDC',type:'Prepaid',tv:'GOtv',plan:'0',acct:'',phone:'',amt:'',name:'',buyer:'',pay:Q.has('guest')?'card':'wallet'};
+const P=()=>S.s=='power',price=()=>P()?+S.amt||0:TV[S.tv][S.plan][1];
+const chips=(k,l)=>`<div class="tu-chips">${l.map(([v,x])=>`<button class="tu-chip ${S[k]==v?'on':''}" data-k="${k}" data-v="${v}">${x}</button>`).join('')}</div>`;
+const field=(k,ph)=>`<label class="tu-field"><input data-i="${k}" inputmode="numeric" placeholder="${ph}" aria-label="${ph}" value="${S[k]}"></label>`;
+const label=(a,b='')=>`<div class="tu-label">${a}<small>${b}</small></div>`;
+const GUEST=Q.has('guest');
+const row=(k,v,c='')=>`<div class="tu-row ${c}"><span>${k}</span><b>${v}</b></div>`;
+const rows=()=>`<div class="tu-card">${row('Product',P()?S.disco+' '+S.type:S.tv+' '+TV[S.tv][S.plan][0])}${row(P()?'Meter number':'Smartcard / IUC',S.acct)}${row('Customer',S.name)}${S.phone?row('Phone',S.phone):''}${row('Paid with',S.pay=='wallet'?'Camplugie wallet':'Paystack')}${row(P()?'Electricity':'Package',N(price()))}${row('Service fee',N(FEE))}${row('Total',N(price()+FEE),'total')}</div>`;
+const opt=(v,t,s)=>`<button type="button" class="tu-pay ${S.pay==v?'on':''}" data-k="pay" data-v="${v}"><span class="ic">${v=='wallet'?'👛':'💳'}</span><span><b>${t}</b><small>${s}</small></span><span class="rd"></span></button>`;
+const payBox=()=>(GUEST?`<div class="tu-guest"><span class="tag">🔓 Guest checkout</span><p>No account needed. Enter your number for the receipt.</p><label class="tu-field"><input data-i="buyer" inputmode="numeric" placeholder="Your phone number" value="${S.buyer}"></label></div>`:'')+label('Pay with')+(GUEST?'':opt('wallet','Camplugie wallet','Balance ₦25,000 (demo)'))+opt('card','Card / bank transfer','Pay securely with Paystack');
+const canPay=()=>S.pay=='wallet'?price()+FEE<=25000:!GUEST||/^0\d{10}$/.test(S.buyer);
+const ready=()=>DEMO&&S.name&&price()>=100&&(!P()||/^0\d{10}$/.test(S.phone));
+const cta=()=>!DEMO?'Payment unavailable':ready()?'Continue · '+N(price()+FEE):'Complete the details';
+const btn=(id,x,off)=>`<button class="tu-btn" style="margin-top:14px" id="${id}" ${off?'disabled':''}>${x}</button>`;
+function draw(){
+ $('#bar').textContent={form:P()?'Electricity':'Cable TV',pay:'Checkout',wait:'Processing',done:'Receipt'}[S.step];
+ $('#bal').textContent=GUEST?'Guest':DEMO?'₦25,000 · demo':'Wallet';
+ let h='';
+ if(S.step=='form'){
+  h=`<section class="tu-hero-card"><h2>${P()?'Light up your room':'Keep your TV on'}</h2><p><i>${N(FEE)} flat fee</i><i>Pay from wallet</i></p><div class="tu-seg"><button data-s="power" class="${P()?'on':''}">Electricity</button><button data-s="tv" class="${P()?'':'on'}">Cable TV</button></div></section>`
+  +(P()?label('Distribution company')+chips('disco',DISCOS.map(d=>[d,d]))+label('Meter type')+chips('type',[['Prepaid','Prepaid'],['Postpaid','Postpaid']]):label('Provider')+chips('tv',Object.keys(TV).map(x=>[x,x])))
+  +label(P()?'Meter number':'Smartcard / IUC number')+field('acct',P()?'10 to 13 digits':'10 or 11 digits')+btn('verify',S.name?'✓ '+S.name:'Verify customer')+'<div class="tu-err" id="err"></div>'
+  +(P()?label('Amount','Minimum ₦100')+chips('amt',[1000,2000,3000,5000,10000,20000].map(a=>[a,N(a)]))+'<div style="height:10px"></div>'+field('amt','Other amount')+label('Phone number','For your token')+field('phone','08012345678'):label('Package','Monthly')+chips('plan',TV[S.tv].map((p,i)=>[i,p[0]+'<br><small>'+N(p[1])+'</small>'])))
+  +btn('next',cta(),!ready());
+ } else if(S.step=='pay') h=label('Check before you pay')+rows()+payBox()+btn('go','Pay '+N(price()+FEE),!canPay());
+ else if(S.step=='wait') h='<div class="b-mid"><div class="b-spin"></div><h2>Sending your payment</h2><p>Keep this page open.</p></div>';
+ else h=`<div class="tu-res ok"><div class="ring">✓</div><h2>Preview receipt</h2><div class="amt">${N(price()+FEE)}</div><p>Demo only. No money moved.</p></div>${P()&&S.type=='Prepaid'?'<div class="b-token"><small>Sample token</small>0000 0000 0000 0000 0000</div>':''}<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">CP-SAMPLE0001</b></div></div>${rows()}<button class="tu-btn" id="again">Done</button>`;
+ $('#app').innerHTML=h;
+ if(S.step=='done')CPReceipt.add($('#app'));
+}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.s){Object.assign(S,{s:d.s,acct:'',name:'',phone:''})}
+ else if(d.k){S[d.k]=d.v;if(['disco','type','tv'].includes(d.k))S.name='';if(d.k=='tv')S.plan='0'}
+ else if(b.id=='verify'){const ok=(P()?/^\d{10,13}$/:/^\d{10,11}$/).test(S.acct);if(!DEMO||!ok){$('#err').textContent=ok?'Verification is not switched on yet.':'Check the number and try again.';return}S.name='Sample Customer'}
+ else if(b.id=='next')S.step='pay';
+ else if(b.id=='go'){S.step='wait';setTimeout(()=>{S.step='done';draw()},1500)}
+ else if(b.id=='again'){S.step='form';S.name=S.acct=''}
+ else if(b.id=='back'){if(S.step=='pay')S.step='form';else{location.href='home.html';return}}
+ draw()};
+document.oninput=e=>{const k=e.target.dataset.i;if(!k)return;S[k]=e.target.value=e.target.value.replace(/\D/g,'');if(k=='acct'){S.name='';$('#verify').textContent='Verify customer'}const g=$('#go');if(g)g.disabled=!canPay();const n=$('#next');if(!n)return;n.disabled=!ready();n.textContent=cta()};
+draw();
+</script></body></html>

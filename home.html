@@ -227,6 +227,7 @@ img { max-width: 100%; display: block; }
 .cp-bill { background:none; border:0; padding:0; font:inherit; color: var(--text); display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12.5px; font-weight:600; cursor:pointer; text-decoration:none; position:relative; }
 .cp-bill .ico { width:100%; max-width:74px; aspect-ratio:1; border-radius:22px; display:grid; place-items:center; }
 .cp-bill .ico svg { width:30px; height:30px; }
+.cp-bill { position:relative; }
 .cp-bill .soon { position:absolute; top:-5px; right:2px; background: var(--brand-dark); color:#fff; font-size:9px; font-weight:900; letter-spacing:.03em; padding:3px 6px; border-radius:999px; }
 .cp-bill.is-soon .ico { opacity:.62; }
 .cp-bill .ico.air  { background: rgba(180,83,9,.11);  color:#B45309; }
@@ -1016,12 +1017,12 @@ img { max-width: 100%; display: block; }
     <a class="cp-bill" href="topup.html?t=data">
       <span class="ico data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M2 9a15 15 0 0 1 20 0"/></svg></span>Data
     </a>
-    <button class="cp-bill is-soon" type="button" data-soon="Electricity bills are coming soon ⚡">
-      <span class="soon">SOON</span><span class="ico elec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>Electricity
-    </button>
-    <button class="cp-bill is-soon" type="button" data-soon="Cable TV is coming soon 📺">
-      <span class="soon">SOON</span><span class="ico tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span>Cable TV
-    </button>
+    <a class="cp-bill" href="bills.html?s=power">
+      <span class="ico elec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>Electricity
+    </a>
+    <a class="cp-bill" href="bills.html?s=tv">
+      <span class="ico tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span>Cable TV
+    </a>
   </div>
   <div class="cp-bills-toast" id="billsToast"></div>
 

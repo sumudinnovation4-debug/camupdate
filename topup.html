@@ -283,6 +283,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=7"></script>
+<script src="receipt.js?v=2"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -471,6 +472,7 @@ function receipt(o) {
 function showResult(kind, o) {
   $('barTitle').textContent = kind === 'busy' ? 'Processing' : (kind === 'ok' ? 'Order Successful' : 'Receipt');
   $('resBox').innerHTML = RES[kind](o) + (kind === 'busy' ? '' : receipt(o));
+  if (kind !== 'busy') window.CPReceipt && CPReceipt.add($('resBox'));
   show('res');
   const d = $('doneBtn'); if (d) { d.onclick = () => location.href = isGuest() ? 'index.html' : 'home.html'; $('againBtn').onclick = resetAll; }
   const c = $('copyTxn'); if (c) c.onclick = () => { try { navigator.clipboard.writeText(o.txn_ref); } catch (_) {} c.textContent = 'Copied ✓'; setTimeout(() => c.textContent = 'Copy', 1800); };

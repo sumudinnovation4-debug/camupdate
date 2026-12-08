@@ -26,6 +26,14 @@ const handlers = {
   'vtu-pay': require('../_handlers/vtu'),
   'vtu-status': require('../_handlers/vtu'),
   'vtu-history': require('../_handlers/vtu'),
+  'bill-cable-providers': require('../_handlers/bills'),
+  'bill-cable-plans': require('../_handlers/bills'),
+  'bill-cable-verify': require('../_handlers/bills'),
+  'bill-cable-buy': require('../_handlers/bills'),
+  'bill-electricity-plans': require('../_handlers/bills'),
+  'bill-electricity-verify': require('../_handlers/bills'),
+  'bill-electricity-buy': require('../_handlers/bills'),
+  'bill-history': require('../_handlers/bills'),
 };
 
 module.exports = async (req, res) => {

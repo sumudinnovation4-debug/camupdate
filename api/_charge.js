@@ -7,12 +7,13 @@
 // the payment, and both are idempotent, so it can never be applied twice.
 const { adjustWallet, finalizeOrderPaid, isAdminUser } = require('./_lib');
 const { fulfill } = require('./_vtu');
+const { markPaidByPaystack, kobo: billKobo } = require('./_bills');
 
 /**
  * @param sb           Supabase admin client
  * @param reference    Paystack transaction reference
  * @param amountPaid   kobo, taken from Paystack's own record (never from the client)
- * @param order_type   'escrow' | 'food' | 'wallet_topup'
+ * @param order_type   'escrow' | 'food' | 'wallet_topup' | 'vtu' | 'bill'
  * @param order_id     order id (or the funding user's id for 'wallet_topup')
  * @param actor        the signed-in user when called from the browser (ownership is enforced),
  *                     or null when called from the signature-verified webhook
@@ -20,7 +21,7 @@ const { fulfill } = require('./_vtu');
  */
 async function applyCharge(sb, { reference, amountPaid, order_type, order_id, actor }) {
   const usedByOrder = async (exceptId) => {
-    for (const t of ['escrow_orders', 'food_orders', 'vtu_orders']) {
+    for (const t of ['escrow_orders', 'food_orders', 'vtu_orders', 'bills_transactions']) {
       let q = sb.from(t).select('id').eq('paystack_reference', reference);
       if (exceptId) q = q.neq('id', exceptId);
       const { data: rows } = await q.limit(1);
@@ -76,6 +77,22 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
     await fulfill(sb, order_id);
     const { data: fresh } = await sb.from('vtu_orders').select('status').eq('id', order_id).maybeSingle();
     return { status: 200, body: { ok: true, status: fresh && fresh.status } };
+  }
+
+  // ---- Cable TV / electricity bill (Peyflex) — accounts AND guests ------------------------
+  if (order_type === 'bill') {
+    const { data: b, error: bErr } = await sb.from('bills_transactions').select('*').eq('id', order_id).maybeSingle();
+    if (bErr) return { status: 500, body: { error: `Database error looking up bill: ${bErr.message}` } };
+    if (!b) return { status: 404, body: { error: 'Order not found' } };
+    if (actor && b.user_id !== actor.id) return { status: 403, body: { error: 'This order does not belong to you' } };
+    if (b.status !== 'AWAITING_PAYMENT') return { status: 200, body: { ok: true, already: true, status: b.status } };
+    if (amountPaid < billKobo(b)) return { status: 400, body: { error: 'Amount mismatch' } };
+    const { data: dupeB } = await sb.from('wallet_transactions').select('id').eq('reference', reference).limit(1);
+    if ((dupeB && dupeB.length) || (await usedByOrder(order_id))) return { status: 400, body: { error: 'This payment has already been used' } };
+    const won = await markPaidByPaystack(sb, b, reference);      // claim-first: only one caller (browser or webhook) delivers
+    if (!won) return { status: 200, body: { ok: true, already: true } };
+    const { data: freshB } = await sb.from('bills_transactions').select('status').eq('id', order_id).maybeSingle();
+    return { status: 200, body: { ok: true, status: freshB && freshB.status } };
   }
 
   // ---- Escrow / food order -------------------------------------------------------------

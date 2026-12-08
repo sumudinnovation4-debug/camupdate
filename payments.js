@@ -42,6 +42,18 @@ window.CPPay = (function () {
     return collectPayment({ email, amountKobo, orderType: 'vtu', orderId, guestToken });
   }
 
+  // --- Cable TV & electricity (Peyflex) — guests need no account; accounts can also pay from the wallet ---
+  const billProviders = () => post('wallet/bill-cable-providers', {});
+  const billPlans = (service, provider) => post(service === 'cable' ? 'wallet/bill-cable-plans' : 'wallet/bill-electricity-plans', provider ? { provider } : {});
+  const billVerify = ({ service, provider, account, type }) => post(service === 'cable' ? 'wallet/bill-cable-verify' : 'wallet/bill-electricity-verify', { provider, account, type });
+  const billCreate = (fields) => post('wallet/bill-create', fields);
+  const billPayWithWallet = (orderId) => post('wallet/bill-pay', { order_id: orderId });
+  const billStatus = (orderId, guestToken) => post('wallet/bill-status', { order_id: orderId, guest_token: guestToken });
+  const billHistory = () => post('wallet/bill-history', {});
+  async function billPayWithPaystack({ orderId, amountKobo, email, guestToken }) {
+    return collectPayment({ email, amountKobo, orderType: 'bill', orderId, guestToken });
+  }
+
   function nairaToKobo(naira) { return Math.round(Number(naira) * 100); }
 
   // Opens the Paystack popup for an amount that was already fixed server-side
@@ -289,6 +301,7 @@ window.CPPay = (function () {
     payFoodOrder, releaseFoodOrder, cancelAndRefundFood,
     payWithWallet, chooseAndPay,
     vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
+    billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, p2pSend, withdraw, getTransactions,
   };

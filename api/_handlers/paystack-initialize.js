@@ -1,4 +1,4 @@
-// POST { email, amount_kobo, order_type: 'escrow' | 'food' | 'wallet_topup', order_id }
+// POST { email, amount_kobo, order_type: 'escrow' | 'food' | 'wallet_topup' | 'vtu' | 'bill', order_id }
 // Header: Authorization: Bearer <user's Supabase access token>
 // For 'wallet_topup', order_id is the funding user's own id (there's no
 // escrow_order/food_order row involved — see paystack-verify.js).
@@ -17,8 +17,14 @@ module.exports = async (req, res) => {
     const { email, order_type, order_id, guest_token } = req.body || {};
     // Guests (no account) may only pay for their own airtime/data order, proven by the secret token they were given.
     let user = null; let guestOrder = null;
-    if (order_type === 'vtu' && !(req.headers.authorization || '').trim()) {
-      const { data: g } = await sb.from('vtu_orders').select('id, is_guest, guest_token, guest_phone, amount_kobo, status, pay_channel').eq('id', order_id || '').maybeSingle();
+    if ((order_type === 'vtu' || order_type === 'bill') && !(req.headers.authorization || '').trim()) {
+      let g = null;
+      if (order_type === 'bill') {
+        const { data: bg } = await sb.from('bills_transactions').select('id, is_guest, guest_token, guest_phone, total_amount, status, pay_channel').eq('id', order_id || '').maybeSingle();
+        g = bg && { ...bg, amount_kobo: Math.round(Number(bg.total_amount) * 100), status: bg.status === 'AWAITING_PAYMENT' ? 'awaiting_payment' : bg.status };
+      } else {
+        ({ data: g } = await sb.from('vtu_orders').select('id, is_guest, guest_token, guest_phone, amount_kobo, status, pay_channel').eq('id', order_id || '').maybeSingle());
+      }
       const gOk = g && g.is_guest && guest_token && String(g.guest_token) === String(guest_token);
       if (!gOk) return res.status(401).json({ error: 'Please sign in again.' });
       guestOrder = g;
@@ -30,15 +36,21 @@ module.exports = async (req, res) => {
     if (!order_type || !order_id || !Number.isInteger(amount_kobo) || amount_kobo <= 0) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-    if (!['escrow', 'food', 'wallet_topup', 'vtu'].includes(order_type)) {
+    if (!['escrow', 'food', 'wallet_topup', 'vtu', 'bill'].includes(order_type)) {
       return res.status(400).json({ error: 'Invalid order_type' });
     }
 
     if (order_type === 'wallet_topup') {
       if (order_id !== user.id) return res.status(403).json({ error: 'You can only top up your own wallet' });
-    } else if (order_type === 'vtu' && guestOrder) {
+    } else if ((order_type === 'vtu' || order_type === 'bill') && guestOrder) {
       if (guestOrder.status !== 'awaiting_payment') return res.status(400).json({ error: 'This order is not waiting for payment' });
       if (guestOrder.amount_kobo !== amount_kobo) return res.status(400).json({ error: 'Amount does not match the order' });
+    } else if (order_type === 'bill') {
+      const { data: bl } = await sb.from('bills_transactions').select('user_id, total_amount, status').eq('id', order_id).maybeSingle();
+      if (!bl) return res.status(404).json({ error: 'Order not found' });
+      if (bl.user_id !== user.id) return res.status(403).json({ error: 'This order does not belong to you' });
+      if (bl.status !== 'AWAITING_PAYMENT') return res.status(400).json({ error: 'This order is not waiting for payment' });
+      if (Math.round(Number(bl.total_amount) * 100) !== amount_kobo) return res.status(400).json({ error: 'Amount does not match the order' });
     } else if (order_type === 'vtu') {
       const { data: v } = await sb.from('vtu_orders').select('user_id, amount_kobo, status').eq('id', order_id).maybeSingle();
       if (!v) return res.status(404).json({ error: 'Order not found' });

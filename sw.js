@@ -12,11 +12,11 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v21';
+const VERSION = 'camplugie-v22';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
-  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt.js?v=2', '/orders.html', '/cart.html',
+  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt.js?v=3', '/orders.html', '/cart.html',
   '/listing.html', '/swift.html', '/settings.html', '/offline.html',
   '/style.css', '/theme.css', '/theme.js', '/snap.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
   '/manifest.webmanifest', '/pwa.js', '/download.html', '/privacy-policy.html',

@@ -1,101 +1,90 @@
-// /api/wallet/bill-*  (signed-in users, wallet payment). Peyflex only.
-const crypto = require('crypto');
-const { supabaseAdmin, setCors, requireUser, notifySeller } = require('../_lib');
-const pf = require('../_peyflex');
-const FEE = 70; // the only place the bill fee is set (naira)
-const CABLE = ['dstv', 'gotv', 'startimes'];
-const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
-const need = (ok, msg) => { if (!ok) throw bad(msg); };
-const PRIVATE = ['peyflex_response_json', 'user_id'];
-const clean = (t) => t && Object.fromEntries(Object.entries(t).filter(([k]) => !PRIVATE.includes(k)));
+// /api/wallet/bill-*   (all POST) — cable TV + electricity through Peyflex.
+//   OPEN TO GUESTS (no account):  bill-cable-providers, bill-cable-plans, bill-electricity-plans,
+//                                 bill-cable-verify, bill-electricity-verify, bill-create, bill-status
+//   ACCOUNT ONLY:                 bill-pay (wallet), bill-history
+//   Card / bank-transfer payment goes through the normal Paystack routes with order_type 'bill'.
+const { supabaseAdmin, setCors, requireUser } = require('../_lib');
+const np = require('../_netprefix');
+const B = require('../_bills');
 
-const cablePlans = async (id) => { need(CABLE.includes(id), 'Unknown cable provider'); return pf.list(await pf.read(`/api/cable/plans/${id}/`)); };
-const powerPlans = async () => pf.list(await pf.read('/api/electricity/plans/?identifier=electricity'));
-
-async function verify(cable, b) {
-  const acct = String(b.account || '');
-  need(/^\d{8,14}$/.test(acct), cable ? 'Enter a valid IUC number' : 'Enter a valid meter number');
-  let d;
-  if (cable) {
-    need(CABLE.includes(b.provider), 'Unknown cable provider');
-    d = await pf.read('/api/cable/verify/', { method: 'POST', body: { iuc: acct, identifier: b.provider } });
-    need(String(d.status).toUpperCase() === 'SUCCESS', d.message || 'Could not verify this IUC');
-  } else {
-    need(['prepaid', 'postpaid'].includes(b.type), 'Choose prepaid or postpaid');
-    d = await pf.read('/api/electricity/verify/?' + new URLSearchParams({ identifier: 'electricity', meter: acct, plan: String(b.provider), type: b.type }), { auth: false });
-    need(String(d.status || '').toUpperCase() !== 'FAILED' && (d.customer_name || (d.data && d.data.customer_name)), d.message || 'Could not verify this meter');
-  }
-  const name = String(d.customer_name || (d.data && d.data.customer_name) || 'UNKNOWN');
-  return { customer_name: name, warning: /^unknown$/i.test(name) ? 'Name not found. Confirm the number before paying.' : null };
+// Signed-in user if a valid token came with the request; otherwise null (a guest). Never sends a 401 itself.
+async function optionalUser(req, sb) {
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  try { const { data } = await sb.auth.getUser(token); return (data && data.user) || null; } catch (_) { return null; }
 }
+const local11 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? '0' + d.slice(-10) : ''; };
 
-// Price always comes from Peyflex or validated input, never a browser total.
-async function quote(cable, b) {
-  if (cable) {
-    const plan = (await cablePlans(b.provider)).find((p) => String(p.plan_code) === String(b.plan));
-    need(plan && Number(plan.amount) > 0, 'That package is not available');
-    return { base: Number(plan.amount), plan: String(plan.plan_code) };
-  }
-  const plan = (await powerPlans()).find((p) => p.plan_code === b.provider);
-  need(plan, 'Unknown electricity company');
-  const amount = Number(b.amount), min = Number(plan.min_amount), max = Number(plan.max_amount);
-  need(Number.isInteger(amount) && amount > 0 && amount >= min && amount <= max, `Amount must be between ₦${min} and ₦${max}`);
-  return { base: amount, plan: plan.plan_code };
-}
-
-async function buy(sb, user, cable, b) {
-  const phone = String(b.phone || ''), account = String(b.account || '');
-  need(/^0\d{10}$/.test(phone), 'Enter an 11-digit phone number');
-  const { customer_name } = await verify(cable, b);
-  const { base, plan } = await quote(cable, b);
-  const wallet = await pf.read('/api/wallet/balance/');
-  if (!(Number(wallet.wallet_credit) >= base)) {
-    const { data: admins } = await sb.from('profiles').select('id').eq('is_admin', true);
-    for (const a of admins || []) await notifySeller(sb, { sellerId: a.id, type: 'order', title: 'Fund Peyflex wallet', body: `A ₦${base} bill was blocked: Peyflex balance is too low.` }).catch(() => {});
-    throw bad('This service is temporarily unavailable. You were not charged.', 503);
-  }
-  // One database transaction: duplicate check + debit + PENDING record.
-  const { data, error } = await sb.rpc('bill_begin', {
-    p_user: user.id, p_service: cable ? 'cable' : 'electricity', p_provider: String(b.provider), p_account: account,
-    p_plan: plan, p_name: customer_name, p_base: base, p_fee: FEE, p_phone: phone,
-    p_ref: `CAMP-BILL-${user.id}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-  });
-  if (error) throw bad(/INSUFFICIENT/.test(error.message) ? `Insufficient wallet balance. You need ₦${base + FEE}.` : 'Could not start payment. You were not charged.');
-  if (data.existing) return { duplicate: true, transaction: clean(data.tx) };
-  const tx = data.tx;
-  let reply = { http: 0, data: null };
-  try {
-    reply = await pf.call(cable ? '/api/cable/subscribe/' : '/api/electricity/subscribe/', {
-      method: 'POST', ms: 30000,
-      body: cable ? { identifier: b.provider, plan, iuc: account, phone }
-        : { identifier: 'electricity', meter: account, plan, amount: String(base), type: b.type, phone },
-    });
-  } catch (e) { reply.data = { error: e.message }; } // timeout / network: stays PENDING
-  const out = pf.outcome(reply, cable ? null : b.type);
-  const done = await sb.rpc('bill_finish', {
-    p_id: tx.id, p_status: out.status, p_token: out.token,
-    p_peyref: String((reply.data && (reply.data.reference || reply.data.transaction_id)) || '') || null, p_response: reply.data,
-  });
-  if (done.error) { console.error('bill_finish failed', tx.id, done.error.message, JSON.stringify(reply.data)); return { transaction: clean(tx) }; }
-  return { transaction: clean(done.data) };
+// Best-effort throttle for the open lookups (serverless: per warm instance). Stops a bot hammering our Peyflex quota.
+const hits = new Map();
+function throttled(req, limit = 40, windowMs = 10 * 60 * 1000) {
+  const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'x').split(',')[0].trim();
+  const now = Date.now(), arr = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+  arr.push(now); hits.set(ip, arr);
+  if (hits.size > 5000) hits.clear();
+  return arr.length > limit;
 }
 
 module.exports = async (req, res) => {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const action = String(req.query.action), b = req.body || {}, cable = action.includes('cable');
+  const action = String(req.query.action || ''), b = req.body || {};
   try {
     const sb = supabaseAdmin();
-    const user = await requireUser(req, res, sb); if (!user) return;
-    if (action === 'bill-cable-providers') return res.json({ providers: pf.list(await pf.read('/api/cable/providers/')) });
-    if (action === 'bill-cable-plans') return res.json({ fee: FEE, plans: await cablePlans(b.provider) });
-    if (action === 'bill-electricity-plans') return res.json({ fee: FEE, plans: await powerPlans() });
-    if (action.endsWith('-verify')) return res.json({ fee: FEE, ...(await verify(cable, b)) });
-    if (action.endsWith('-buy')) return res.json(await buy(sb, user, cable, b));
-    const { data, error } = await sb.from('bills_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
-    if (error) throw new Error(error.message);
-    return res.json({ transactions: data.map(clean) });
+
+    // ---------- open to everyone: catalogue + verify ----------
+    if (action === 'bill-cable-providers') return res.json({ providers: B.CABLE.map((id) => ({ identifier: id, name: B.NAMES[id] })) });
+    if (action === 'bill-cable-plans') return res.json({ fee: B.FEE, plans: await B.cablePlans(b.provider) });
+    if (action === 'bill-electricity-plans') return res.json({ fee: B.FEE, plans: await B.powerPlans() });
+    if (action === 'bill-cable-verify' || action === 'bill-electricity-verify') {
+      if (throttled(req)) return res.status(429).json({ error: 'Too many checks. Please wait a few minutes and try again.' });
+      return res.json({ fee: B.FEE, ...(await B.verify(action.includes('cable') ? 'cable' : 'electricity', b)) });
+    }
+
+    // ---------- create an order (price is worked out HERE; nothing is charged yet) ----------
+    if (action === 'bill-create') {
+      if (throttled(req, 20)) return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+      const service = b.service === 'cable' ? 'cable' : b.service === 'electricity' ? 'electricity' : null;
+      B.need(service, 'Choose electricity or cable TV');
+      const user = await optionalUser(req, sb);
+      let who;
+      if (user) who = { user };
+      else {
+        const guestPhone = np.normalizePhone(b.phone);
+        B.need(np.isValidPhone(guestPhone), 'Enter your 11-digit phone number so we can send your receipt');
+        who = { guestPhone };
+      }
+      const { tx, guestToken } = await B.createOrder(sb, who, service, b);
+      return res.json({ order: B.publicTx(tx), ...(guestToken ? { guest_token: guestToken } : {}) });
+    }
+
+    // ---------- history (accounts): my bills + guest bills placed with the phone number on my profile ----------
+    if (action === 'bill-history') {
+      const user = await requireUser(req, res, sb); if (!user) return;
+      const { data: mine } = await sb.from('bills_transactions').select('*').eq('user_id', user.id).neq('status', 'AWAITING_PAYMENT').order('created_at', { ascending: false }).limit(50);
+      let guest = [];
+      const { data: prof } = await sb.from('profiles').select('phone_number').eq('id', user.id).maybeSingle();
+      const p11 = local11(prof && prof.phone_number);
+      if (p11) { const { data: g } = await sb.from('bills_transactions').select('*').eq('is_guest', true).eq('guest_phone', p11).neq('status', 'AWAITING_PAYMENT').order('created_at', { ascending: false }).limit(30); guest = g || []; }
+      const all = [...(mine || []), ...guest].sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).slice(0, 60);
+      return res.json({ transactions: all.map(B.publicTx) });
+    }
+
+    // ---------- everything below works on an existing order ----------
+    if (action === 'bill-status' || action === 'bill-pay') {
+      const { data: tx } = await sb.from('bills_transactions').select('*').eq('id', String(b.order_id || '')).maybeSingle();
+      if (!tx) return res.status(404).json({ error: 'Order not found' });
+      const user = await optionalUser(req, sb);
+      const mine = (user && tx.user_id === user.id) || (tx.is_guest && B.tokenOk(b.guest_token, tx.guest_token));
+      if (!mine) return res.status(403).json({ error: 'This order does not belong to you' });
+      if (action === 'bill-status') return res.json({ order: B.publicTx(tx) });
+      if (!user) return res.status(401).json({ error: 'Please sign in to pay from your wallet' });
+      const out = await B.payWithWallet(sb, user, tx);
+      const { data: fresh } = await sb.from('bills_transactions').select('*').eq('id', tx.id).single();
+      return res.json({ ...out, order: B.publicTx(fresh) });
+    }
+    return res.status(404).json({ error: 'Unknown bills action' });
   } catch (e) {
     console.error('bills:', action, e.message);
     return res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong. Check your bill history before retrying.' });

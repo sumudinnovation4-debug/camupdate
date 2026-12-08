@@ -358,7 +358,7 @@ async function refreshWallet() {
 // Withdrawal rows carry an internal "[ref:wd_…]" tag the server uses for matching — hide it.
 function cleanNote(n) { return String(n || '').replace(/\s*\[ref:[^\]]*\]/g, '').trim(); }
 function labelFor(type) {
-  return { escrow_release: 'Escrow payout', p2p_in: 'Received', p2p_out: 'Sent', withdrawal: 'Withdrawal', commission: 'Commission', refund: 'Refund', ambassador_commission: 'Referral commission 🎓', wallet_topup: 'Wallet funded', wallet_purchase: 'Purchase', vtu_purchase: 'Airtime & data' }[type] || type;
+  return { escrow_release: 'Escrow payout', p2p_in: 'Received', p2p_out: 'Sent', withdrawal: 'Withdrawal', commission: 'Commission', refund: 'Refund', ambassador_commission: 'Referral commission 🎓', wallet_topup: 'Wallet funded', wallet_purchase: 'Purchase', vtu_purchase: 'Airtime, data & bills' }[type] || type;
 }
 
 document.getElementById('bankCode').addEventListener('change', () => {

@@ -25,9 +25,9 @@ module.exports = async (req, res) => {
     const sb = supabaseAdmin();
     const { reference, order_type, order_id, guest_token } = req.body || {};
     let user = null;
-    if (order_type === 'vtu' && !(req.headers.authorization || '').trim()) {
+    if ((order_type === 'vtu' || order_type === 'bill') && !(req.headers.authorization || '').trim()) {
       // guest checkout: the secret token stands in for a login (ownership is still checked against the order itself)
-      const { data: g } = await sb.from('vtu_orders').select('is_guest, guest_token').eq('id', order_id || '').maybeSingle();
+      const { data: g } = await sb.from(order_type === 'bill' ? 'bills_transactions' : 'vtu_orders').select('is_guest, guest_token').eq('id', order_id || '').maybeSingle();
       if (!(g && g.is_guest && guest_token && String(g.guest_token) === String(guest_token))) return res.status(401).json({ error: 'Please sign in again.' });
     } else {
       user = await requireUser(req, res, sb);
@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
     }
 
     if (!reference || !order_type || !order_id) return res.status(400).json({ error: 'Missing reference/order_type/order_id' });
-    if (!['escrow', 'food', 'wallet_topup', 'vtu'].includes(order_type)) return res.status(400).json({ error: 'Invalid order_type' });
+    if (!['escrow', 'food', 'wallet_topup', 'vtu', 'bill'].includes(order_type)) return res.status(400).json({ error: 'Invalid order_type' });
 
     const data = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
     if (data.data.status !== 'success') {

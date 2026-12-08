@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <script src="theme.js?v=1"></script>
+<script src="snap.js?v=1"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Camplugie — Bills</title>
+<title>Camplugie — Electricity & Cable TV</title>
 <link rel="stylesheet" href="style.css">
 <style>
 /* ===== Camplugie Airtime & Data — premium layer (same theme tokens: --brand purple, --accent amber) ===== */
@@ -172,53 +173,343 @@
 <style>.b-btn{width:100%;margin-top:14px;padding:15px;border:0;border-radius:18px;background:var(--brand-dark);color:#fff;font:inherit;font-weight:800}.b-btn:disabled{opacity:.45}
 .b-card{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:8px 16px;box-shadow:var(--shadow)}.b-card div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;color:var(--text3)}.b-card b{color:var(--text);text-align:right}.b-card .tot{border-top:2px dashed var(--border);font-size:20px}
 .b-mid{text-align:center;padding:30px 0}.b-mid p{color:var(--text3)}.b-tick,.b-spin{width:72px;height:72px;margin:0 auto 14px;border-radius:50%}.b-tick{background:var(--money);color:var(--on-money);display:grid;place-items:center;font-size:36px}.b-spin{border:6px solid var(--brand-soft);border-top-color:var(--brand);animation:r 1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
-.b-token{background:var(--accent-soft);color:var(--accent);border-radius:18px;padding:16px;margin-bottom:12px;text-align:center;font-size:19px;font-weight:900}.b-token small{display:block;font-size:12px}</style></head><body><div class="app-shell"><header class="tu-bar"><button class="icon-btn" id="back" aria-label="Back">‹</button><h1 id="bar"></h1><a class="tu-wallet" href="wallet.html" id="bal"></a></header><main class="tu-wrap" id="app"></main></div>
-<script src="receipt.js?v=2"></script>
+.b-token{background:var(--accent-soft);color:var(--accent);border-radius:18px;padding:16px;margin-bottom:12px;text-align:center;font-size:19px;font-weight:900}.b-token small{display:block;font-size:12px}</style>
+<style>
+/* bills additions — same tokens as the rest of the page */
+.b-vf { width:100%; margin-top:11px; border:1.5px solid var(--brand); background: var(--brand-soft); color: var(--brand-dark); font:inherit; font-weight:900; font-size:14.5px; padding:14px; border-radius:16px; cursor:pointer; }
+:root[data-theme="dark"] .b-vf { color: var(--brand); }
+.b-vf:disabled { opacity:.5; cursor:not-allowed; }
+.b-vf.ok { border-color: var(--money); background: rgba(5,150,105,.12); color: var(--money); cursor:default; }
+.b-warn { color: var(--accent); font-size:12.5px; font-weight:800; margin:7px 5px 0; }
+.b-chips4 { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+.b-chips4 .tu-chip { font-size:13px; padding:12px 4px; }
+.b-chips2 { display:grid; grid-template-columns:repeat(2,1fr); gap:9px; }
+.b-tokenbox { position:relative; background: var(--accent-soft); border:1.5px dashed var(--accent); color: var(--text); border-radius:20px; padding:16px; margin:0 2px 14px; text-align:center; }
+.b-tokenbox small { display:block; font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color: var(--accent); }
+.b-tokenbox b { display:block; font-size:19px; font-weight:900; letter-spacing:.02em; margin:6px 0 10px; font-variant-numeric: tabular-nums; word-break:normal; overflow-wrap:anywhere; }
+.b-tokenbox button { border:0; background: var(--surface); color: var(--brand-dark); font:inherit; font-weight:800; font-size:12.5px; padding:9px 14px; border-radius:12px; cursor:pointer; }
+:root[data-theme="dark"] .b-tokenbox button { color: var(--brand); }
+.tu-ord .tk { color: var(--accent); font-weight:900; letter-spacing:.04em; user-select:all; }
+.b-note { font-size:12px; color: var(--text3); font-weight:600; text-align:center; margin:12px 8px 0; line-height:1.5; }
+</style>
+</head><body><div class="app-shell">
+  <header class="tu-bar">
+    <button class="icon-btn" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <h1 id="barTitle">Electricity</h1>
+    <a class="tu-wallet hide" id="walletLink" href="wallet.html" aria-label="Wallet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span id="walletPill">₦—</span></a>
+    <div class="tu-auth hide" id="authLinks"><a href="auth.html">Log in</a><a class="solid" href="auth.html?view=signup">Sign up</a></div>
+  </header>
+  <main class="tu-wrap" id="app"></main>
+  <div class="tu-cta hide" id="cta">
+    <div class="sum"><span id="ctaLabel">You pay</span><b id="ctaTotal">₦0</b></div>
+    <button class="tu-btn" id="ctaBtn" disabled>Continue</button>
+  </div>
+</div>
+<div class="tu-toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<script src="config.js?v=2"></script>
+<script src="payments.js?v=8"></script>
+<script src="receipt.js?v=3"></script>
 <script>
-const FEE=70,Q=new URLSearchParams(location.search);
-const DEMO=Q.has('demo')&&['','localhost','127.0.0.1'].includes(location.hostname); // never on the live site
-const DISCOS='IE EKEDC AEDC IBEDC KEDCO PHED JEDC KAEDCO EEDC BEDC ABEDC YEDC'.split(' ');
-const TV={GOtv:[['Easy',4000],['Starter',6000],['Select',11000],['Sports',21000]],DStv:[['Starter',6000],['Select',11000],['Sports',21000],['Premium',44500]],StarTimes:[['Nova',2100],['Basic',4000],['Classic',6000]]};
-const $=s=>document.querySelector(s),N=n=>'₦'+n.toLocaleString('en-NG');
-const S={s:Q.get('s')=='tv'?'tv':'power',step:'form',disco:'IBEDC',type:'Prepaid',tv:'GOtv',plan:'0',acct:'',phone:'',amt:'',name:'',buyer:'',pay:Q.has('guest')?'card':'wallet'};
-const P=()=>S.s=='power',price=()=>P()?+S.amt||0:TV[S.tv][S.plan][1];
-const chips=(k,l)=>`<div class="tu-chips">${l.map(([v,x])=>`<button class="tu-chip ${S[k]==v?'on':''}" data-k="${k}" data-v="${v}">${x}</button>`).join('')}</div>`;
-const field=(k,ph)=>`<label class="tu-field"><input data-i="${k}" inputmode="numeric" placeholder="${ph}" aria-label="${ph}" value="${S[k]}"></label>`;
-const label=(a,b='')=>`<div class="tu-label">${a}<small>${b}</small></div>`;
-const GUEST=Q.has('guest');
-const row=(k,v,c='')=>`<div class="tu-row ${c}"><span>${k}</span><b>${v}</b></div>`;
-const rows=()=>`<div class="tu-card">${row('Product',P()?S.disco+' '+S.type:S.tv+' '+TV[S.tv][S.plan][0])}${row(P()?'Meter number':'Smartcard / IUC',S.acct)}${row('Customer',S.name)}${S.phone?row('Phone',S.phone):''}${row('Paid with',S.pay=='wallet'?'Camplugie wallet':'Paystack')}${row(P()?'Electricity':'Package',N(price()))}${row('Service fee',N(FEE))}${row('Total',N(price()+FEE),'total')}</div>`;
-const opt=(v,t,s)=>`<button type="button" class="tu-pay ${S.pay==v?'on':''}" data-k="pay" data-v="${v}"><span class="ic">${v=='wallet'?'👛':'💳'}</span><span><b>${t}</b><small>${s}</small></span><span class="rd"></span></button>`;
-const payBox=()=>(GUEST?`<div class="tu-guest"><span class="tag">🔓 Guest checkout</span><p>No account needed. Enter your number for the receipt.</p><label class="tu-field"><input data-i="buyer" inputmode="numeric" placeholder="Your phone number" value="${S.buyer}"></label></div>`:'')+label('Pay with')+(GUEST?'':opt('wallet','Camplugie wallet','Balance ₦25,000 (demo)'))+opt('card','Card / bank transfer','Pay securely with Paystack');
-const canPay=()=>S.pay=='wallet'?price()+FEE<=25000:!GUEST||/^0\d{10}$/.test(S.buyer);
-const ready=()=>DEMO&&S.name&&price()>=100&&(!P()||/^0\d{10}$/.test(S.phone));
-const cta=()=>!DEMO?'Payment unavailable':ready()?'Continue · '+N(price()+FEE):'Complete the details';
-const btn=(id,x,off)=>`<button class="tu-btn" style="margin-top:14px" id="${id}" ${off?'disabled':''}>${x}</button>`;
-function draw(){
- $('#bar').textContent={form:P()?'Electricity':'Cable TV',pay:'Checkout',wait:'Processing',done:'Receipt'}[S.step];
- $('#bal').textContent=GUEST?'Guest':DEMO?'₦25,000 · demo':'Wallet';
- let h='';
- if(S.step=='form'){
-  h=`<section class="tu-hero-card"><h2>${P()?'Light up your room':'Keep your TV on'}</h2><p><i>${N(FEE)} flat fee</i><i>Pay from wallet</i></p><div class="tu-seg"><button data-s="power" class="${P()?'on':''}">Electricity</button><button data-s="tv" class="${P()?'':'on'}">Cable TV</button></div></section>`
-  +(P()?label('Distribution company')+chips('disco',DISCOS.map(d=>[d,d]))+label('Meter type')+chips('type',[['Prepaid','Prepaid'],['Postpaid','Postpaid']]):label('Provider')+chips('tv',Object.keys(TV).map(x=>[x,x])))
-  +label(P()?'Meter number':'Smartcard / IUC number')+field('acct',P()?'10 to 13 digits':'10 or 11 digits')+btn('verify',S.name?'✓ '+S.name:'Verify customer')+'<div class="tu-err" id="err"></div>'
-  +(P()?label('Amount','Minimum ₦100')+chips('amt',[1000,2000,3000,5000,10000,20000].map(a=>[a,N(a)]))+'<div style="height:10px"></div>'+field('amt','Other amount')+label('Phone number','For your token')+field('phone','08012345678'):label('Package','Monthly')+chips('plan',TV[S.tv].map((p,i)=>[i,p[0]+'<br><small>'+N(p[1])+'</small>'])))
-  +btn('next',cta(),!ready());
- } else if(S.step=='pay') h=label('Check before you pay')+rows()+payBox()+btn('go','Pay '+N(price()+FEE),!canPay());
- else if(S.step=='wait') h='<div class="b-mid"><div class="b-spin"></div><h2>Sending your payment</h2><p>Keep this page open.</p></div>';
- else h=`<div class="tu-res ok"><div class="ring">✓</div><h2>Preview receipt</h2><div class="amt">${N(price()+FEE)}</div><p>Demo only. No money moved.</p></div>${P()&&S.type=='Prepaid'?'<div class="b-token"><small>Sample token</small>0000 0000 0000 0000 0000</div>':''}<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">CP-SAMPLE0001</b></div></div>${rows()}<button class="tu-btn" id="again">Done</button>`;
- $('#app').innerHTML=h;
- if(S.step=='done')CPReceipt.add($('#app'));
+const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
+window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.CPSession && window.CPSession.harden(window.sb);
+
+const Q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const N = (n) => '₦' + Number(n).toLocaleString('en-NG');
+const TVN = { dstv: 'DStv', gotv: 'GOtv', startimes: 'StarTimes' };
+const GUEST_KEY = 'cp_guest_bills';
+const S = {
+  s: Q.get('s') === 'tv' ? 'tv' : 'power', step: 'form', user: null, balance: 0, fee: null,
+  disco: '', type: 'prepaid', tv: 'dstv', plan: null, cat: 'Monthly',
+  acct: '', phone: '', amt: '', name: '', warn: '', vkey: '', verifying: false,
+  method: 'card', gch: 'card', busy: false,
+  power: { list: null, error: '' }, cable: {}, order: null, guestToken: null, hist: null,
+};
+const isGuest = () => !S.user;
+const cap = (t) => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+const P = () => S.s === 'power';
+const shortName = (p) => String(p.plan_name || p.plan_code).replace(/\s*Electricity Distribution\s*/i, '').replace(/\s*Electric\s*$/i, '').trim();
+const phoneOk = (v) => /^0\d{10}$/.test(v) && ['070', '080', '081', '090', '091'].includes(v.slice(0, 3));
+const cleanPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('234')) d = '0' + d.slice(3); return d.slice(0, 11); };
+const discoObj = () => (S.power.list || []).find((p) => p.plan_code === S.disco) || null;
+const cableList = () => (S.cable[S.tv] && S.cable[S.tv].list) || null;
+const planObj = () => (cableList() || []).find((p) => String(p.plan_code) === String(S.plan)) || null;
+const base = () => (P() ? (parseInt(S.amt, 10) || 0) : (planObj() ? Number(planObj().amount) : 0));
+const total = () => (base() && S.fee != null ? base() + S.fee : 0);
+const key = () => [S.s, P() ? S.disco : S.tv, P() ? S.type : '', S.acct].join('|');
+const verified = () => !!S.name && S.vkey === key();
+const acctOk = () => (P() ? /^\d{10,13}$/ : /^\d{10,11}$/).test(S.acct);
+const amtOk = () => { const d = discoObj(), a = parseInt(S.amt, 10) || 0; return !!d && a >= Number(d.min_amount) && a <= Number(d.max_amount); };
+const ready = () => verified() && phoneOk(S.phone) && S.fee != null && (P() ? amtOk() : !!planObj());
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3600); }
+
+// "Nova (Dish) =N2100 ( 1 Month)" → { name: 'Nova (Dish)', validity: '1 Month' }
+function planText(p) {
+  const d = String(p.description || p.display || p.plan_code);
+  const name = d.replace(/\s*=\s*N?\s*[\d,]+.*$/, '').trim() || String(p.display || p.plan_code);
+  const m = d.match(/\(\s*(\d+\s*[A-Za-z]+)\s*\)\s*$/);
+  return { name, validity: m ? m[1].replace(/\s+/g, ' ') : '' };
 }
-document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.s){Object.assign(S,{s:d.s,acct:'',name:'',phone:''})}
- else if(d.k){S[d.k]=d.v;if(['disco','type','tv'].includes(d.k))S.name='';if(d.k=='tv')S.plan='0'}
- else if(b.id=='verify'){const ok=(P()?/^\d{10,13}$/:/^\d{10,11}$/).test(S.acct);if(!DEMO||!ok){$('#err').textContent=ok?'Verification is not switched on yet.':'Check the number and try again.';return}S.name='Sample Customer'}
- else if(b.id=='next')S.step='pay';
- else if(b.id=='go'){S.step='wait';setTimeout(()=>{S.step='done';draw()},1500)}
- else if(b.id=='again'){S.step='form';S.name=S.acct=''}
- else if(b.id=='back'){if(S.step=='pay')S.step='form';else{location.href='home.html';return}}
- draw()};
-document.oninput=e=>{const k=e.target.dataset.i;if(!k)return;S[k]=e.target.value=e.target.value.replace(/\D/g,'');if(k=='acct'){S.name='';$('#verify').textContent='Verify customer'}const g=$('#go');if(g)g.disabled=!canPay();const n=$('#next');if(!n)return;n.disabled=!ready();n.textContent=cta()};
-draw();
+const catOf = (p) => { const v = planText(p).validity; return /day/i.test(v) ? 'Daily' : /week/i.test(v) ? 'Weekly' : 'Monthly'; };
+
+/* ------------------------------------------------------------ loading */
+async function loadPower(force) {
+  if (!force && S.power.list) return;
+  S.power = { list: null, error: '', loading: true }; draw();
+  try { const r = await CPPay.billPlans('electricity'); S.power = { list: r.plans || [], error: '' }; if (r.fee != null) S.fee = Number(r.fee); if (!S.disco && S.power.list[0]) S.disco = S.power.list[0].plan_code; }
+  catch (e) { S.power = { list: null, error: e.message || 'Could not load electricity companies.' }; }
+  draw();
+}
+async function loadCable(id, force) {
+  if (!force && S.cable[id] && S.cable[id].list) return;
+  S.cable[id] = { loading: true }; draw();
+  try { const r = await CPPay.billPlans('cable', id); S.cable[id] = { list: r.plans || [] }; if (r.fee != null) S.fee = Number(r.fee); }
+  catch (e) { S.cable[id] = { error: e.message || 'Could not load packages.' }; }
+  if (S.tv === id) draw();
+}
+function resetVerify() { S.name = ''; S.warn = ''; S.vkey = ''; }
+
+/* ------------------------------------------------------------ step 1 */
+const chips = (k, items, cls = '') => `<div class="tu-chips ${cls}">${items.map(([v, x]) => `<button type="button" class="tu-chip ${String(S[k]) === String(v) ? 'on' : ''}" data-k="${k}" data-v="${esc(v)}">${x}</button>`).join('')}</div>`;
+const label = (a, b = '') => `<div class="tu-label">${a}<small>${b}</small></div>`;
+const field = (k, ph, mode = 'numeric') => `<label class="tu-field"><input data-i="${k}" inputmode="${mode}" placeholder="${ph}" aria-label="${ph}" value="${esc(S[k])}" autocomplete="off"></label>`;
+function formHTML() {
+  let h = `<section class="tu-hero-card"><h2>${P() ? 'Buy electricity' : 'Renew your TV'}</h2><p><i>${S.fee != null ? N(S.fee) + ' service fee' : 'Instant token'}</i><i>${isGuest() ? '🔓 No account needed' : '💳 Wallet or card'}</i></p>
+    <div class="tu-seg"><button type="button" data-s="power" class="${P() ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Electricity</button><button type="button" data-s="tv" class="${P() ? '' : 'on'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>Cable TV</button></div></section>`;
+  if (P()) {
+    h += label('Distribution company');
+    if (S.power.loading || (!S.power.list && !S.power.error)) h += '<div class="tu-skel"></div>';
+    else if (S.power.error) h += `<div class="tu-empty"><div class="ico">!</div>${esc(S.power.error)}<br><button type="button" id="retry">Try again</button></div>`;
+    else h += chips('disco', S.power.list.map((p) => [p.plan_code, esc(shortName(p))]), 'b-chips4');
+    h += label('Meter type') + `<div class="b-chips2">${[['prepaid', 'Prepaid'], ['postpaid', 'Postpaid']].map(([v, x]) => `<button type="button" class="tu-chip ${S.type === v ? 'on' : ''}" data-k="type" data-v="${v}">${x}</button>`).join('')}</div>`;
+    h += label('Meter number', '10 to 13 digits') + field('acct', 'Enter meter number');
+  } else {
+    h += label('Provider') + `<div class="tu-chips">${Object.keys(TVN).map((id) => `<button type="button" class="tu-chip ${S.tv === id ? 'on' : ''}" data-k="tv" data-v="${id}">${TVN[id]}</button>`).join('')}</div>`;
+    h += label('Smartcard / IUC number', '10 or 11 digits') + field('acct', 'Enter smartcard / IUC number');
+  }
+  h += `<button type="button" class="b-vf ${verified() ? 'ok' : ''}" id="verify" ${verified() || S.verifying || !acctOk() ? 'disabled' : ''}>${verified() ? '✓ ' + esc(S.name) : S.verifying ? 'Checking…' : 'Verify customer'}</button><div class="tu-err" id="err"></div>${verified() && S.warn ? `<div class="b-warn">${esc(S.warn)}</div>` : ''}`;
+  if (P()) {
+    const d = discoObj();
+    h += label('Amount', d ? `${N(d.min_amount)} – ${N(d.max_amount)}` : '') + chips('amt', [1000, 2000, 3000, 5000, 10000, 20000].map((a) => [a, N(a)])) + '<div style="height:10px"></div>'
+      + `<label class="tu-field"><span class="pre">₦</span><input data-i="amt" inputmode="numeric" placeholder="Other amount" aria-label="Other amount" value="${esc(S.amt)}" autocomplete="off"></label><div class="tu-err" id="amtErr"></div>`;
+  } else {
+    const st = S.cable[S.tv];
+    h += `<div class="tu-title-row"><b>${TVN[S.tv]} packages</b><small id="planCount"></small></div>`;
+    if (!st || st.loading) h += '<div class="tu-plans">' + '<div class="tu-skel"></div>'.repeat(4) + '</div>';
+    else if (st.error) h += `<div class="tu-empty"><div class="ico">!</div>${esc(st.error)}<br><button type="button" id="retry">Try again</button></div>`;
+    else if (!st.list.length) h += '<div class="tu-empty soft"><div class="ico">📭</div>No packages are available for this provider right now.</div>';
+    else {
+      const names = ['Daily', 'Weekly', 'Monthly'].filter((c) => st.list.some((p) => catOf(p) === c));
+      if (!names.includes(S.cat)) S.cat = names[0];
+      h += `<div class="tu-cats">${names.map((c) => `<button type="button" class="tu-cat ${S.cat === c ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div>`;
+      h += '<div class="tu-plans">' + st.list.filter((p) => catOf(p) === S.cat).map((p) => { const t = planText(p); return `<button type="button" class="tu-plan ${String(S.plan) === String(p.plan_code) ? 'on' : ''}" data-plan="${esc(p.plan_code)}"><b style="font-size:16px">${esc(t.name)}</b>${t.validity ? `<span>${esc(t.validity)}</span>` : ''}<em>${N(p.amount)}</em></button>`; }).join('') + '</div>';
+    }
+  }
+  h += label('Phone number', 'For your token & receipt') + field('phone', '08012345678', 'tel') + '<div class="tu-err" id="phoneErr"></div>';
+  h += histBlock();
+  return h;
+}
+function histBlock() {
+  const list = S.hist;
+  if (!list || !list.length) return '';
+  const stc = (o) => o.status === 'SUCCESS' ? ['success', 'Successful'] : (o.status === 'FAILED' || o.status === 'REFUNDED') ? ['failed', o.refunded ? 'Refunded' : 'Failed'] : ['wait', 'Processing'];
+  return `<section class="tu-hist"><div class="tu-title-row" style="margin-top:0"><b>${isGuest() ? 'Your recent bills on this phone' : 'Recent bills'}</b></div>` + list.slice(0, 8).map((o) => {
+    const pw = o.service_type === 'electricity', [cls, txt] = stc(o);
+    const title = pw ? `${esc(o.plan_label || 'Electricity').replace(/ Electricity Distribution/i, '')} · ${esc(cap(o.meter_type))}` : `${esc(o.provider_name)} · ${esc(o.plan_label ? planText({ description: o.plan_label }).name : '')}`;
+    const when = new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+    return `<div class="tu-ord"><i style="background:${pw ? '#F59E0B' : '#7C3AED'}">${pw ? '⚡' : 'TV'}</i><div><b>${title}${o.is_guest ? '<span class="gt">GUEST</span>' : ''}</b><small>${esc(o.iuc_or_meter)} · ${when}${o.txn_ref ? ' · ' + esc(o.txn_ref) : ''}</small>${o.token ? `<small class="tk">Token: ${esc(o.token)}</small>` : ''}</div><div class="r"><b>${N(o.total_amount)}</b><span class="st ${cls}">${txt}</span></div></div>`;
+  }).join('') + '</section>';
+}
+
+/* ------------------------------------------------------------ step 2 · checkout */
+const rowH = (k, v, c = '') => `<div class="tu-row ${c}"><span>${k}</span><b>${v}</b></div>`;
+const productName = () => (P() ? `${esc(shortName(discoObj() || { plan_code: S.disco }))} ${esc(cap(S.type))}` : `${TVN[S.tv]} ${esc(planText(planObj() || { plan_code: '' }).name)}`);
+function summaryRows(paidWith) {
+  return `<div class="tu-card">${rowH('Product', productName())}${rowH(P() ? 'Meter number' : 'Smartcard / IUC', esc(S.acct))}${rowH('Customer', esc(S.name))}${rowH('Phone', esc(S.phone))}${paidWith ? rowH('Paid with', paidWith) : ''}${rowH(P() ? 'Electricity' : 'Package', N(base()))}${rowH('Service fee', N(S.fee))}${rowH('Total', N(total()), 'total')}</div>`;
+}
+const payOpt = (id, on, icon, t, s) => `<button class="tu-pay ${on ? 'on' : ''}" type="button" id="${id}"><span class="ic">${icon}</span><span><b>${t}</b><small>${s}</small></span><span class="rd"></span></button>`;
+const ICO_CARD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+const ICO_BANK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><line x1="9" y1="21" x2="9" y2="14"/><line x1="15" y1="21" x2="15" y2="14"/></svg>';
+const ICO_WALLET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>';
+function payHTML() {
+  let h = label('Check before you pay') + summaryRows('');
+  if (isGuest()) {
+    h += `<div class="tu-guest"><span class="tag">🔓 Guest checkout</span><p>No account, password or email needed. Your receipt${P() && S.type === 'prepaid' ? ' and token' : ''} will show right after payment.</p></div>`
+      + label('Pay with') + payOpt('gCard', S.gch === 'card', ICO_CARD, 'Debit card', 'Pay securely with Paystack') + payOpt('gTransfer', S.gch === 'transfer', ICO_BANK, 'Bank transfer', 'Pay from your bank app')
+      + `<p class="tu-links">Prefer an account? <a href="auth.html">Log in</a> · <a href="auth.html?view=signup">Sign up</a></p>`;
+  } else {
+    const enough = S.balance >= total() * 100;
+    h += label('Pay with') + payOpt('payWallet', S.method === 'wallet', ICO_WALLET, 'Camplugie wallet', enough ? `Balance ${N(S.balance / 100)}` : `Balance ${N(S.balance / 100)} — not enough · <a href="wallet.html">Top up</a>`).replace('class="tu-pay', `${enough ? '' : 'disabled '}class="tu-pay`)
+      + payOpt('payCard', S.method === 'card', ICO_CARD, 'Card / bank transfer', 'Pay securely with Paystack');
+  }
+  return h + `<p class="tu-note">${isGuest() ? 'If we can’t complete it, your payment is refunded to your card / bank automatically.' : 'If we can’t complete it, your money goes straight back to your wallet.'}</p>`;
+}
+
+/* ------------------------------------------------------------ drawing */
+function draw() {
+  const step = S.step;
+  $('barTitle').textContent = { form: P() ? 'Electricity' : 'Cable TV', pay: 'Checkout', busy: 'Processing', res: 'Receipt' }[step];
+  $('app').innerHTML = step === 'form' ? formHTML() : step === 'pay' ? payHTML() : step === 'busy' ? RES.busy() : $('app').innerHTML;
+  const cta = $('cta'); cta.classList.toggle('hide', step === 'busy' || step === 'res');
+  if (step === 'form') {
+    $('ctaLabel').textContent = base() ? (P() ? `${esc(shortName(discoObj() || { plan_code: '' }))} · ${cap(S.type)}` : `${TVN[S.tv]} · ${planText(planObj() || { plan_code: '' }).name}`) : 'You pay';
+    $('ctaTotal').textContent = total() ? N(total()) : '₦0'; $('ctaBtn').textContent = 'Continue'; $('ctaBtn').disabled = !ready();
+  } else if (step === 'pay') {
+    $('ctaLabel').textContent = 'Total'; $('ctaTotal').textContent = N(total()); $('ctaBtn').textContent = `Pay ${N(total())}`; $('ctaBtn').disabled = S.busy;
+  }
+  window.scrollTo(0, 0);
+}
+function refreshCTA() { if (S.step !== 'form') return; $('ctaTotal').textContent = total() ? N(total()) : '₦0'; $('ctaBtn').disabled = !ready(); const v = $('verify'); if (v && !verified()) v.disabled = S.verifying || !acctOk(); }
+
+/* ------------------------------------------------------------ result screens */
+const ICON = { ok: '<polyline points="20 6 9 17 4 12"/>', bad: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', wait: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' };
+const ring = (k, w) => `<div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></div>`;
+const RES = {
+  busy: () => '<div class="tu-res wait"><div class="ring" style="background:none;box-shadow:none"><div class="tu-spin"></div></div><h2>Processing…</h2><p>Please keep this screen open. This can take up to a minute.</p></div>',
+  ok: (o) => `<div class="tu-res ok">${ring('ok', 3)}<h2>${o.service_type === 'electricity' && o.token ? 'Token ready' : 'Payment Successful'}</h2><div class="amt">${N(o.total_amount)}</div><p>${o.service_type === 'electricity' ? 'Your electricity payment for' : 'Your ' + esc(o.provider_name) + ' subscription for'} <b>${esc(o.iuc_or_meter)}</b> went through.</p></div>`,
+  bad: (o) => `<div class="tu-res bad">${ring('bad', 3)}<h2>Couldn’t complete it</h2><p>We weren’t able to complete this payment for ${esc(o.iuc_or_meter)}. ${o.refunded ? (o.is_guest ? 'Your payment of <b>' + N(o.total_amount) + '</b> is being refunded to your card / bank — it can take a few business days to show.' : '<b>' + N(o.total_amount) + '</b> is back in your wallet.') : 'Your refund is being processed.'}</p></div>`,
+  wait: (o) => `<div class="tu-res wait">${ring('wait', 2.6)}<h2>Still processing</h2><p>Your payment for ${esc(o.iuc_or_meter)} is taking longer than usual. Keep your Transaction ID below — ${o.is_guest ? 'if it can’t be completed you’ll be refunded.' : 'we’ll notify you, and if it fails you’re refunded automatically.'}</p></div>`,
+};
+function receiptHTML(o) {
+  const pw = o.service_type === 'electricity';
+  const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const tok = o.token ? `<div class="b-tokenbox b-token"><small>Your token</small><b id="tokText">${esc(o.token)}</b><button type="button" id="copyTok">Copy token</button></div>` : '';
+  const txn = o.txn_ref ? `<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">${esc(o.txn_ref)}</b></div><button type="button" id="copyTxn">Copy</button></div>` : '';
+  const prod = pw ? `${esc((o.plan_label || 'Electricity').replace(/ Electricity Distribution/i, ''))} ${esc(cap(o.meter_type))}` : `${esc(o.provider_name)} ${esc(planText({ description: o.plan_label }).name)}`;
+  return `${tok}${txn}<div class="tu-card" style="margin:0 2px">${rowH('Product', prod)}${rowH(pw ? 'Meter number' : 'Smartcard / IUC', esc(o.iuc_or_meter))}${rowH('Customer', esc(o.customer_name))}${rowH('Phone', esc(o.phone))}${rowH('Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer')}${rowH('Date', esc(when))}${rowH(pw ? 'Electricity' : 'Package', N(o.base_amount))}${rowH('Service fee', N(o.fee))}${rowH('Total', N(o.total_amount), 'total')}</div>
+  ${o.status === 'SUCCESS' && pw && o.meter_type === 'postpaid' ? '<p class="b-note">Postpaid payments are credited to your account by the distribution company — there is no token.</p>' : ''}
+  <div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${o.is_guest ? '<button class="tu-btn soft" id="signupBtn">Create account to track your bills</button>' : ''}<button class="tu-btn ghost" id="againBtn">Pay another bill</button></div>`;
+}
+function showResult(o) {
+  S.step = 'res'; $('cta').classList.add('hide');
+  const k = o.status === 'SUCCESS' ? 'ok' : (o.status === 'FAILED' || o.status === 'REFUNDED') ? 'bad' : 'wait';
+  $('barTitle').textContent = 'Receipt';
+  $('app').innerHTML = RES[k](o) + receiptHTML(o);
+  window.CPReceipt && CPReceipt.add($('app'));
+  window.scrollTo(0, 0);
+  $('doneBtn').onclick = () => { location.href = isGuest() ? 'index.html' : 'home.html'; };
+  $('againBtn').onclick = () => { S.step = 'form'; Object.assign(S, { acct: '', amt: '', phone: '', plan: null, order: null, guestToken: null, busy: false }); resetVerify(); loadHistory(); draw(); };
+  const su = $('signupBtn'); if (su) su.onclick = () => { location.href = 'auth.html?view=signup'; };
+  const copy = (id, el, txt, back) => { const b = $(id); if (!b) return; b.onclick = () => { try { navigator.clipboard.writeText(txt); } catch (_) {} b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = back; }, 1800); }; };
+  copy('copyTxn', null, o.txn_ref, 'Copy'); copy('copyTok', null, o.token, 'Copy token');
+}
+
+/* ------------------------------------------------------------ guest orders kept on this phone (so a token is never lost) */
+function rememberGuest(id, token) { try { const l = JSON.parse(localStorage.getItem(GUEST_KEY) || '[]').filter((x) => x.id !== id); l.unshift({ id, token }); localStorage.setItem(GUEST_KEY, JSON.stringify(l.slice(0, 8))); } catch (_) {} }
+async function loadHistory() {
+  try {
+    if (S.user) { const r = await CPPay.billHistory(); S.hist = r.transactions || []; }
+    else {
+      const l = JSON.parse(localStorage.getItem(GUEST_KEY) || '[]');
+      const got = await Promise.all(l.map((x) => CPPay.billStatus(x.id, x.token).then((r) => r.order).catch(() => null)));
+      S.hist = got.filter((o) => o && o.status !== 'AWAITING_PAYMENT');
+    }
+  } catch (_) { S.hist = []; }
+  if (S.step === 'form') { const y = window.scrollY; draw(); window.scrollTo(0, y); }
+}
+
+/* ------------------------------------------------------------ pay */
+async function waitFinal(order) {
+  let o = order;
+  for (let i = 0; i < 12 && o && ['AWAITING_PAYMENT', 'PAID', 'PENDING'].includes(o.status); i++) {
+    await new Promise((r) => setTimeout(r, i === 0 ? 800 : 3000));
+    try { o = (await CPPay.billStatus(order.id, S.guestToken)).order; } catch (_) { /* keep trying */ }
+  }
+  return o;
+}
+async function pay() {
+  if (S.busy) return;
+  if (!ready()) { S.step = 'form'; draw(); return; }
+  if (isGuest() ? false : (S.method === 'wallet' && S.balance < total() * 100)) { toast('Your wallet balance is not enough'); return; }
+  S.busy = true; $('ctaBtn').disabled = true;
+  try {
+    const created = await CPPay.billCreate({
+      service: P() ? 'electricity' : 'cable', provider: P() ? S.disco : S.tv, account: S.acct, phone: S.phone,
+      ...(P() ? { type: S.type, amount: parseInt(S.amt, 10) } : { plan: S.plan }), ...(isGuest() ? { pay_channel: S.gch } : {}),
+    });
+    const order = created.order; S.guestToken = created.guest_token || null; S.order = order;
+    if (S.guestToken) rememberGuest(order.id, S.guestToken);
+    if (Math.round(order.total_amount * 100) !== Math.round(total() * 100)) { S.busy = false; S.plan = null; S.step = 'form'; draw(); toast('The price changed — please check and choose again'); return; }
+    let final;
+    if (!isGuest() && S.method === 'wallet') { S.step = 'busy'; draw(); final = (await CPPay.billPayWithWallet(order.id)).order; }
+    else {
+      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken });
+      S.step = 'busy'; draw(); final = (await CPPay.billStatus(order.id, S.guestToken)).order;
+    }
+    final = await waitFinal(final);
+    S.busy = false; if (S.user) loadBalance();
+    showResult(final);
+  } catch (e) {
+    S.busy = false;
+    if (S.step === 'busy') { S.step = 'pay'; draw(); }
+    $('ctaBtn').disabled = false;
+    toast(e.message === 'Payment window closed' ? 'Payment cancelled' : (e.message || 'Something went wrong'));
+  }
+}
+
+/* ------------------------------------------------------------ events */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (S.step === 'form') {
+    if (d.s) { S.s = d.s; S.acct = ''; S.plan = null; resetVerify(); if (S.s === 'tv') loadCable(S.tv); else loadPower(); draw(); }
+    else if (d.k === 'amt') { S.amt = String(d.v); draw(); }
+    else if (d.k) {
+      S[d.k] = d.v;
+      if (['disco', 'type', 'tv'].includes(d.k)) resetVerify();
+      if (d.k === 'tv') { S.plan = null; S.cat = 'Monthly'; loadCable(S.tv); }
+      draw();
+    }
+    else if (d.cat) { S.cat = d.cat; draw(); }
+    else if (d.plan) { S.plan = d.plan; draw(); }
+    else if (b.id === 'retry') { P() ? loadPower(true) : loadCable(S.tv, true); }
+    else if (b.id === 'verify') {
+      if (S.verifying || !acctOk()) return;
+      S.verifying = true; const k0 = key(); b.disabled = true; b.textContent = 'Checking…'; $('err').textContent = '';
+      try {
+        const r = await CPPay.billVerify({ service: P() ? 'electricity' : 'cable', provider: P() ? S.disco : S.tv, account: S.acct, type: S.type });
+        if (key() === k0) { S.name = r.customer_name; S.warn = r.warning || ''; S.vkey = k0; if (r.fee != null) S.fee = Number(r.fee); }
+      } catch (err) { if (key() === k0) { const el = $('err'); if (el) el.textContent = err.message || 'Could not verify. Check the number and try again.'; } }
+      S.verifying = false; const y = window.scrollY; draw(); window.scrollTo(0, y); const el = $('err'); if (el && !verified() && !acctOk()) el.textContent = '';
+    }
+  } else if (S.step === 'pay') {
+    if (b.id === 'gCard') { S.gch = 'card'; draw2(); } else if (b.id === 'gTransfer') { S.gch = 'transfer'; draw2(); }
+    else if (b.id === 'payWallet' && !b.disabled && !e.target.closest('a')) { S.method = 'wallet'; draw2(); }
+    else if (b.id === 'payCard') { S.method = 'card'; draw2(); }
+  }
+});
+function draw2() { const y = window.scrollY; const s = S.step; $('app').innerHTML = payHTML(); window.scrollTo(0, y); S.step = s; }
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset && e.target.dataset.i; if (!k) return;
+  if (k === 'phone') { S.phone = e.target.value = cleanPhone(e.target.value); $('phoneErr').textContent = S.phone.length === 11 && !phoneOk(S.phone) ? 'Enter a valid Nigerian number (070, 080, 081, 090 or 091)' : ''; }
+  else if (k === 'acct') { S.acct = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 13); if (S.vkey && S.vkey !== key()) { resetVerify(); const v = $('verify'); if (v) { v.className = 'b-vf'; v.textContent = 'Verify customer'; } const w = document.querySelector('.b-warn'); if (w) w.remove(); } }
+  else if (k === 'amt') {
+    S.amt = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 7); const d = discoObj(), a = parseInt(S.amt, 10) || 0;
+    $('amtErr').textContent = d && a && (a < Number(d.min_amount) || a > Number(d.max_amount)) ? `Enter an amount from ${N(d.min_amount)} to ${N(d.max_amount)}` : '';
+    document.querySelectorAll('[data-k="amt"]').forEach((c) => c.classList.toggle('on', String(c.dataset.v) === S.amt));
+  }
+  refreshCTA();
+});
+$('ctaBtn').addEventListener('click', () => { if (S.step === 'form') { if (!ready()) return; S.step = 'pay'; if (!isGuest()) S.method = S.balance >= total() * 100 ? 'wallet' : 'card'; draw(); } else if (S.step === 'pay') pay(); });
+$('backBtn').addEventListener('click', () => {
+  if (S.step === 'pay' && !S.busy) { S.step = 'form'; draw(); }
+  else if (S.step === 'busy') toast('Please wait — your payment is being processed');
+  else if (S.step === 'res') location.href = isGuest() ? 'index.html' : 'home.html';
+  else history.length > 1 ? history.back() : (location.href = isGuest() ? 'index.html' : 'home.html');
+});
+async function loadBalance() { try { S.balance = await CPPay.getWalletBalance(S.user.id); $('walletPill').textContent = N(S.balance / 100); } catch (_) { $('walletPill').textContent = '₦—'; } }
+(async function init() {
+  // Browsing and paying never require an account. A signed-in user also gets wallet payment + history.
+  try { const { data: { session } } = await window.sb.auth.getSession(); S.user = session ? session.user : null; } catch (_) { S.user = null; }
+  $('walletLink').classList.toggle('hide', isGuest()); $('authLinks').classList.toggle('hide', !isGuest());
+  if (S.user) loadBalance();
+  draw();
+  if (S.s === 'tv') loadCable(S.tv); else loadPower();
+  loadHistory();
+})();
 </script></body></html>

@@ -26,13 +26,15 @@ const handlers = {
   'vtu-pay': require('../_handlers/vtu'),
   'vtu-status': require('../_handlers/vtu'),
   'vtu-history': require('../_handlers/vtu'),
+  // cable TV + electricity (Peyflex) — open to guests except bill-pay (wallet) and bill-history
   'bill-cable-providers': require('../_handlers/bills'),
   'bill-cable-plans': require('../_handlers/bills'),
   'bill-cable-verify': require('../_handlers/bills'),
-  'bill-cable-buy': require('../_handlers/bills'),
   'bill-electricity-plans': require('../_handlers/bills'),
   'bill-electricity-verify': require('../_handlers/bills'),
-  'bill-electricity-buy': require('../_handlers/bills'),
+  'bill-create': require('../_handlers/bills'),
+  'bill-pay': require('../_handlers/bills'),
+  'bill-status': require('../_handlers/bills'),
   'bill-history': require('../_handlers/bills'),
 };
 

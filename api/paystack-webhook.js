@@ -57,7 +57,7 @@ async function handler(req, res) {
       if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (_) { meta = null; } }
       const order_type = meta && meta.order_type;
       const order_id = meta && meta.order_id;
-      if (!['escrow', 'food', 'wallet_topup', 'vtu'].includes(order_type) || !order_id) {
+      if (!['escrow', 'food', 'wallet_topup', 'vtu', 'bill'].includes(order_type) || !order_id) {
         // Not one of ours (or the popup dropped our metadata). The browser's /verify call
         // still handles it; there is nothing safe to guess here.
         console.warn('charge.success without usable metadata — ignored:', reference);

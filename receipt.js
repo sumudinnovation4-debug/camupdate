@@ -3,7 +3,9 @@ window.CPReceipt = {
   add(box) {
     const text = (el) => (el ? el.innerText.trim() : '');
     const rows = [...box.querySelectorAll('.tu-row, .b-card > div')].map((r) => [text(r.firstElementChild), text(r.lastElementChild)]);
-    const id = text(box.querySelector('#txnText')), token = text(box.querySelector('.b-token')).replace(/\s+/g, ' ');
+    const id = text(box.querySelector('#txnText'));
+    let token = ''; const tk = box.querySelector('.b-token');
+    if (tk) { const c2 = tk.cloneNode(true); c2.querySelectorAll('small').forEach((s) => s.remove()); token = text(c2).replace(/\s+/g, ' '); }
     if (id) rows.unshift(['Transaction ID', id]);
     if (token) rows.push(['Token', token.replace('Sample token ', '')]);
     const c = document.createElement('canvas'), x = c.getContext('2d');

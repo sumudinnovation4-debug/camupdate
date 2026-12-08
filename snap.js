@@ -145,18 +145,18 @@
   if (snap) onBody(mount);
 
   /* ---------------------------------------------------------------- when is the live page ready? */
-  var usesCpReady = false, cpReady = false, loaded = false, pending = 0, quietTimer = null, capTimer = null;
+  var usesCpReady = false, cpReady = false, loaded = false, pending = 0, quietTimer = null, capTimer = null, netFailed = 0, offlineMode = false, offTimer = null;
 
   var addL = document.addEventListener;
   try {
     document.addEventListener = function (type) { if (type === 'cp-ready') usesCpReady = true; return addL.apply(this, arguments); };
-    var realFetch = window.fetch;
+    var realFetch = window.fetch; window.__cpRealFetch = realFetch.bind(window);
     if (typeof realFetch === 'function') {
       window.fetch = function () {
         pending++;
         var p = realFetch.apply(this, arguments);
         var done = function () { pending = Math.max(0, pending - 1); poke(); };
-        try { p.then(done, done); } catch (e) { done(); }
+        try { p.then(done, function () { netFailed++; offlineHint(); done(); }); } catch (e) { done(); }
         return p;
       };
     }
@@ -168,11 +168,52 @@
     if (revealed) return;
     clearTimeout(quietTimer);
     if (!eligible()) return;
-    quietTimer = setTimeout(function () { if (eligible()) reveal(); }, 380);   // everything idle for a moment -> live page is up to date
+    quietTimer = setTimeout(function () { if (eligible()) decide(); }, 380);   // everything idle for a moment -> check the live page really is up to date
+  }
+
+  // Is the phone really online? Cheap answer first; only if some request failed do we probe the network.
+  function checkOnline(cb) {
+    if (navigator.onLine === false) return cb(false);
+    if (!netFailed) return cb(true);
+    var done = false, fin = function (ok) { if (!done) { done = true; cb(ok); } };
+    setTimeout(function () { fin(false); }, 4000);
+    try { (window.__cpRealFetch || fetch)('/favicon.ico?cp=' + Date.now(), { cache: 'no-store' }).then(function (r) { fin(!!r); }, function () { fin(false); }); }
+    catch (e) { fin(true); }
+  }
+  // Instagram / WhatsApp behaviour: with no signal the page keeps showing your saved posts instead of
+  // fading to an empty page. As soon as the signal is back the page reloads itself with fresh data.
+  var hintTimer = null;
+  function offlineHint() {            // a request failed: if the phone is really offline, say so right away (never reveals the page)
+    if (!overlay || revealed || offlineMode || hintTimer) return;
+    hintTimer = setTimeout(function () { hintTimer = null; checkOnline(function (ok) { if (!ok && !revealed) stayOffline(); }); }, 900);
+  }
+  function decide() {
+    if (revealed) return;
+    if (!overlay) { reveal(); return; }
+    checkOnline(function (ok) {
+      if (revealed) return;
+      if (ok) { netFailed = 0; reveal(); } else stayOffline();
+    });
+  }
+  function stayOffline() {
+    if (offlineMode || revealed) return;
+    offlineMode = true; clearTimeout(capTimer);
+    try {
+      var pill = document.createElement('div');
+      pill.id = 'cp-snap-off';
+      pill.textContent = 'Offline — showing your saved screen';
+      pill.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:2147483002;background:#1E1B2E;color:#fff;font:700 12.5px/1 system-ui,sans-serif;padding:9px 14px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3)';
+      document.documentElement.appendChild(pill);
+      var bar = document.getElementById('cp-snap-bar'); if (bar) bar.style.display = 'none';
+    } catch (e) {}
+    var retry = function () { checkOnline(function (ok) { if (ok && !revealed) { try { location.reload(); } catch (e) {} } }); };
+    offTimer = setInterval(function () { netFailed = Math.max(netFailed, 1); retry(); }, 6000);
+    window.addEventListener('online', function () { setTimeout(function () { netFailed = 1; retry(); }, 800); });
   }
 
   function reveal() {
     if (revealed) return;
+    try { clearInterval(offTimer); var op = document.getElementById('cp-snap-off'); if (op && op.parentNode) op.parentNode.removeChild(op); } catch (e) {}
     revealed = true;
     clearTimeout(quietTimer); clearTimeout(capTimer);
     try {
@@ -192,7 +233,7 @@
   window.addEventListener('load', function () {
     loaded = true; poke();
     // never keep the saved screen forever: if the live page is still busy after 8s, show it anyway
-    if (overlay) capTimer = setTimeout(reveal, 8000);
+    if (overlay) capTimer = setTimeout(function () { if (!revealed) decide(); }, 8000);
     if (!overlay) scheduleSave(4000);
   });
 

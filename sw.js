@@ -12,7 +12,7 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v22';
+const VERSION = 'camplugie-v23';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
@@ -29,7 +29,7 @@ const DATA_CACHE = 'cp-data-v4';
 const IMG_CACHE = 'cp-img-v4';
 const MAX_DATA = 500;               // saved responses kept (oldest dropped first)
 const MAX_IMG = 300;
-const SLOW_MS = 6000;               // if the network takes longer than this and we have a saved copy, show it
+const SLOW_MS = 3500;               // if the network takes longer than this and we have a saved copy, show it
 // Libraries loaded from a CDN. Without a saved copy, opening the app with no signal leaves the page
 // with no Supabase client at all (blank screen). Saved copy first, refreshed quietly.
 const LIB_URLS = [/^https:\/\/cdn\.jsdelivr\.net\/npm\//, /^https:\/\/unpkg\.com\//];

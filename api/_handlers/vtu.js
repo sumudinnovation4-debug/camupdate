@@ -37,7 +37,8 @@ module.exports = async (req, res) => {
     // ---- data plans: ONLY the plans in our catalogue, one per size, clean names, our selling price (cost never sent) ----
     if (sub === 'plans') {
       if (!aza.NETWORKS[body.network]) return res.status(400).json({ error: 'Unknown network' });
-      const { plans, unavailable } = buildCatalog(body.network, await mele.getDataPlans(body.network));
+      let live = []; try { live = await mele.getDataPlans(body.network); } catch (e) { console.error('[vtu] live plans unavailable, using price list:', e.message); }
+      const { plans, unavailable } = buildCatalog(body.network, live);
       if (!plans.length) return res.status(200).json({ title: NETWORK_TITLE[body.network], plans: [], unavailable, notice: 'No plans are available for this network right now. Please try again shortly.' });
       // Only clean names + fixed sell price go to the browser. Provider ids and SME/CG types never leave the server.
       return res.status(200).json({
@@ -78,11 +79,11 @@ module.exports = async (req, res) => {
         // Sold at FACE VALUE. Our profit is Mele's discount, so cost_kobo is just a log of what we expect to pay.
         row = { ...row, face_kobo: face, service_fee_kobo: fee, pay_channel: channel, cost_kobo: Math.round(face * (1 - mele.discountFor(network))), amount_kobo: face + fee, provider: 'meledata' };
       } else {
-        const { plans } = buildCatalog(network, await mele.getDataPlans(network));
+        let live = []; try { live = await mele.getDataPlans(network); } catch (_) { /* price list still works */ }
+        const { plans } = buildCatalog(network, live);
         const plan = plans.find((p) => p.key === String(body.plan_code));
         if (!plan) {
-          const k = String(body.plan_code || ''), isSmall = sourceForMB(toMB(k.split('-')[1])) === 'GIFTING' || /-d\d+$/.test(k);
-          return res.status(400).json({ error: isSmall ? (/^[a-z0-9]+-1GB-/i.test(k) ? 'Plan unavailable, try another plan' : 'Small plan unavailable, try 1GB') : 'That data plan is no longer available — please pick another' });
+          return res.status(400).json({ error: 'That data plan is no longer available — please pick another' });
         }
         const code = plan.source === 'GIFTING' ? plan.code_gift : (plan.code_sme || plan.code_cg);
         // Every plan carries its source: 'GIFTING' (small) or 'SME' (big). The purchase step only uses the codes of that source.

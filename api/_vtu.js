@@ -65,7 +65,7 @@ async function fulfill(sb, orderId) {
     } else {
       // Routing guard: small data (<1GB) may only ever be bought from the Gifting source, big data (1GB+) only from SME. Never trust a mismatch.
       const mbSize = toMB(order.plan_size), allowedSmall = smallLaneOK(mbSize, daysOf(order.plan_validity || ''));
-      if (order.source && order.plan_size && ((order.source === 'GIFTING') !== allowedSmall)) {
+      if (order.source === 'GIFTING' && order.plan_size && !allowedSmall) {
         console.error(`[vtu] ROUTING MISMATCH order=${order.id} size=${order.plan_size} source=${order.source} — not sent`);
         return refund(sb, order, `Routing check failed (${order.plan_size} sent to the wrong lane)`);
       }

@@ -2,10 +2,10 @@
    (Pages used to each carry their own slightly different copy, which is why some looked
    different from others.) */
 :root {
-  /* Android app: Capacitor reports the status-bar height through --safe-area-inset-* because
-     env() is 0 in older WebViews. Use whichever is larger so headers never slide under the clock. */
-  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
-  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  /* ONLY the browser's own env() value is used. The old Android fallback variable (--safe-area-inset-*) was
+     applied even when the app window already starts below the status bar, which left a blank gap above every header. */
+  --safe-top: min(env(safe-area-inset-top, 0px), 48px);
+  --safe-bottom: min(env(safe-area-inset-bottom, 0px), 40px);
 }
 :root[data-theme="light"] {
   color-scheme: light;

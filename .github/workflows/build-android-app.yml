@@ -105,6 +105,32 @@ jobs:
           git commit -m "Add Android upload key (password-protected)"
           git push
 
+      - name: Use a Maven Central mirror (avoids "429 Too Many Requests")
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'EOF'
+          // repo.maven.apache.org rate-limits GitHub's shared runners (HTTP 429).
+          // Send every Maven Central download to Google's official mirror of it instead.
+          def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def useMirror = { RepositoryHandler repos ->
+              repos.withType(MavenArtifactRepository).configureEach { repo ->
+                  def u = repo.url.toString()
+                  if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                      repo.url = centralMirror
+                  }
+              }
+          }
+          beforeSettings { settings ->
+              useMirror(settings.pluginManagement.repositories)
+              useMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects { project ->
+              useMirror(project.buildscript.repositories)
+              useMirror(project.repositories)
+          }
+          EOF
+          echo "Maven Central mirror set up."
+
       - name: Build the app
         working-directory: native/android
         env:

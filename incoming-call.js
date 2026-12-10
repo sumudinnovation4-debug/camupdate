@@ -15,7 +15,7 @@
 
   const CSS = `
   .cp-ring {
-    position: fixed; inset: 0; z-index: 2147483000;
+    position: fixed; top:0;right:0;bottom:0;left:0; z-index: 2147483000;
     background: linear-gradient(180deg, #7C3AED, #0E0A1D 70%);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #fff; text-align: center; font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

@@ -12,7 +12,7 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v23';
+const VERSION = 'camplugie-v25';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
@@ -29,6 +29,7 @@ const DATA_CACHE = 'cp-data-v4';
 const IMG_CACHE = 'cp-img-v4';
 const MAX_DATA = 500;               // saved responses kept (oldest dropped first)
 const MAX_IMG = 300;
+const NAV_MS = 3500;                // pages/scripts: wait this long for the network before falling back to the saved copy
 const SLOW_MS = 3500;               // if the network takes longer than this and we have a saved copy, show it
 // Libraries loaded from a CDN. Without a saved copy, opening the app with no signal leaves the page
 // with no Supabase client at all (blank screen). Saved copy first, refreshed quietly.
@@ -140,26 +141,35 @@ self.addEventListener('fetch', (event) => {
   if (NEVER_CACHE.some(p => url.href.includes(p))) return;          // straight to network
   if (url.origin !== self.location.origin) return;                   // don't cache CDNs' opaque responses
 
-  // Navigations: WhatsApp-style — open the saved page INSTANTLY (even on a weak signal), and
-  // refresh it from the network in the background so the NEXT open has the latest build.
-  // One copy per page (ignoring ?id=… etc.) because every listing/chat uses the same page file.
-  if (req.mode === 'navigate') {
+  // Pages, scripts, styles: NETWORK FIRST so the app always opens on the latest build. The saved copy is only
+  // used when the phone is offline or the network takes longer than NAV_MS (weak signal).
+  const isPage = req.mode === 'navigate';
+  const isCode = ['script', 'style', 'manifest'].includes(req.destination);
+  if (isPage || isCode) {
     event.respondWith((async () => {
-      const key = new Request(url.origin + url.pathname);
+      const key = isPage ? new Request(url.origin + url.pathname) : req;   // one saved copy per page file
       const cache = await caches.open(VERSION);
-      const cached = await cache.match(key);
-      const refresh = fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
+      const net = fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic' && !res.redirected) cache.put(key, res.clone()).catch(() => {});
         return res;
       });
-      if (cached) { event.waitUntil(refresh.catch(() => {})); return cached; }
-      try { return await refresh; }
-      catch (_) { return (await caches.match('/offline.html')) || Response.error(); }
+      const cached = await cache.match(key);
+      if (!cached) {
+        try { return await net; }
+        catch (_) { return (isPage && (await caches.match('/offline.html'))) || Response.error(); }
+      }
+      const slow = new Promise((r) => setTimeout(() => r(null), NAV_MS));
+      try {
+        const first = await Promise.race([net, slow]);
+        if (first) return first;
+      } catch (_) { return cached; }
+      event.waitUntil(net.catch(() => {}));     // slow network: show saved copy now, keep refreshing it
+      return cached;
     })());
     return;
   }
 
-  // Assets: serve cached instantly, refresh in the background.
+  // Everything else (icons, fonts, images): saved copy first, refreshed in the background.
   event.respondWith(
     caches.match(req).then(cached => {
       const network = fetch(req)

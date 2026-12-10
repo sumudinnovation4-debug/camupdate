@@ -105,6 +105,9 @@
   var snap = null, overlay = null, revealed = false;
   try { snap = JSON.parse(lsGet(KEY) || 'null'); } catch (e) { snap = null; }
   if (snap && (!snap.html || snap.uid !== UID)) snap = null;
+  // The saved screen is an OFFLINE fallback only. When the phone has a connection the real page is shown
+  // straight away (a stale copy painted on top made the app look old/broken on launch).
+  if (snap && navigator.onLine !== false) snap = null;
   // pwa.js reads this: with a saved screen to show, the branded launch splash is skipped (the last screen IS the launch screen).
   window.CPSnap.hasSaved = !!snap;
 
@@ -119,7 +122,7 @@
       var css = document.createElement('style');
       css.id = 'cp-snap-css';
       css.textContent =
-        '#cp-snap{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;' +
+        '#cp-snap{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;' +
         'background:var(--bg-gradient),var(--bg,#FAFAFC);color:var(--text);}' +
         '#cp-snap *{pointer-events:none!important;}' +
         '#cp-snap a[href]:not([href^="#"]):not([href=""]){pointer-events:auto!important;}' +

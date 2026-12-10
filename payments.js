@@ -178,7 +178,7 @@ window.CPPay = (function () {
     sheetStyleInjected = true;
     const s = document.createElement('style');
     s.textContent = `
-      .cppay-backdrop { position: fixed; inset: 0; background: rgba(8,5,18,.55); z-index: 9998;
+      .cppay-backdrop { position: fixed; top:0;right:0;bottom:0;left:0; background: rgba(8,5,18,.55); z-index: 9998;
         display: flex; align-items: flex-end; justify-content: center; }
       @media (min-width: 481px) { .cppay-backdrop { align-items: center; } }
       .cppay-sheet { width: 100%; max-width: 420px; background: var(--surface, #171429); border: 1px solid var(--border, rgba(255,255,255,.1));

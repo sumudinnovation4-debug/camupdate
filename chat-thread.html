@@ -1325,7 +1325,7 @@ body.chat-page { overflow: hidden; height: 100vh; height: 100dvh; }
 }
 
 /* ===== Seller price sheet (deal price set by the seller) ===== */
-.price-sheet-back { position: fixed; inset: 0; z-index: 400; background: rgba(8,5,18,0.55); display: flex; align-items: flex-end; justify-content: center; animation: psFade .18s ease; }
+.price-sheet-back { position: fixed; top:0;right:0;bottom:0;left:0; z-index: 400; background: rgba(8,5,18,0.55); display: flex; align-items: flex-end; justify-content: center; animation: psFade .18s ease; }
 @keyframes psFade { from { opacity: 0 } to { opacity: 1 } }
 .price-sheet { width: 100%; max-width: 480px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + var(--safe-bottom, 0px)); box-shadow: var(--shadow-lg); animation: psUp .22s ease; }
 @keyframes psUp { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }

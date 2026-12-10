@@ -26,7 +26,7 @@ button { font-family: inherit; }
 /* The call lives in the same 480px column as every other Camplugie screen,
    so it doesn't blow up to full width on a laptop. */
 .gc-frame {
-  position: fixed; inset: 0; left: 50%; transform: translateX(-50%);
+  position: fixed; top:0;right:0;bottom:0;left:0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 480px; height: 100dvh;
   display: flex; flex-direction: column; background: var(--bg);
 }
@@ -130,8 +130,8 @@ button { font-family: inherit; }
    controls float over it, fading out after a few seconds so the board is unobstructed. */
 body.gc-expanded .gc-frame { transform: none; left: 0; max-width: none; width: 100%; border: 0; }
 body.gc-expanded .gc-header { display: none; }
-body.gc-expanded .gc-stage.lecture { position: fixed; inset: 0; z-index: 70; background: #000; }
-body.gc-expanded .gc-lecture-stage { position: fixed; inset: 0; border-radius: 0; z-index: 70; }
+body.gc-expanded .gc-stage.lecture { position: fixed; top:0;right:0;bottom:0;left:0; z-index: 70; background: #000; }
+body.gc-expanded .gc-lecture-stage { position: fixed; top:0;right:0;bottom:0;left:0; border-radius: 0; z-index: 70; }
 body.gc-expanded #gcLectureHint, body.gc-expanded #gcStudentStrip { display: none; }
 body.gc-expanded .gc-expand { z-index: 85; top: calc(var(--safe-top) + 10px); transition: opacity .25s; }
 body.gc-expanded .gc-controls {
@@ -167,7 +167,7 @@ body.gc-expanded.gc-ui-hidden .gc-controls, body.gc-expanded.gc-ui-hidden .gc-ex
 }
 
 /* ---- participants sheet ---- */
-.gc-sheet-bd { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
+.gc-sheet-bd { position: fixed; top:0;right:0;bottom:0;left:0; background: rgba(0,0,0,.6); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
 .gc-sheet-bd.show { display: flex; }
 .gc-sheet {
   width: 100%; max-width: 480px; background: var(--surface); border-radius: 20px 20px 0 0;

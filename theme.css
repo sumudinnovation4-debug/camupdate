@@ -4,8 +4,11 @@
 :root {
   /* ONLY the browser's own env() value is used. The old Android fallback variable (--safe-area-inset-*) was
      applied even when the app window already starts below the status bar, which left a blank gap above every header. */
-  --safe-top: min(env(safe-area-inset-top, 0px), 48px);
-  --safe-bottom: min(env(safe-area-inset-bottom, 0px), 40px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+@supports (width: min(1px, 2px)) {
+  :root { --safe-top: min(env(safe-area-inset-top, 0px), 48px); --safe-bottom: min(env(safe-area-inset-bottom, 0px), 40px); }
 }
 :root[data-theme="light"] {
   color-scheme: light;

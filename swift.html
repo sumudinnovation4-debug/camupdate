@@ -384,7 +384,7 @@ img { max-width: 100%; display: block; }
 .post-media.grid-3 img, .post-media.grid-3 video { max-height: 180px; height: 100%; }
 
 /* Compose overlay */
-.compose-overlay { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
+.compose-overlay { position: fixed; top:0;right:0;bottom:0;left:0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
 .compose-header { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--safe-top) + 14px) 16px 12px; border-bottom: 1px solid var(--border); }
 .compose-header button.cancel { background: none; border: none; color: var(--text2); font-size: 14px; font-weight: 600; }
 .compose-header button.post-submit { background: var(--accent); color: var(--on-accent, #1A1200); border: none; border-radius: 999px; padding: 9px 18px; font-size: 13.5px; font-weight: 800; cursor: pointer; }
@@ -400,7 +400,7 @@ img { max-width: 100%; display: block; }
 .compose-footer svg { width: 20px; height: 20px; }
 
 /* Comments overlay */
-.comments-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(9,7,20,.85); display: flex; align-items: flex-end; }
+.comments-overlay { position: fixed; top:0;right:0;bottom:0;left:0; z-index: 100; background: rgba(9,7,20,.85); display: flex; align-items: flex-end; }
 .comments-sheet { background: var(--surface); border-radius: 20px 20px 0 0; width: 100%; max-width: 480px; margin: 0 auto; max-height: 80vh; display: flex; flex-direction: column; }
 .comments-sheet-header { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--border); }
 .comments-sheet-header button { background: none; border: none; color: var(--text3); font-size: 20px; cursor: pointer; }
@@ -526,7 +526,7 @@ img { max-width: 100%; display: block; }
   display: flex; align-items: center; justify-content: center;
 }
 .photo-thumb .upload-progress {
-  position: absolute; inset: 0; background: rgba(9,7,20,.6); color: #fff; font-size: 10.5px; font-weight: 800;
+  position: absolute; top:0;right:0;bottom:0;left:0; background: rgba(9,7,20,.6); color: #fff; font-size: 10.5px; font-weight: 800;
   display: flex; align-items: center; justify-content: center;
 }
 .form-submit { width: 100%; background: var(--accent); color: var(--on-accent, #1A1200); border: none; border-radius: var(--radius-sm); padding: 15px; font-size: 15px; font-weight: 800; cursor: pointer; margin-top: 6px; }
@@ -704,7 +704,7 @@ img { max-width: 100%; display: block; }
 .switch { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .switch-track {
-  position: absolute; inset: 0; background: var(--surface3); border-radius: 999px; cursor: pointer;
+  position: absolute; top:0;right:0;bottom:0;left:0; background: var(--surface3); border-radius: 999px; cursor: pointer;
   transition: background .15s;
 }
 .switch-track::before {
@@ -811,8 +811,8 @@ img { max-width: 100%; display: block; }
 }
 
 /* ===== Full-screen delivery map (Uber-style) ===== */
-.dmap-overlay { position: fixed; inset: 0; z-index: 260; background: var(--bg); }
-.dmap-canvas { position: absolute; inset: 0; z-index: 0; } /* own stacking context so Leaflet's panes (z-index 400+) stay UNDER the sheet and buttons */
+.dmap-overlay { position: fixed; top:0;right:0;bottom:0;left:0; z-index: 260; background: var(--bg); }
+.dmap-canvas { position: absolute; top:0;right:0;bottom:0;left:0; z-index: 0; } /* own stacking context so Leaflet's panes (z-index 400+) stay UNDER the sheet and buttons */
 .dmap-topbar {
   position: absolute; top: calc(var(--safe-top) + 12px); left: 12px; right: 12px; z-index: 10;
   display: flex; align-items: center; gap: 10px;
@@ -902,7 +902,7 @@ img { max-width: 100%; display: block; }
   display: flex; align-items: center; justify-content: center; font-size: 18px;
 }
 .dm-runner::before, .dm-me::before {
-  content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid rgba(124,58,237,.55);
+  content: ''; position: absolute; top:-3px;right:-3px;bottom:-3px;left:-3px; border-radius: 50%; border: 2px solid rgba(124,58,237,.55);
   animation: dmPulse 1.9s ease-out infinite;
 }
 .dm-me {
@@ -1075,7 +1075,7 @@ img { max-width: 100%; display: block; }
 .call-icon-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border); color: var(--money); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 .call-icon-btn svg { width: 17px; height: 17px; }
 .call-overlay {
-  position: fixed; inset: 0; z-index: 200; background: linear-gradient(180deg, var(--brand-dark), #0E0A1D 70%);
+  position: fixed; top:0;right:0;bottom:0;left:0; z-index: 200; background: linear-gradient(180deg, var(--brand-dark), #0E0A1D 70%);
   display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px;
 }
 .call-overlay .avatar { width: 96px; height: 96px; font-size: 32px; margin-bottom: 18px; }
@@ -1148,7 +1148,7 @@ img { max-width: 100%; display: block; }
 
 /* ===== Call screen (voice + video) ===== */
 .call-screen {
-  position: fixed; inset: 0; z-index: 200;
+  position: fixed; top:0;right:0;bottom:0;left:0; z-index: 200;
   background: linear-gradient(180deg, var(--brand-dark), #0E0A1D 70%);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   color: #fff; text-align: center; padding: 24px;
@@ -1157,7 +1157,7 @@ img { max-width: 100%; display: block; }
 
 #remoteVideo, #localVideo { display: none; }
 .call-screen.video-on #remoteVideo {
-  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; position: absolute; top:0;right:0;bottom:0;left:0; width: 100%; height: 100%;
   object-fit: cover; background: #000;
 }
 .call-screen.video-on #localVideo {
@@ -1212,7 +1212,7 @@ img { max-width: 100%; display: block; }
 
 /* Incoming-call overlay shown on every other page */
 .incoming-call {
-  position: fixed; inset: 0; z-index: 500;
+  position: fixed; top:0;right:0;bottom:0;left:0; z-index: 500;
   background: linear-gradient(180deg, var(--brand-dark), #0E0A1D 70%);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   color: #fff; text-align: center; padding: 24px;

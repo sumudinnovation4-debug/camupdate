@@ -53,14 +53,14 @@
    *  CSS  (all class names are prefixed cps- / cp- so they can't clash)
    * ===================================================================== */
   var SPLASH_CSS = [
-    '#cp-splash{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
+    '#cp-splash{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
     'background:radial-gradient(circle at 18% -8%,rgba(124,58,237,.42),transparent 44%),radial-gradient(circle at 92% 108%,rgba(56,189,248,.18),transparent 42%),linear-gradient(180deg,#0E0A1D,#090714);',
     'transition:opacity .5s ease,transform .5s ease}',
     '#cp-splash.cps-out{opacity:0;transform:scale(1.04);pointer-events:none}',
     '.cps-inner{display:flex;flex-direction:column;align-items:center;gap:20px;padding-bottom:5vh}',
-    '.cps-mark{width:min(52vw,220px);height:auto;overflow:visible}',
-    '.cps-word{width:min(64vw,250px);height:auto;overflow:visible}',
-    '.cps-bar{width:min(32vw,116px);height:3px;border-radius:3px;background:rgba(167,139,250,.16);overflow:hidden;opacity:0;animation:cps-fade .4s ease .9s forwards}',
+    '.cps-mark{width:52vw;max-width:220px;height:auto;overflow:visible}',
+    '.cps-word{width:64vw;max-width:250px;height:auto;overflow:visible}',
+    '.cps-bar{width:32vw;max-width:116px;height:3px;border-radius:3px;background:rgba(167,139,250,.16);overflow:hidden;opacity:0;animation:cps-fade .4s ease .9s forwards}',
     '.cps-bar i{display:block;height:100%;width:45%;border-radius:3px;background:linear-gradient(90deg,#A78BFA,#38BDF8);animation:cps-slide 1.15s ease-in-out infinite}',
     '.cps-float{animation:cps-float 3.2s ease-in-out 1.6s infinite}',
     '.cps-rm{stroke-dasharray:1 1.02;stroke-dashoffset:1.01;animation:cps-draw .75s cubic-bezier(.6,0,.25,1) .05s forwards}',
@@ -109,7 +109,7 @@
     '.cp-skel-card{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;background:var(--surface,#12101D);border:1px solid var(--border,rgba(255,255,255,.06));margin:10px 0}',
     '.cp-skel-card>div:not(.cp-skel-circle){flex:1}',
     /* overlay */
-    '#cp-overlay{position:fixed;inset:0;z-index:2147483400;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;',
+    '#cp-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483400;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;',
     'background:rgba(9,7,20,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s;color:#F8F6FF;font:600 14px/1.4 system-ui,-apple-system,sans-serif;text-align:center;padding:24px}',
     '#cp-overlay.on{opacity:1;pointer-events:auto}',
     /* toast */
@@ -728,9 +728,9 @@
   }
 
   addStyle('cp-perms-css', [
-    '#cp-perms-bd{position:fixed;inset:0;z-index:2147483300;background:rgba(5,3,14,.66);opacity:0;transition:opacity .25s}',
+    '#cp-perms-bd{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483300;background:rgba(5,3,14,.66);opacity:0;transition:opacity .25s}',
     '#cp-perms-bd.on{opacity:1}',
-    '#cp-perms{position:fixed;left:0;right:0;bottom:0;z-index:2147483301;max-width:520px;margin:0 auto;max-height:92vh;overflow-y:auto;',
+    '#cp-perms{position:fixed;left:0;right:0;bottom:0;z-index:2147483301;max-width:520px;margin:0 auto;max-height:75vh;overflow-y:auto;',
     'background:#14102B;color:#F8F6FF;border:1px solid rgba(255,255,255,.1);border-bottom:0;border-radius:24px 24px 0 0;',
     'padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));font-family:system-ui,-apple-system,sans-serif;',
     'transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -20px 50px rgba(0,0,0,.5)}',

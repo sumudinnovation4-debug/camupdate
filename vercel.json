@@ -136,6 +136,10 @@
     {
       "source": "/api/call-decline",
       "destination": "/api/hub?r=call-decline"
+    },
+    {
+      "source": "/api/webhooks/kuda",
+      "destination": "/api/hub?r=kuda-webhook"
     }
   ],
   "functions": {
@@ -154,5 +158,11 @@
     "api/webhooks/meledata.js": {
       "maxDuration": 30
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/wallet/withdraw-sync",
+      "schedule": "0 6 * * *"
+    }
+  ]
 }

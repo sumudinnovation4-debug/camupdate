@@ -164,7 +164,7 @@
     <div id="withdrawPreview"></div>
     <p style="font-size:11.5px;color:var(--text3);margin:8px 0 12px">Instant, any day. Fee is 1.5% of the amount, never more than ₦300, taken before the transfer.</p>
     <button class="form-submit" id="withdrawSubmitBtn">Withdraw</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">A 1.5% fee (max ₦300) is deducted here — the rest lands in your bank account via Paystack.</p>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">A 1.5% fee (max ₦300) is deducted here — the rest is sent to your bank account instantly.</p>
   </div>
 </div>
 
@@ -205,26 +205,26 @@ window.CP = window.CP || {};
 window.CP.fmtNaira = (n) => '₦' + Number(n || 0).toLocaleString();
 </script>
 <script>
-// Small subset of Nigerian bank codes — extend as needed (see Paystack's /bank list endpoint for the full set).
-const BANKS = [
-  ['058', 'GTBank'], ['044', 'Access Bank'], ['057', 'Zenith Bank'], ['011', 'First Bank'],
-  ['033', 'UBA'], ['232', 'Sterling Bank'], ['050', 'Ecobank'], ['070', 'Fidelity Bank'],
-  ['221', 'Stanbic IBTC'], ['214', 'FCMB'], ['999992', 'Opay'], ['999991', 'PalmPay'],
-];
-let bankList = BANKS.map(([code, name]) => ({ code, name }));
+// Banks come from Kuda (the account withdrawals are paid from) and use KUDA's bank codes — never hard-code a list here.
+let bankList = [];
 function renderBanks() {
   const sel = document.getElementById('bankCode');
   const keep = sel.value;
-  sel.innerHTML = bankList.map(b => `<option value="${CP.esc(b.code)}">${CP.esc(b.name)}</option>`).join('');
+  sel.innerHTML = bankList.length
+    ? bankList.map(b => `<option value="${CP.esc(b.code)}">${CP.esc(b.name)}</option>`).join('')
+    : '<option value="">Loading banks…</option>';
   if (keep && bankList.some(b => b.code === keep)) sel.value = keep;
 }
 renderBanks();
-// Replace the short fallback with Paystack's full list as soon as we're signed in.
 async function loadFullBankList() {
   try {
     const banks = await window.CPPay.listBanks();
-    if (banks.length > 12) { bankList = banks; renderBanks(); }
-  } catch (err) { console.warn('Using the short bank list:', err.message); }
+    if (banks.length) { bankList = banks; renderBanks(); }
+    else throw new Error('empty bank list');
+  } catch (err) {
+    console.warn('Bank list failed:', err.message);
+    document.getElementById('bankCode').innerHTML = '<option value="">Couldn\u2019t load banks — close and reopen this page</option>';
+  }
 }
 
 let myUserId = null;
@@ -313,6 +313,11 @@ async function loadWithdrawals() {
         <div class="wd-grid"><span>Amount</span><b>${f(w.withdrawal_amount)}</b><span>Fee</span><b>${f(w.withdrawal_fee)}</b><span>Net received</span><b>${f(w.net_amount)}</b></div>
         <div class="wd-date">${CP.esc(d)}</div></div>`;
     }).join('');
+    // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
+    if (!window._wdSynced && data.some(w => w.status === 'pending')) {
+      window._wdSynced = true;
+      window.CPPay.syncWithdrawals().then(r => { if (r && r.results && r.results.some(x => x.status !== 'pending')) { loadWithdrawals(); refreshWallet(); } }).catch(() => {});
+    }
   } catch (err) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">Withdrawal history will appear here.</p>'; console.warn('withdrawals load:', err.message); }
 }
 
@@ -467,11 +472,13 @@ document.getElementById('withdrawSubmitBtn').addEventListener('click', async (e)
       if (/dormant|third party payouts/i.test(raw)) msg = 'Withdrawals are temporarily unavailable. Please try again later or contact support.';
       else if (/insufficient/i.test(raw)) msg = 'Insufficient balance for this withdrawal.';
     }
-    if (err.detail) msg += '\n\n[admin] Paystack said: ' + err.detail;
+    if (err.detail) msg += '\n\n[admin] Payout provider said: ' + err.detail;
     console.error('Withdraw error:', raw);
     // Reset the button first: alert() blocks the UI, so doing it after would leave "Withdrawing…" showing behind the popup.
     btn.disabled = false; btn.textContent = 'Withdraw';
     alert(msg);
+    // Old saved account without a Kuda bank code: take them straight to re-adding it.
+    if (err.code === 'RESAVE_BANK') { closeModal('withdrawModal'); document.getElementById('openBankBtn').click(); }
     return;
   }
   finally { btn.disabled = false; btn.textContent = 'Withdraw'; }

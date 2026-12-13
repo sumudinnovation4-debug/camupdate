@@ -8,7 +8,8 @@
 //
 // Old URL                  -> New URL
 // /api/wallet-pay           -> /api/wallet/pay
-// /api/wallet-withdraw      -> /api/wallet/withdraw
+// /api/wallet-withdraw      -> /api/wallet/withdraw   (paid out through Kuda — see api/_kuda.js)
+// (new)                       /api/wallet/withdraw-sync
 // /api/wallet-p2p-send      -> /api/wallet/p2p-send
 // /api/admin-wallet-adjust  -> /api/wallet/admin-adjust
 // (payments.js already updated for p2p-send and withdraw. wallet-pay and
@@ -18,6 +19,7 @@
 const handlers = {
   pay: require('../_handlers/wallet-pay'),
   withdraw: require('../_handlers/wallet-withdraw'),
+  'withdraw-sync': require('../_handlers/wallet-withdraw-sync'),   // settles unclear Kuda payouts (user POST + daily cron GET)
   'p2p-send': require('../_handlers/wallet-p2p-send'),
   'admin-adjust': require('../_handlers/admin-wallet-adjust'),
   // airtime & data (AzaBazaar) — one handler, picks its job from the action name

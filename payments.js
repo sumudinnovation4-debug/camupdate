@@ -285,6 +285,10 @@ window.CPPay = (function () {
   async function withdraw({ userId, amountKobo }) {
     return post('wallet/withdraw', { user_id: userId, amount_kobo: amountKobo });
   }
+  // Asks the server to settle any of the caller's withdrawals that are still "pending" (Kuda status check).
+  async function syncWithdrawals() {
+    return post('wallet/withdraw-sync', {});
+  }
   async function getTransactions(userId, limit = 30) {
     const { data, error } = await window.sb.from('wallet_transactions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit);
     if (error) throw new Error(error.message || 'Could not load wallet transactions');
@@ -303,6 +307,6 @@ window.CPPay = (function () {
     vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
-    getWalletBalance, fundWallet, p2pSend, withdraw, getTransactions,
+    getWalletBalance, fundWallet, p2pSend, withdraw, syncWithdrawals, getTransactions,
   };
 })();

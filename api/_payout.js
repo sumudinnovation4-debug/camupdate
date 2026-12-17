@@ -3,6 +3,10 @@
 //   • the wallet is only ever refunded ONCE per withdrawal (a marker row is written first), and
 //   • it is only refunded when we KNOW the payout failed. "Don't know" stays pending until Bachs settles it —
 //     a pending payout is annoying, a double payout is a loss.
+// Two modes (BACHS_PAYOUT_MODE):
+//   direct  (default) — pay straight from the Camplugie Bachs balance to the user's saved bank account. No Connect, no
+//                        per-user Bachs accounts; every job has bachs_account_id = null.
+//   connect            — the older 2-step flow through a Bachs connected account per user (needs Connect switched on).
 // Bachs-specific rules:
 //   • every money call carries a fixed Idempotency-Key derived from our reference, so re-sending the SAME step can
 //     never pay twice (Bachs replays the original answer) — but only inside Bachs's idempotency window, so we never
@@ -12,6 +16,7 @@
 const { adjustWallet, notifySeller } = require('./_lib');
 const B = require('./_bachs');
 
+const directMode = () => String(process.env.BACHS_PAYOUT_MODE || 'direct').trim().toLowerCase() !== 'connect';
 const REPLAY_WINDOW_MS = 20 * 60 * 60 * 1000; // stay inside a 24h idempotency window with room to spare
 const TABLES = { withdrawal: 'wallet_withdrawals', disbursement: 'admin_disbursements' };
 
@@ -28,6 +33,7 @@ const realEmail = (e) => { const x = String(e || '').trim().toLowerCase(); retur
 
 // The user's Bachs connected account — created on first use. Needs the person's OWN real email (Bachs refuses aliases).
 async function getOrCreateAccount(sb, user, name) {
+  if (directMode()) return null;   // no connected account needed
   const { data: row } = await sb.from('bachs_accounts').select('account_id').eq('user_id', user.id).maybeSingle();
   if (row && row.account_id) return row.account_id;
   const email = realEmail(user.email);
@@ -42,6 +48,7 @@ async function getOrCreateAccount(sb, user, name) {
 
 // Is that account allowed to be paid out? (payouts capability must be active)
 async function requireReady(accountId) {
+  if (!accountId) return null;
   const acct = await B.getAccount(accountId);
   const r = B.accountReadiness(acct);
   if (!r.ready) throw Object.assign(new Error(`Bachs account not ready (payouts: ${r.status}${r.due.length ? ', still due: ' + r.due.join(', ') : ''})`), { code: 'ACCOUNT_NOT_READY', due: r.due });
@@ -50,8 +57,8 @@ async function requireReady(accountId) {
 
 // A usable destination for this bank account on this Bachs account. Returns the pd_… id. Polls a few seconds if Bachs is still checking it.
 async function makeDestination(sb, accountId, { bankCode, accountNumber, accountName, key }) {
-  const d = await B.createDestination(accountId, { bankCode, accountNumber, accountName, idempotencyKey: `dest:${accountId}:${key}` });
-  await audit(sb, { reference: `dest:${accountId}:${key}`, service: 'CREATE_DESTINATION', response: d, note: 'ok' });
+  const d = await B.createDestination(accountId, { bankCode, accountNumber, accountName, idempotencyKey: `dest:${accountId || 'platform'}:${key}` });
+  await audit(sb, { reference: `dest:${accountId || 'platform'}:${key}`, service: 'CREATE_DESTINATION', response: d, note: 'ok' });
   if (!d || !d.id) throw new Error('Bachs did not return a destination id');
   let cur = d;
   for (let i = 0; i < 4 && !B.destinationUsable(cur); i++) {
@@ -73,8 +80,8 @@ async function advance(sb, kind, job) {
   const age = Date.now() - new Date(job.created_at || Date.now()).getTime();
   const canReplay = age < REPLAY_WINDOW_MS;
 
-  // Step 1 — platform balance → the user's Bachs account
-  if (!job.transferred) {
+  // Step 1 — platform balance → the user's Bachs account (connect mode only; direct mode pays from the platform balance)
+  if (job.bachs_account_id && !job.transferred) {
     if (!canReplay) { console.error('CRITICAL: transfer outcome unknown and too old to replay safely — check Bachs dashboard for', ref); return { state: 'pending', reason: 'needs manual review' }; }
     try {
       const t = await B.sendToAccount({ accountId: job.bachs_account_id, amountKobo: payKobo, group: ref, idempotencyKey: `xfer:${ref}` });

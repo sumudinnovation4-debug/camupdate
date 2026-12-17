@@ -40,6 +40,9 @@ async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
     const raw = await getRawBody(req);
+    // Bachs deliveries (payout.paid / payout.failed …) arrive at /api/webhooks/bachs, which vercel.json rewrites to this
+    // same function (it is the only one that sees the raw body, and we are at Vercel's 12-function limit).
+    if (req.headers['x-bachs-signature-v2'] || req.headers['x-bachs-signature']) return require('./_handlers/bachs-webhook')(req, res, raw);
     const expected = crypto.createHmac('sha512', String(process.env.PAYSTACK_SECRET_KEY || '').trim()).update(raw).digest('hex');
     const given = String(req.headers['x-paystack-signature'] || '');
     const ok = given.length === expected.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));

@@ -1,0 +1,55 @@
+// POST /api/webhooks/bachs   (rewritten to /api/paystack-webhook in vercel.json; paystack-webhook.js hands Bachs
+// deliveries here, together with the RAW body — Bachs signs the exact bytes)
+// Set in Bachs: Developer Portal → Webhooks → Add endpoint → https://www.camplugie.com/api/webhooks/bachs
+//   Events: payout.paid, payout.failed (plus payout.created / payout.updated / payout.canceled if offered)
+//   then copy the endpoint's signing secret into Vercel as BACHS_WEBHOOK_SECRET.
+//
+// A webhook is only a NUDGE. We never trust its contents for money: when it names one of OUR payouts we ask Bachs
+// (GET /v1/payouts/{id}) and settle from that answer, through the same code the withdraw handler uses.
+// Deliveries are at-least-once, so each event id is remembered and handled once; a failure returns 500 so Bachs retries.
+const { supabaseAdmin } = require('../_lib');
+const B = require('../_bachs');
+const P = require('../_payout');
+
+module.exports = async (req, res, raw) => {
+  try {
+    const v = B.verifyWebhook(raw, req.headers, String(process.env.BACHS_WEBHOOK_SECRET || '').trim());
+    if (!v.ok) { console.error('bachs webhook rejected:', v.why); return res.status(401).json({ error: 'Invalid signature' }); }
+
+    let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch (_) { return res.status(400).json({ error: 'Bad JSON' }); }
+    const type = String(ev.type || ev.event_type || ev.event || '');
+    const eventId = String(ev.id || ev.event_id || '');
+    if (!/^payout\./.test(type)) return res.status(200).json({ ok: true, ignored: true });
+
+    const sb = supabaseAdmin();
+    if (eventId) {
+      const { data: seen } = await sb.from('bachs_events').select('event_id').eq('event_id', eventId).maybeSingle();
+      if (seen) return res.status(200).json({ ok: true, duplicate: true });
+    }
+
+    const obj = (ev.data && (ev.data.object || ev.data)) || {};
+    const payoutId = String(obj.id || obj.payout_id || obj.payout || '');
+    const ref = String(obj.reference || obj.metadata?.reference || '');
+
+    // Which of our rows is it? (a withdrawal, or a super-admin disbursement)
+    let kind = null, row = null;
+    for (const [k, table] of [['withdrawal', 'wallet_withdrawals'], ['disbursement', 'admin_disbursements']]) {
+      if (payoutId) { const { data } = await sb.from(table).select('*').eq('provider_ref', payoutId).maybeSingle(); if (data) { kind = k; row = data; break; } }
+      if (ref) { const { data } = await sb.from(table).select('*').eq('reference', ref).maybeSingle(); if (data) { kind = k; row = data; break; } }
+    }
+    if (!row) return res.status(200).json({ ok: true, ignored: true });   // not ours (or it arrived before we saved its id — the sync settles it)
+
+    let status;
+    if (kind === 'withdrawal') {
+      if (row.provider && row.provider !== 'bachs') return res.status(200).json({ ok: true, ignored: true });
+      // A payout can be returned AFTER it looked paid — check those too.
+      status = await P.reconcileWithdrawal(sb, row, { allowSuccess: type === 'payout.failed' || type === 'payout.updated' });
+    } else status = await P.reconcileDisbursement(sb, row);
+
+    if (eventId) { try { await sb.from('bachs_events').insert({ event_id: eventId, type }); } catch (_) {} }
+    return res.status(200).json({ ok: true, status });
+  } catch (err) {
+    console.error('bachs-webhook error:', err.message);
+    return res.status(500).json({ error: 'retry' });   // 5xx → Bachs redelivers; the daily sweep is the backstop
+  }
+};

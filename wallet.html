@@ -159,12 +159,29 @@
   <div class="modal-sheet">
     <button class="modal-close" data-close>×</button>
     <h3>Withdraw to bank</h3>
-    <div class="form-group"><label class="form-label">Amount (₦)</label>
-      <input class="form-input" id="withdrawAmount" type="number" min="1" placeholder="0.00"></div>
-    <div id="withdrawPreview"></div>
-    <p style="font-size:11.5px;color:var(--text3);margin:8px 0 12px">Instant, any day. Fee is 1.5% of the amount, never more than ₦300, taken before the transfer.</p>
-    <button class="form-submit" id="withdrawSubmitBtn">Withdraw</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">A 1.5% fee (max ₦300) is deducted here — the rest is sent to your bank account instantly.</p>
+
+    <!-- Step 1: amount -->
+    <div id="withdrawStep1">
+      <div class="form-group"><label class="form-label">Amount (₦)</label>
+        <input class="form-input" id="withdrawAmount" type="number" min="1" placeholder="0.00"></div>
+      <div id="withdrawPreview"></div>
+      <p style="font-size:11.5px;color:var(--text3);margin:8px 0 12px">Instant, any day. Fee is 1.5% of the amount, never more than ₦300, taken before the transfer.</p>
+      <button class="form-submit" id="withdrawCodeBtn">Continue</button>
+      <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">For your safety we'll send a 6-digit code to confirm it's you.</p>
+    </div>
+
+    <!-- Step 2: one-time code -->
+    <div id="withdrawStep2" style="display:none">
+      <p style="font-size:14px;line-height:1.5;margin:4px 0 14px;color:var(--text2)">We sent a 6-digit code to <b id="wdSentTo" style="color:var(--text)"></b> to confirm withdrawing <b id="wdAmt" style="color:var(--text)"></b>.</p>
+      <input class="form-input" id="withdrawCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="text-align:center;font-size:26px;letter-spacing:10px;font-weight:800">
+      <div id="wdMsg" style="display:none;margin-top:10px;background:rgba(251,113,133,0.12);border:1px solid var(--danger);color:var(--danger);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600"></div>
+      <button class="form-submit" id="withdrawSubmitBtn" style="margin-top:14px">Confirm withdrawal</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <button type="button" id="wdResend" disabled style="background:none;border:1px solid var(--border);color:var(--text2);border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;opacity:.6">Resend code</button>
+        <button type="button" id="wdBack" style="background:none;border:none;color:var(--text3);font-size:12.5px;font-weight:700;cursor:pointer">Change amount</button>
+      </div>
+      <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:10px">Never share this code. Camplugie will never ask you for it.</p>
+    </div>
   </div>
 </div>
 
@@ -187,7 +204,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=7"></script>
+<script src="payments.js?v=9"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -205,7 +222,7 @@ window.CP = window.CP || {};
 window.CP.fmtNaira = (n) => '₦' + Number(n || 0).toLocaleString();
 </script>
 <script>
-// Banks come from Kuda (the account withdrawals are paid from) and use KUDA's bank codes — never hard-code a list here.
+// Banks come from the server (/api/paystack/banks) — never hard-code a list here. Withdrawals are paid out by Bachs.
 let bankList = [];
 function renderBanks() {
   const sel = document.getElementById('bankCode');
@@ -265,7 +282,7 @@ document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('c
 
 document.getElementById('openFundBtn').addEventListener('click', () => openModal('fundModal'));
 document.getElementById('openSendBtn').addEventListener('click', () => openModal('sendModal'));
-document.getElementById('openWithdrawBtn').addEventListener('click', () => openModal('withdrawModal'));
+document.getElementById('openWithdrawBtn').addEventListener('click', () => { wdReset(); openModal('withdrawModal'); });
 document.getElementById('openBankBtn').addEventListener('click', async () => {
   const userId = await ensureUserId();
   if (!userId) { alert('Please reload the page and try again.'); return; }
@@ -451,38 +468,91 @@ document.getElementById('withdrawAmount').addEventListener('input', (e) => {
     <div class="net"><span>You will receive</span><b>${f(amt - fee)}</b></div></div>`;
 });
 
-document.getElementById('withdrawSubmitBtn').addEventListener('click', async (e) => {
-  const btn = e.target; btn.disabled = true; btn.textContent = 'Withdrawing…';
+// ---- Withdraw: amount → one-time code → money moves ----
+let wdAmountKobo = 0, wdTimer = null;
+const wdEl = (id) => document.getElementById(id);
+function wdReset() {
+  clearInterval(wdTimer);
+  wdEl('withdrawStep1').style.display = ''; wdEl('withdrawStep2').style.display = 'none';
+  wdEl('withdrawCode').value = ''; wdEl('wdMsg').style.display = 'none';
+  wdEl('withdrawCodeBtn').disabled = false; wdEl('withdrawCodeBtn').textContent = 'Continue';
+  wdEl('withdrawSubmitBtn').disabled = false; wdEl('withdrawSubmitBtn').textContent = 'Confirm withdrawal';
+}
+function wdMsg(text) { const m = wdEl('wdMsg'); m.textContent = text || ''; m.style.display = text ? 'block' : 'none'; }
+function wdCountdown(seconds) {
+  const b = wdEl('wdResend'); clearInterval(wdTimer); let left = seconds;
+  const tick = () => { b.disabled = left > 0; b.style.opacity = left > 0 ? '.6' : '1'; b.textContent = left > 0 ? `Resend code in ${left}s` : 'Resend code'; left--; if (left < -1) clearInterval(wdTimer); };
+  tick(); wdTimer = setInterval(tick, 1000);
+}
+function wdShowCodeStep(r, amountKobo) {
+  wdEl('wdSentTo').textContent = r.sent_to || 'you';
+  wdEl('wdAmt').textContent = window.CP.fmtNaira(amountKobo / 100);
+  wdEl('withdrawStep1').style.display = 'none'; wdEl('withdrawStep2').style.display = '';
+  wdEl('withdrawCode').value = ''; wdMsg('');
+  wdCountdown(r.resend_in || 60);
+  setTimeout(() => wdEl('withdrawCode').focus(), 50);
+}
+async function wdRequestCode(btn, idleLabel) {
+  btn.disabled = true; btn.textContent = 'Sending code…';
   try {
-    const amount = Number(document.getElementById('withdrawAmount').value);
+    const amount = Number(wdEl('withdrawAmount').value);
+    if (!amount || amount <= 0) throw new Error('Enter an amount');
+    wdAmountKobo = window.CPPay.nairaToKobo(amount);
+    const r = await window.CPPay.withdrawOtpSend({ amountKobo: wdAmountKobo });
+    if (r.otp_required === false) { await wdSubmit(btn, idleLabel); return; }   // codes switched off on the server
+    wdShowCodeStep(r, wdAmountKobo);
+  } catch (err) {
+    if (wdEl('withdrawStep2').style.display !== 'none') { wdMsg(err.message || 'Could not send the code'); if (err.data && err.data.retry_after) wdCountdown(err.data.retry_after); }
+    else alert(err.message || 'Could not send the code');
+  } finally { btn.disabled = false; btn.textContent = idleLabel; }
+}
+wdEl('withdrawCodeBtn').addEventListener('click', (e) => wdRequestCode(e.target, 'Continue'));
+wdEl('wdResend').addEventListener('click', (e) => wdRequestCode(e.target, 'Resend code'));
+wdEl('wdBack').addEventListener('click', wdReset);
+wdEl('withdrawCode').addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (e.target.value.length === 6) wdEl('withdrawSubmitBtn').click();
+});
+
+async function wdSubmit(btn, idleLabel) {
+  btn.disabled = true; btn.textContent = 'Withdrawing…';
+  try {
+    const code = wdEl('withdrawCode').value.replace(/\D/g, '');
+    const amount = Number(wdEl('withdrawAmount').value);
     if (!amount) throw new Error('Enter an amount');
     const userId = await ensureUserId();
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
-    const result = await window.CPPay.withdraw({ userId, amountKobo: window.CPPay.nairaToKobo(amount) });
+    const result = await window.CPPay.withdraw({ userId, amountKobo: window.CPPay.nairaToKobo(amount), otpCode: code });
+    btn.disabled = false; btn.textContent = idleLabel;
+    closeModal('withdrawModal'); wdReset(); refreshWallet();
     alert(result.status === 'success'
       ? `Withdrawal sent! ${window.CP.fmtNaira(result.payout_kobo / 100)} is on its way to your bank account.`
       : `Withdrawal sent to your bank — ${window.CP.fmtNaira(result.payout_kobo / 100)} should arrive within a few minutes.`);
-    closeModal('withdrawModal'); refreshWallet();
   } catch (err) {
     const raw = String((err && err.message) || '');
+    btn.disabled = false; btn.textContent = idleLabel;
+    // Code problems stay inside the sheet so the person can fix them without starting over.
+    if (/^OTP_/.test(err.code || '')) {
+      wdMsg(raw);
+      wdEl('withdrawCode').value = '';
+      if (['OTP_EXPIRED', 'OTP_LOCKED', 'OTP_MISMATCH'].includes(err.code)) wdCountdown(0);
+      else wdEl('withdrawCode').focus();
+      return;
+    }
     let msg = raw || 'Withdrawal failed';
-    // The server already sends a clear, student-safe message + a `code`; only fall back to
-    // pattern matching for older responses.
+    // The server already sends a clear, student-safe message + a `code`; only fall back to pattern matching for older responses.
     if (!err.code) {
       if (/dormant|third party payouts/i.test(raw)) msg = 'Withdrawals are temporarily unavailable. Please try again later or contact support.';
       else if (/insufficient/i.test(raw)) msg = 'Insufficient balance for this withdrawal.';
     }
     if (err.detail) msg += '\n\n[admin] Payout provider said: ' + err.detail;
     console.error('Withdraw error:', raw);
-    // Reset the button first: alert() blocks the UI, so doing it after would leave "Withdrawing…" showing behind the popup.
-    btn.disabled = false; btn.textContent = 'Withdraw';
     alert(msg);
-    // Old saved account without a Kuda bank code: take them straight to re-adding it.
-    if (err.code === 'RESAVE_BANK') { closeModal('withdrawModal'); document.getElementById('openBankBtn').click(); }
-    return;
+    // Old saved account without a Bachs-ready bank code: take them straight to re-adding it.
+    if (err.code === 'RESAVE_BANK') { closeModal('withdrawModal'); wdReset(); document.getElementById('openBankBtn').click(); }
   }
-  finally { btn.disabled = false; btn.textContent = 'Withdraw'; }
-});
+}
+wdEl('withdrawSubmitBtn').addEventListener('click', (e) => wdSubmit(e.target, 'Confirm withdrawal'));
 
 // Session check + first load. This runs last, after init() and every event
 // listener above are already defined, so there's no race where a fast
@@ -511,5 +581,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="incoming-call.js?v=1"></script>
+<script src="cookies.js?v=1" defer></script>
 </body>
 </html>

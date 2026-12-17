@@ -27,7 +27,7 @@ window.CPPay = (function () {
       // last deploy include the /api folder? check Vercel's function logs.
       throw new Error(`Server didn't return a valid response from /api/${path} (status ${r.status}). The API function likely isn't deployed or crashed before running — check Vercel's deployment logs.`);
     }
-    if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.detail = data.detail; throw e; }
+    if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.detail = data.detail; e.data = data; throw e; }
     return data;
   }
 
@@ -282,10 +282,15 @@ window.CPPay = (function () {
   async function p2pSend({ senderId, receiverId, amountKobo, note }) {
     return post('wallet/p2p-send', { sender_id: senderId, receiver_id: receiverId, amount_kobo: amountKobo, note });
   }
-  async function withdraw({ userId, amountKobo }) {
-    return post('wallet/withdraw', { user_id: userId, amount_kobo: amountKobo });
+  async function withdraw({ userId, amountKobo, otpCode }) {
+    return post('wallet/withdraw', { user_id: userId, amount_kobo: amountKobo, ...(otpCode ? { otp_code: otpCode } : {}) });
   }
-  // Asks the server to settle any of the caller's withdrawals that are still "pending" (Kuda status check).
+  // One-time code for a withdrawal: asks the server to send a 6-digit code (email or SMS — whichever the person verified)
+  // for exactly this amount. Resolves { otp_required, channel, sent_to, resend_in }.
+  async function withdrawOtpSend({ amountKobo }) {
+    return post('wallet/otp-send', { purpose: 'withdraw', amount_kobo: amountKobo });
+  }
+  // Asks the server to settle any of the caller's withdrawals that are still "pending" (Bachs status check).
   async function syncWithdrawals() {
     return post('wallet/withdraw-sync', {});
   }
@@ -307,6 +312,6 @@ window.CPPay = (function () {
     vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
-    getWalletBalance, fundWallet, p2pSend, withdraw, syncWithdrawals, getTransactions,
+    getWalletBalance, fundWallet, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
   };
 })();

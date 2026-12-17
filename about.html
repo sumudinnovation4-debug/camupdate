@@ -97,4 +97,5 @@ if(f)f.onsubmit=function(e){e.preventDefault();var ok=true,v={};
  location.href='mailto:'+f.dataset.mail+'?subject='+encodeURIComponent(f.elements.subject.value)+'&body='+encodeURIComponent(body);
  document.getElementById('sent').textContent='Your email app should open with the message ready to send.'};
 document.querySelectorAll('.yr').forEach(function(y){y.textContent=new Date().getFullYear()});
-</script></body></html>
+</script><script src="cookies.js?v=1" defer></script>
+</body></html>

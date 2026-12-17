@@ -1122,21 +1122,23 @@ img { max-width: 100%; display: block; }
   <h1 id="authTitle">Welcome back</h1>
   <p class="auth-sub" id="authSub">Log in to your campus marketplace</p>
 
-  <div class="auth-tabs">
+  <div class="auth-tabs" id="authTabs">
     <button type="button" class="auth-tab active" data-view="login">Log in</button>
     <button type="button" class="auth-tab" data-view="signup">Sign up</button>
   </div>
 
+  <div id="authAlt">
   <button type="button" class="landing-google-lg" id="googleBtn" style="color:var(--brand-dark); box-shadow:none; border:1px solid var(--border);">
     Continue with Google
   </button>
   <a href="topup.html" style="display:block;margin:12px 0 0;text-align:center;font-size:13.5px;font-weight:800;color:var(--brand-dark);text-decoration:none">Just need airtime, data or to pay bills? Continue as a guest →</a>
   <p style="margin:10px 4px 0;text-align:center;font-size:11.5px;line-height:1.5;color:var(--text3)">By continuing you agree to our
     <a href="terms.html" style="color:inherit;text-decoration:underline">Terms</a>,
-    <a href="privacy-policy.html" style="color:inherit;text-decoration:underline">Privacy Policy</a> and
+    <a href="privacy-policy.html" style="color:inherit;text-decoration:underline">Privacy Policy</a>, <a href="cookie-policy.html" style="color:inherit;text-decoration:underline">Cookie Policy</a> and
     <a href="community-guidelines.html" style="color:inherit;text-decoration:underline">Community Guidelines</a>.</p>
   <div style="display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--text3);font-size:12px">
     <div style="flex:1;height:1px;background:var(--border)"></div>or<div style="flex:1;height:1px;background:var(--border)"></div>
+  </div>
   </div>
 
   <form class="auth-view active" id="loginView">
@@ -1161,13 +1163,21 @@ img { max-width: 100%; display: block; }
   </form>
 
   <form class="auth-view" id="signupView">
+    <div class="login-mode-toggle" id="signupModeToggle">
+      <button type="button" class="active" data-mode="email">Sign up with email</button>
+      <button type="button" data-mode="phone">Sign up with phone</button>
+    </div>
     <div class="form-group">
       <label class="form-label">Full name</label>
       <input class="form-input" type="text" id="signupFullName" placeholder="Chidinma Okoro" autocomplete="name">
     </div>
-    <div class="form-group">
+    <div class="form-group" id="signupEmailGroup">
       <label class="form-label">Email</label>
       <input class="form-input" type="email" id="signupEmail" placeholder="you@student.edu" autocomplete="email">
+    </div>
+    <div class="form-group" id="signupPhoneGroup" style="display:none">
+      <label class="form-label">Phone number</label>
+      <input class="form-input" type="tel" id="signupPhone" placeholder="0803 123 4567" autocomplete="tel" inputmode="tel">
     </div>
     <div class="form-group">
       <label class="form-label">Password</label>
@@ -1178,8 +1188,23 @@ img { max-width: 100%; display: block; }
         </button>
       </div>
     </div>
-    <button type="submit" class="form-submit">Create account</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:4px">You'll pick your university and add a photo right after this.</p>
+    <button type="submit" class="form-submit">Send me a code</button>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:4px" id="signupHint">We'll email you a 6-digit code to confirm it's really you. You'll pick your university and add a photo right after.</p>
+  </form>
+
+  <!-- Code screen: shown after "Send me a code" -->
+  <form class="auth-view" id="verifyView" autocomplete="off">
+    <div class="verify-icon" id="verifyIcon">✉️</div>
+    <p style="text-align:center;font-size:14px;line-height:1.5;margin:0 0 14px;color:var(--text2)">We sent a 6-digit code to<br><b id="verifySentTo" style="color:var(--text)"></b></p>
+    <div class="form-group">
+      <input class="form-input" type="text" id="verifyCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="text-align:center;font-size:26px;letter-spacing:10px;font-weight:800">
+    </div>
+    <button type="submit" class="form-submit">Verify &amp; create account</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px">
+      <button type="button" class="verify-resend-btn" id="verifyResend" disabled>Resend code</button>
+      <button type="button" id="verifyChange" style="background:none;border:none;color:var(--brand-dark);font-size:13px;font-weight:700;cursor:pointer">Change it</button>
+    </div>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:12px">The code works for 10 minutes. Camplugie will never ask you to read it out to anyone.</p>
   </form>
 
   <p class="auth-foot" id="authFoot">Don't have an account? <a href="#" id="switchToSignup">Sign up</a></p>
@@ -1385,7 +1410,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 
 // ---- Tab switching (login / signup) ----
 const tabs = document.querySelectorAll('.auth-tab');
-const views = { login: document.getElementById('loginView'), signup: document.getElementById('signupView') };
+const views = { login: document.getElementById('loginView'), signup: document.getElementById('signupView'), verify: document.getElementById('verifyView') };
 const authTitle = document.getElementById('authTitle');
 const authSub = document.getElementById('authSub');
 const authFoot = document.getElementById('authFoot');
@@ -1396,6 +1421,7 @@ function bindSwitchLink(name) {
 }
 
 function setView(name) {
+  document.getElementById('authAlt').style.display = ''; document.getElementById('authTabs').style.display = '';
   tabs.forEach(t => t.classList.toggle('active', t.dataset.view === name));
   Object.entries(views).forEach(([k, el]) => el.classList.toggle('active', k === name));
   if (name === 'login') {
@@ -1532,60 +1558,124 @@ loginForm.addEventListener('submit', async (e) => {
   }
 });
 
-// ---- Sign up ----
+// ---- Sign up (email OR phone — you verify the one you pick, never both) ----
+// 1) "Send me a code" → server sends a 6-digit code (email or SMS, through Zerelay)
+// 2) the person types the code → server checks it and ONLY THEN creates the account → we log them in → onboarding.
 const signupForm = document.getElementById('signupView');
+const verifyForm = document.getElementById('verifyView');
+let signupMode = 'email', pending = null, resendTimer = null;
+
+document.querySelectorAll('#signupModeToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#signupModeToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    signupMode = btn.dataset.mode;
+    document.getElementById('signupEmailGroup').style.display = signupMode === 'email' ? '' : 'none';
+    document.getElementById('signupPhoneGroup').style.display = signupMode === 'phone' ? '' : 'none';
+    document.getElementById('signupHint').textContent = signupMode === 'email'
+      ? "We'll email you a 6-digit code to confirm it's really you. You'll pick your university and add a photo right after."
+      : "We'll text you a 6-digit code to confirm your number. You'll pick your university and add a photo right after.";
+    clearError();
+  });
+});
+
+async function otpApi(action, body) {
+  let res, data = {};
+  try {
+    res = await fetch('/api/wallet/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    try { data = await res.json(); } catch (_) {}
+  } catch (e) { return { ok: false, error: 'Network error — check your internet connection and try again.' }; }
+  if (!res.ok) return { ok: false, error: data.error || 'Something went wrong — please try again.', code: data.code, retry_after: data.retry_after };
+  return { ok: true, ...data };
+}
+
+function startResendCountdown(seconds) {
+  const btn = document.getElementById('verifyResend');
+  clearInterval(resendTimer);
+  let left = seconds;
+  const tick = () => { btn.disabled = left > 0; btn.textContent = left > 0 ? `Resend code in ${left}s` : 'Resend code'; left--; if (left < -1) clearInterval(resendTimer); };
+  tick(); resendTimer = setInterval(tick, 1000);
+}
+function showVerify(sentTo, channel, resendIn) {
+  document.getElementById('verifySentTo').textContent = sentTo;
+  document.getElementById('verifyIcon').textContent = channel === 'sms' ? '💬' : '✉️';
+  authTitle.textContent = channel === 'sms' ? 'Check your messages' : 'Check your email';
+  authSub.textContent = 'Enter the code to finish creating your account';
+  document.getElementById('authAlt').style.display = 'none'; document.getElementById('authTabs').style.display = 'none';
+  Object.values(views).forEach(el => el.classList.remove('active'));
+  views.verify.classList.add('active');
+  document.getElementById('verifyCode').value = '';
+  clearError();
+  startResendCountdown(resendIn || 60);
+  setTimeout(() => document.getElementById('verifyCode').focus(), 50);
+}
+
 signupForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError();
-
   const fullName = document.getElementById('signupFullName').value.trim();
-  const email = document.getElementById('signupEmail').value.trim();
   const password = document.getElementById('signupPassword').value;
+  const email = document.getElementById('signupEmail').value.trim();
+  const phone = document.getElementById('signupPhone').value.trim();
 
-  if (!fullName || !email || !password) { showError('Please fill in your name, email, and a password.'); return; }
+  if (!fullName) { showError('Please enter your name.'); return; }
+  if (signupMode === 'email' && !email) { showError('Please enter your email.'); return; }
+  if (signupMode === 'phone' && !phone) { showError('Please enter your phone number.'); return; }
+  if (!password) { showError('Please choose a password.'); return; }
   if (password.length < 8) { showError('Password needs to be at least 8 characters.'); return; }
 
-  setLoading(signupForm, true, 'Create account');
+  setLoading(signupForm, true, 'Send me a code');
+  const purpose = signupMode === 'email' ? 'signup_email' : 'signup_phone';
+  const r = await otpApi('otp-send', { purpose, full_name: fullName, ...(signupMode === 'email' ? { email } : { phone }) });
+  setLoading(signupForm, false, 'Send me a code');
+  if (!r.ok) { showError(r.error); return; }
+  pending = { purpose, fullName, password, email, phone };
+  showVerify(r.sent_to, r.channel, r.resend_in);
+});
 
-  let data, error;
-  try {
-    ({ data, error } = await window.sb.auth.signUp({
-      email, password,
-      options: {
-        data: { full_name: fullName },
-        emailRedirectTo: window.location.origin + '/onboarding.html',
-      },
-    }));
-  } catch (thrown) {
-    console.error('Signup threw (network-level):', thrown);
-    setLoading(signupForm, false, 'Create account');
-    showError(`Network error: ${thrown?.name || 'unknown'} — ${thrown?.message || 'the request never reached the server. Check your internet connection.'}`);
+document.getElementById('verifyCode').addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (e.target.value.length === 6) verifyForm.requestSubmit ? verifyForm.requestSubmit() : verifyForm.dispatchEvent(new Event('submit', { cancelable: true }));
+});
+
+document.getElementById('verifyResend').addEventListener('click', async () => {
+  if (!pending) return;
+  clearError();
+  const btn = document.getElementById('verifyResend'); btn.disabled = true;
+  const r = await otpApi('otp-send', { purpose: pending.purpose, full_name: pending.fullName, ...(pending.purpose === 'signup_email' ? { email: pending.email } : { phone: pending.phone }) });
+  if (!r.ok) { showError(r.error); startResendCountdown(r.retry_after || 30); return; }
+  startResendCountdown(r.resend_in || 60);
+});
+
+document.getElementById('verifyChange').addEventListener('click', () => { clearInterval(resendTimer); pending = null; setView('signup'); });
+
+let verifying = false;
+verifyForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (verifying || !pending) return;
+  clearError();
+  const code = document.getElementById('verifyCode').value.replace(/\D/g, '');
+  if (code.length !== 6) { showError('Enter the 6-digit code.'); return; }
+  verifying = true;
+  setLoading(verifyForm, true, 'Verify & create account');
+
+  const r = await otpApi('otp-register', {
+    purpose: pending.purpose, code, password: pending.password, full_name: pending.fullName,
+    ...(pending.purpose === 'signup_email' ? { email: pending.email } : { phone: pending.phone }),
+  });
+  if (!r.ok) {
+    verifying = false; setLoading(verifyForm, false, 'Verify & create account');
+    showError(r.error);
+    if (r.code === 'EXISTS') { clearInterval(resendTimer); pending = null; setView('login'); showError(r.error); }
+    document.getElementById('verifyCode').value = '';
     return;
   }
 
-  if (error) { console.error('Signup error:', error); setLoading(signupForm, false, 'Create account'); showError(error); return; }
-
-  // A DB trigger auto-creates the profiles row on signup (see handle_new_user.sql).
-  // NOTE: data.session will only be populated if "Confirm email" is turned OFF
-  // in Supabase (Dashboard → Authentication → Providers → Email). That toggle
-  // is required — no frontend code can skip Supabase's own email confirmation gate.
-  if (!data.session || !data.user) {
-    setLoading(signupForm, false, 'Create account');
-    showError('Account created, but no session was returned. Check that "Confirm email" is turned OFF in Supabase (Authentication → Providers → Email).');
-    console.error('Signup succeeded but no session — Confirm Email is likely still ON in Supabase.');
-    return;
-  }
-
-  // Already logged in — save the name now; university, phone, avatar, and
-  // referral code are all collected next on onboarding.html (the exact same
-  // page Google sign-ins land on).
-  const { error: profileError } = await window.sb
-    .from('profiles')
-    .update({ full_name: fullName })
-    .eq('id', data.user.id);
-
-  setLoading(signupForm, false, 'Create account');
-  if (profileError) { console.error('Profile update error:', profileError); showError(profileError); return; }
+  // Account exists and is confirmed — sign in with the password they just chose.
+  const { error } = await window.sb.auth.signInWithPassword({ email: r.login_email, password: pending.password });
+  verifying = false; setLoading(verifyForm, false, 'Verify & create account');
+  if (error) { console.error('Sign-in after signup failed:', error); showError('Your account is ready — please log in with your ' + (pending.purpose === 'signup_email' ? 'email' : 'phone number') + ' and password.'); setView('login'); return; }
+  clearInterval(resendTimer);
   window.location.href = 'onboarding.html?returnTo=' + encodeURIComponent(cpReturnTo());
 });
 
@@ -1600,5 +1690,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script src="cookies.js?v=1" defer></script>
 </body>
 </html>

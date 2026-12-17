@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="theme.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camplugie — Cookie Policy</title>
+<meta name="description" content="Camplugie Cookie Policy — what we store on your device and how to change your choice.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Clash+Display:wght@600;700&family=Satoshi:wght@400;500;700;900&display=swap');
+:root {
+  --brand: #A78BFA; --brand-dark: #7C3AED; --brand-soft: rgba(167,139,250,0.14);
+  --bg: #090714;
+  --bg-gradient: radial-gradient(circle at 20% -10%, rgba(124,58,237,0.34), transparent 36%), linear-gradient(180deg, #0E0A1D 0%, #090714 100%);
+  --surface: #12101D; --surface2: #1A1729; --border: rgba(255,255,255,0.10);
+  --text: #F8F6FF; --text2: #C9C3DE; --text3: #8D86AA;
+  --radius: 18px; --radius-sm: 12px;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg-gradient), var(--bg);
+  color: var(--text);
+  font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+}
+h1, h2, h3, .display { font-family: 'Clash Display', 'Satoshi', sans-serif; margin: 0; }
+a { color: var(--brand); text-decoration: none; }
+.wrap { max-width: 720px; margin: 0 auto; padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 40px); }
+.back { display: inline-flex; align-items: center; gap: 8px; color: var(--text3); font-size: 13.5px; font-weight: 600; margin-bottom: 18px; }
+.back svg { width: 16px; height: 16px; }
+h1 { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+.updated { color: var(--text3); font-size: 12.5px; margin-bottom: 26px; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+h2 { font-size: 16px; font-weight: 700; color: var(--brand); margin-bottom: 10px; }
+h3 { font-size: 13.5px; font-weight: 700; margin: 14px 0 6px; color: var(--text); }
+p, li { font-size: 14px; line-height: 1.65; color: var(--text2); }
+ul { margin: 6px 0; padding-left: 20px; }
+li { margin-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); color: var(--text2); vertical-align: top; }
+th { color: var(--text); font-weight: 700; }
+.badge { display: inline-block; background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-bottom: 8px; }
+footer { text-align: center; color: var(--text3); font-size: 12px; margin-top: 24px; }
+</style>
+<link rel="stylesheet" href="theme.css?v=2">
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="javascript:history.back()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    Back
+  </a>
+  <h1>Cookie Policy</h1>
+  <div class="updated">Effective date: December 15, 2026 · Applies to the Camplugie website, web app and Android app.</div>
+
+  <section>
+    <h2>What this is</h2>
+    <p>Cookies are small files a website saves on your device. Camplugie also uses your browser’s “local storage”, which works the same way for this purpose. We call both “cookies” below. This policy explains what we save and why, and how you stay in control. It is part of our <a href="privacy-policy.html">Privacy Policy</a>.</p>
+  </section>
+
+  <section>
+    <h2>What we use</h2>
+    <table>
+      <tr><th>Name</th><th>Type</th><th>What it does</th><th>How long</th></tr>
+      <tr><td>sb-…-auth-token</td><td>Essential</td><td>Keeps you signed in (Supabase login session)</td><td>Until you log out</td></tr>
+      <tr><td>cp-consent / cp_consent</td><td>Essential</td><td>Remembers your cookie choice so we don’t ask every time</td><td>12 months</td></tr>
+      <tr><td>cp_return_to, ref_code</td><td>Essential</td><td>Brings you back to the page you were on after sign-up, and keeps a referral code you arrived with</td><td>Short-lived</td></tr>
+      <tr><td>cp-theme</td><td>Your choice</td><td>Remembers light or dark mode if you pick one in Settings</td><td>Until you clear it</td></tr>
+      <tr><td>cp-snap:… (saved screens)</td><td>Optional — “Saved screens &amp; speed”</td><td>Saves your last screens on your phone so Camplugie opens instantly and shows something with weak signal. Never sent anywhere</td><td>Until you log out or turn it off</td></tr>
+    </table>
+    <p>The app also keeps its own files (pages, images) on your device so it can be installed and work offline. That is part of how the app runs, not tracking.</p>
+  </section>
+
+  <section>
+    <h2>What we do not use</h2>
+    <ul>
+      <li>No advertising cookies</li>
+      <li>No analytics or tracking cookies</li>
+      <li>We do not sell data collected through cookies</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Third-party services you choose to use</h2>
+    <p>When you tap “Continue with Google” or pay with Paystack, those companies may set their own cookies on their own pages. We don’t control them — see Google’s and Paystack’s policies.</p>
+  </section>
+
+  <section>
+    <h2>Your choices</h2>
+    <p>The first time you visit, you can choose <b>Accept all</b>, <b>Essential only</b>, or pick exactly what to allow. Essential cookies can’t be switched off because Camplugie can’t log you in or protect your money without them. You can change your mind at any time:</p>
+    <p><button type="button" onclick="window.CPConsent && CPConsent.open()" style="background:var(--brand-dark);color:#fff;border:none;border-radius:12px;padding:11px 18px;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer">Change cookie settings</button></p>
+    <p>You can also delete cookies in your browser or phone settings. If you do, you will be signed out and we will ask for your choice again.</p>
+  </section>
+
+  <section>
+    <h2>Contact</h2>
+    <p><b>Alphastack Digital Solutions Ltd</b>, Garki, Abuja, Nigeria · <a href="mailto:info@camplugie.com">info@camplugie.com</a></p>
+  </section>
+
+  <footer>
+    <p style="font-size:12px;color:var(--text3)"><a href="terms.html">Terms of Service</a> · <a href="privacy-policy.html">Privacy Policy</a> · <a href="refund-policy.html">Payments, Escrow &amp; Refunds</a></p>
+    © 2026 Alphastack Digital Solutions Ltd.
+  </footer>
+</div>
+<script src="cookies.js?v=1" defer></script>
+</body>
+</html>

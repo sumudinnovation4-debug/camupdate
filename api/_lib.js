@@ -403,6 +403,20 @@ async function isAdminUser(sb, userId) {
   const { data } = await sb.from('profiles').select('is_admin').eq('id', userId).maybeSingle();
   return !!(data && data.is_admin);
 }
+
+// Money super admin = a CONFIRMED email on the MONEY_SUPER_ADMIN_EMAILS list (default: the founder only — deliberately NOT the
+// Control Centre's SUPER_ADMIN_EMAILS, so adding a moderator there never hands out money powers) AND the admin flag in the database.
+// `user` must be the object Supabase returned for the caller's verified access token (requireUser) — never an email the
+// browser sent. The super admin can withdraw without a one-time code and disburse to any bank account.
+const SUPER_ADMIN_DEFAULT = 'kamaldeenmuhammad11@gmail.com';
+async function isSuperAdmin(sb, user) {
+  try {
+    if (!user || !user.id || !user.email || !user.email_confirmed_at) return false;
+    const list = String(process.env.MONEY_SUPER_ADMIN_EMAILS || SUPER_ADMIN_DEFAULT).split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+    if (!list.includes(String(user.email).trim().toLowerCase())) return false;
+    return await isAdminUser(sb, user.id);
+  } catch (_) { return false; }
+}
 // True when `userId` is a person on this order (buyer, seller, Swift runner, vendor… — any
 // *_id column on the order row) or an admin. A stranger who merely knows an order id is not.
 async function canActOnOrder(sb, order, userId) {
@@ -437,4 +451,4 @@ async function adjustWallet(sb, userId, delta) {
   throw new Error('Your wallet is busy — please try again in a moment.');
 }
 
-module.exports = { adjustWallet, supabaseAdmin, paystack, describePaystackError, computeCommission, withdrawalFee, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };
+module.exports = { adjustWallet, supabaseAdmin, paystack, describePaystackError, computeCommission, withdrawalFee, setCors, notifySeller, sendPush, pushToUsers, fcmStatus, requireUser, isAdminUser, isSuperAdmin, canActOnOrder, payAmbassadorCommission, finalizeOrderPaid, COMMISSION_RATE, AMBASSADOR_SHARE, vapidStatus };

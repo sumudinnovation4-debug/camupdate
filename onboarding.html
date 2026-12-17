@@ -1137,6 +1137,14 @@ document.getElementById('avatarInput').addEventListener('change', (e) => {
 
 async function goToStep3() {
   document.getElementById('step2').style.display = 'none';
+  // Accounts created with a verified code (email or phone) already have their one verified contact AND a password,
+  // so there is nothing to add here — go straight on. (Google accounts still see this step.)
+  try {
+    const { data: { session } } = await window.sb.auth.getSession();
+    const synthetic = /@phone\.camplugie\.internal$/i.test((session && session.user && session.user.email) || '');
+    const { data: prof } = await window.sb.from('profiles').select('has_password').eq('id', session.user.id).maybeSingle();
+    if (synthetic || (prof && prof.has_password)) { goToStep4(); return; }
+  } catch (_) {}
   document.getElementById('step3').style.display = 'block';
 }
 
@@ -1266,5 +1274,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script src="cookies.js?v=1" defer></script>
 </body>
 </html>

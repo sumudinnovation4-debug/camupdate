@@ -946,6 +946,10 @@ img { max-width: 100%; display: block; }
         <div class="settings-row-text"><b>Privacy policy</b><span>How we handle your data</span></div>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
+      <a class="settings-row link" href="#" onclick="window.CPConsent && CPConsent.open(); return false;">
+        <div class="settings-row-text"><b>Cookie settings</b><span>Choose what Camplugie may save on this device</span></div>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
       <a class="settings-row link" href="terms.html">
         <div class="settings-row-text"><b>Terms of service</b><span>The rules for using Camplugie</span></div>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -1175,5 +1179,6 @@ if ('serviceWorker' in navigator) {
   paint();
 })();
 </script>
+<script src="cookies.js?v=1" defer></script>
 </body>
 </html>

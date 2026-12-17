@@ -138,8 +138,8 @@
       "destination": "/api/hub?r=call-decline"
     },
     {
-      "source": "/api/webhooks/kuda",
-      "destination": "/api/hub?r=kuda-webhook"
+      "source": "/api/webhooks/bachs",
+      "destination": "/api/paystack-webhook"
     }
   ],
   "functions": {

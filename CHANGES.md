@@ -1,3 +1,9 @@
+# Bachs payouts (replaces Kuda)
+- Withdrawals are paid out only by Bachs: platform balance → the user's Bachs connected account → their bank. A failed payout refunds the wallet once and sweeps the money back. See BACHS-SETUP.md.
+- New: api/_bachs.js, api/_handlers/bachs-webhook.js (reached at /api/webhooks/bachs), api/_handlers/admin-disburse.js, sql/bachs-payouts.sql.
+- Super admin skips the withdrawal code and can send money to any bank account (Control Centre → Send money).
+- Bank list / name check now come from Paystack's directory; Kuda files and env vars removed.
+
 # Camplugie fix pass — what changed
 
 ## Payments / withdrawals (code)
@@ -105,3 +111,15 @@
 - **Blank gap above every header.** `theme.css` no longer adds the Android fallback inset variable on top of the browser's own safe-area value (that fallback was applied even when the app window already starts below the status bar). Only `env(safe-area-inset-*)` is used, capped at 48px / 40px.
 - **Landing page:** its own "Pay bills — electricity & TV" button next to "Buy airtime & data".
 - Cache-busting: `snap.js?v=2`, `theme.css?v=2` on every page.
+
+## Round 11 — One-time codes (OTP) via Zerelay, cookie banner
+- **OTP for sign-up and withdrawals, sent through Zerelay** (`api/_zerelay.js`, `api/_otp.js`, `api/_handlers/otp.js`). Zerelay only sends messages, so Camplugie makes and checks the codes itself: 6 digits, 10 minutes, one use, max 5 tries, 60 s between sends, 5 per hour per address, per-IP cap, only a hash is stored.
+- **One verification only — email OR phone, never both.** Sign-up has "Sign up with email" / "Sign up with phone". Email → code by email. Phone → code by SMS (account uses the app's existing hidden phone login address, so phone login keeps working). Google accounts → withdrawal codes go to their email.
+- **Account is created only after the code is right** (server uses the Supabase admin API with the email already confirmed), so the "Confirm email" toggle in Supabase no longer matters.
+- **Withdrawals need a fresh code** (wallet.html: amount → code → confirm). The server refuses `/api/wallet/withdraw` without a valid code; the code is tied to the exact amount and saved bank account. Switch off only in an emergency with `WITHDRAW_OTP_REQUIRED=false`.
+- No new Vercel function (routed through `api/wallet/[action].js`: `otp-send`, `otp-register`) — still 12 of 12.
+- onboarding.html skips the old "add phone & password" step for accounts that already verified a contact.
+- **Run `sql/otp-and-cookies.sql` once in Supabase** (tables `otp_codes`, `verified_contacts`).
+- **Env vars:** `ZERELAY_API_KEY` (required), optional `ZERELAY_SENDER_ID`, `ZERELAY_SENDER_IDENTITY_ID`, `ZERELAY_SMS_ROUTE`, `OTP_SECRET`, `WITHDRAW_OTP_REQUIRED`.
+- **Cookies:** `cookies.js` banner on every page (Accept all / Essential only / Choose), choice kept 12 months, "Cookie settings" row in Settings, new `cookie-policy.html`, privacy policy updated (Zerelay + cookies). "Saved screens" (snap.js) only save after the person allows them. No ads/analytics cookies exist.
+- `payments.js?v=9`, `cookies.js?v=1`, sw.js cache v26.

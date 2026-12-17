@@ -327,6 +327,8 @@
   function save() {
     try {
       if (overlay) return;
+      // cookie choice: saved screens are optional storage — only after the person allowed them
+      if (!window.CPConsent || !window.CPConsent.has('preferences')) return;
       var data = serialize();
       if (!data) return;
       var json = JSON.stringify(data);

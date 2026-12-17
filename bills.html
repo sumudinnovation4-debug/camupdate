@@ -209,7 +209,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=8"></script>
+<script src="payments.js?v=9"></script>
 <script src="receipt.js?v=3"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
@@ -512,4 +512,5 @@ async function loadBalance() { try { S.balance = await CPPay.getWalletBalance(S.
   if (S.s === 'tv') loadCable(S.tv); else loadPower();
   loadHistory();
 })();
-</script></body></html>
+</script><script src="cookies.js?v=1" defer></script>
+</body></html>

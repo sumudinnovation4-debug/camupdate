@@ -90,15 +90,15 @@ function pager(st, total, size, rerender) {
 }
 function bindPager(st, rerender) { document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { st.page += +b.dataset.pg; rerender(); }); }
 
-const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
-const SUPER_ONLY = new Set(['money', 'broadcast', 'settings', 'audit']);
+const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['disburse', 'Send money'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
+const SUPER_ONLY = new Set(['money', 'disburse', 'broadcast', 'settings', 'audit']);
 function drawNav() {
   $('#nav').innerHTML = TABS.filter(t => ME.super || !SUPER_ONLY.has(t[0])).map(t => `<button class="${t[0] === TAB ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { TAB = b.dataset.t; drawNav(); render(); });
 }
 function render() {
   $('#view').innerHTML = '<p class="mu">Loading…</p>';
-  ({ overview: vOverview, users: vUsers, orders: vOrders, money: vMoney, moderation: vMod, broadcast: vBroadcast, settings: vSettings, audit: vAudit })[TAB]().catch(e => { $('#view').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+  ({ overview: vOverview, users: vUsers, orders: vOrders, money: vMoney, disburse: vDisburse, moderation: vMod, broadcast: vBroadcast, settings: vSettings, audit: vAudit })[TAB]().catch(e => { $('#view').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
 }
 
 // ---------------------------------------------------------------- overview
@@ -238,6 +238,37 @@ async function vBroadcast() {
   };
 }
 
+
+// ---------------------------------------------------------------- send money (money super admin only — enforced on the server)
+async function vDisburse() {
+  let banks = [];
+  try { const { data: { session } } = await sb.auth.getSession(); const r = await fetch('/api/paystack/banks', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: '{}' }); banks = (await r.json()).banks || []; } catch (_) {}
+  $('#view').innerHTML = `<div class="card"><h2 style="margin-top:0">Send money to any bank account</h2>
+  <p class="mu">Paid instantly by Bachs from the Camplugie balance. No code or PIN. Every payout is recorded with your name on it.</p>
+  <div class="row"><label>Bank</label><select id="dbk" style="min-width:220px">${banks.map(b => `<option value="${esc(b.code)}">${esc(b.name)}</option>`).join('') || '<option value="">Bank list unavailable</option>'}</select></div>
+  <div class="row"><label>Account number</label><input id="dan" inputmode="numeric" maxlength="10" placeholder="10 digits" style="width:160px"></div>
+  <div class="row"><label>Amount (₦)</label><input id="dam" type="number" min="1" step="0.01" style="width:160px"></div>
+  <div class="row"><label>Note (optional)</label><input id="dnt" maxlength="120" style="width:260px"></div>
+  <p class="mu" id="dnm"></p>
+  <button class="b" id="dgo">Send money</button></div>
+  <div class="card"><h3 style="margin-top:0">Recent payouts</h3><div id="dls" class="mu">Loading…</div></div>`;
+  const tok = async () => (await sb.auth.getSession()).data.session.access_token;
+  $('#dgo').onclick = () => guard(async () => {
+    const acct = $('#dan').value.replace(/\D/g, ''), kobo = Math.round(Number($('#dam').value) * 100), bank = $('#dbk').value;
+    if (acct.length !== 10 || !bank || !(kobo > 0)) throw new Error('Choose a bank, enter a 10-digit account number and an amount');
+    if (!confirm('Send ' + naira(kobo) + ' to account ' + acct + ' (' + ($('#dbk').selectedOptions[0]?.text || '') + ')?\n\nThis cannot be undone.')) return;
+    $('#dgo').disabled = true;
+    try {
+      const r = await fetch('/api/wallet/admin-disburse', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await tok() }, body: JSON.stringify({ account_number: acct, bank_code: bank, amount_kobo: kobo, narration: $('#dnt').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error || 'Failed') + (j.detail ? ' — ' + j.detail : ''));
+      toast(j.status === 'success' ? 'Sent to ' + j.account_name : 'Submitted — Bachs is still confirming'); vDisburse();
+    } finally { $('#dgo') && ($('#dgo').disabled = false); }
+  });
+  let rows = []; try { const r = await fetch('/api/wallet/admin-disburse', { headers: { Authorization: 'Bearer ' + await tok() } }); rows = (await r.json()).rows || []; } catch (_) {}
+  $('#dls').innerHTML = (rows && rows.length) ? rows.map(d => `<div>${when(d.created_at)} · ${naira(d.amount_kobo)} → ${esc(d.account_name || '')} (${esc(d.bank_name || '')}) · <b>${esc(d.status)}</b></div>`).join('') : 'None yet.';
+}
+
 // ---------------------------------------------------------------- settings
 async function vSettings() {
   const s = await api('settings-get');
@@ -271,5 +302,6 @@ async function vAudit() {
   }
 })();
 </script>
+<script src="cookies.js?v=1" defer></script>
 </body>
 </html>

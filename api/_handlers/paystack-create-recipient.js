@@ -3,7 +3,9 @@
 // The bank account is always saved for the signed-in user, after the bank confirms the account name. Withdrawals are
 // paid out by Bachs: the first withdrawal attaches this account to the user's Bachs payout account.
 // (File name kept so the address the app already calls does not change.)
-const { supabaseAdmin, setCors, requireUser, paystack } = require('../_lib');
+const { supabaseAdmin, setCors, requireUser } = require('../_lib');
+const B = require('../_bachs');
+const { resolveName } = require('../_bankname');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -21,18 +23,16 @@ module.exports = async (req, res) => {
     if (!bank_code) missing.push('bank_code');
     if (missing.length) return res.status(400).json({ error: `Missing fields: ${missing.join(', ')}` });
 
-    // Take the bank's name from the bank directory, not from the browser, and confirm the account is real.
+    // Take the bank (and its Bachs code) from Bachs's own list, not from the browser, and confirm the account is real.
     let bankName = null, accountName = null;
     try {
-      const banks = await paystack('/bank?country=nigeria&perPage=300&use_cursor=false');
-      const bank = (banks.data || []).find((b) => String(b.code) === String(bank_code));
+      const bank = (await B.banks()).find((b) => String(b.code) === String(bank_code));
       if (!bank) return res.status(400).json({ error: 'Please choose your bank from the list.' });
       bankName = bank.name;
-      const r = await paystack(`/bank/resolve?account_number=${encodeURIComponent(account_number)}&bank_code=${encodeURIComponent(bank.code)}`);
-      accountName = r && r.data && r.data.account_name;
+      accountName = await resolveName(String(account_number), bank);
     } catch (err) {
       console.error('create-recipient lookup failed:', err.message);
-      return res.status(err.network ? 503 : 400).json({ error: err.network ? 'Saving bank accounts is temporarily unavailable.' : 'We could not find that account. Check the number and bank.' });
+      return res.status(503).json({ error: 'Saving bank accounts is temporarily unavailable.' });
     }
     if (!accountName) return res.status(400).json({ error: 'We could not find that account. Check the number and bank.' });
 

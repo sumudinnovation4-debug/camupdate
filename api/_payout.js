@@ -57,7 +57,7 @@ async function requireReady(accountId) {
 
 // A usable destination for this bank account on this Bachs account. Returns the pd_… id. Polls a few seconds if Bachs is still checking it.
 async function makeDestination(sb, accountId, { bankCode, accountNumber, accountName, key }) {
-  const d = await B.createDestination(accountId, { bankCode, accountNumber, accountName, idempotencyKey: `dest:${accountId || 'platform'}:${key}` });
+  const d = await B.createDestination(accountId, { bankCode, accountNumber, idempotencyKey: `dest:${accountId || 'platform'}:${key}` });
   await audit(sb, { reference: `dest:${accountId || 'platform'}:${key}`, service: 'CREATE_DESTINATION', response: d, note: 'ok' });
   if (!d || !d.id) throw new Error('Bachs did not return a destination id');
   let cur = d;

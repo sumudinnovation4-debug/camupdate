@@ -93,10 +93,11 @@ function accountReadiness(acct) {
 }
 
 // ── Payout destinations (the user's bank account, saved on THEIR connected account) ──────────────────────────────────
-async function createDestination(accountId, { bankCode, accountNumber, accountName, label, idempotencyKey }) {
+async function createDestination(accountId, { bankCode, accountNumber, idempotencyKey }) {
+  // Nigerian bank details are resolved by Bachs when the destination is saved (the response carries the resolved account_name).
   return call('POST', '/v1/payouts/destinations', {
     accountId, idempotencyKey,
-    body: { destination_type: 'bank_account', currency: 'NGN', label: label || 'Camplugie withdrawal account', account_number: String(accountNumber), bank_code: String(bankCode), account_name: accountName },
+    body: { type: 'bank_account', currency: 'NGN', bank_code: String(bankCode), account_number: String(accountNumber) },
   });
 }
 const getDestination = (accountId, id) => call('GET', `/v1/payouts/destinations/${encodeURIComponent(id)}`, { accountId });
@@ -109,6 +110,17 @@ function destinationUsable(d) {
   return ['active', 'approved', 'verified', 'usable', 'ready'].includes(s);
 }
 
+// ── Banks ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Bachs only pays banks (and codes) from ITS OWN list — GET /v1/reference/banks?country=NG → { banks: [{ name, code }] }.
+let bankCache = { at: 0, banks: null };
+async function banks() {
+  if (bankCache.banks && Date.now() - bankCache.at < 6 * 3600 * 1000) return bankCache.banks;
+  const r = await call('GET', '/v1/reference/banks?country=NG');
+  const list = (r.banks || []).filter((b) => b && b.code && b.name).map((b) => ({ code: String(b.code), name: String(b.name) })).sort((a, b) => a.name.localeCompare(b.name));
+  if (list.length) bankCache = { at: Date.now(), banks: list };
+  return list;
+}
+
 // ── Transfers (platform balance ⇄ a user's account) ──────────────────────────────────────────────────────────────────
 const sendToAccount = ({ accountId, amountKobo, group, idempotencyKey }) =>
   call('POST', '/v1/transfers', { idempotencyKey, body: { destination: accountId, amount: nairaStr(amountKobo), currency: 'NGN', transfer_group: group } });
@@ -117,7 +129,7 @@ const sweepBack = ({ accountId, amountKobo, group, idempotencyKey }) =>
 
 // ── Payouts ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const createPayout = ({ accountId, destinationId, amountKobo, reference, idempotencyKey }) =>
-  call('POST', '/v1/payouts', { accountId, idempotencyKey, body: { destination: destinationId, amount: nairaStr(amountKobo), reference } });
+  call('POST', '/v1/payouts', { accountId, idempotencyKey, body: { destination: destinationId, amount: nairaStr(amountKobo), reference, narration: 'Camplugie' } });
 const getPayout = (accountId, id, opts) => call('GET', `/v1/payouts/${encodeURIComponent(id)}`, { accountId, ...(opts || {}) });
 
 // Bachs payout status → 'success' | 'failed' | 'pending'. Anything unrecognised stays pending (never refund on a guess).
@@ -161,7 +173,7 @@ function verifyWebhook(raw, headers, secret, toleranceSec = 300) {
 module.exports = {
   configured, isLive, makeRef, nairaStr, BachsError, call,
   createAccount, getAccount, accountReadiness,
-  createDestination, getDestination, destinationUsable,
+  createDestination, getDestination, destinationUsable, banks,
   sendToAccount, sweepBack, createPayout, getPayout, classifyPayout, payoutFailureText,
   describeError, verifyWebhook,
 };

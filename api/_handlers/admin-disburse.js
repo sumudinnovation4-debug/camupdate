@@ -5,7 +5,8 @@
 // caller's token is verified with Supabase, the email must be confirmed and on SUPER_ADMIN_EMAILS, and the profile
 // must carry the admin flag. Nothing the browser sends can grant this. Every disbursement is recorded in
 // admin_disbursements (who, how much, to which account) and every Bachs call in bachs_requests.
-const { supabaseAdmin, setCors, requireUser, isSuperAdmin, paystack } = require('../_lib');
+const { supabaseAdmin, setCors, requireUser, isSuperAdmin } = require('../_lib');
+const { resolveName } = require('../_bankname');
 const B = require('../_bachs');
 const P = require('../_payout');
 
@@ -32,15 +33,12 @@ module.exports = async (req, res) => {
     // Bank name + account name from the bank directory (so the record shows who really got the money).
     let bankName = null, accountName = null;
     try {
-      const banks = await paystack('/bank?country=nigeria&perPage=300&use_cursor=false');
-      const bank = (banks.data || []).find((b) => String(b.code) === String(bank_code));
+      const bank = (await B.banks()).find((b) => String(b.code) === String(bank_code));
       if (!bank) return res.status(400).json({ error: 'Unknown bank code' });
       bankName = bank.name;
-      const r = await paystack(`/bank/resolve?account_number=${encodeURIComponent(account_number)}&bank_code=${encodeURIComponent(bank.code)}`);
-      accountName = r && r.data && r.data.account_name;
+      accountName = await resolveName(String(account_number), bank);
     } catch (e) { console.error('disburse lookup failed:', e.message); }
-    accountName = accountName || String(req.body?.account_name || '').trim();
-    if (!accountName) return res.status(400).json({ error: 'Could not confirm the account name — check the number and bank, or send account_name.' });
+    accountName = accountName || String(req.body?.account_name || '').trim() || 'Name confirmed by Bachs';   // Bachs resolves the real name when it saves the destination
 
     // Double-click guard: the same payout asked twice within a minute is almost certainly one click too many.
     const since = new Date(Date.now() - 60 * 1000).toISOString();

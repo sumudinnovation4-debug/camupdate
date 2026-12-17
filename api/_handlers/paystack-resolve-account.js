@@ -1,7 +1,9 @@
 // POST { account_number, bank_code }   (bank_code from /api/paystack/banks)
 // Returns { account_name } so the UI can show "Is this you: JOHN DOE?" before saving.
 // (File name kept so the address the app already calls does not change.)
-const { supabaseAdmin, setCors, requireUser, paystack } = require('../_lib');
+const { supabaseAdmin, setCors, requireUser } = require('../_lib');
+const B = require('../_bachs');
+const { resolveName } = require('../_bankname');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -12,8 +14,9 @@ module.exports = async (req, res) => {
     if (!user) return;
     const { account_number, bank_code } = req.body || {};
     if (!/^\d{10}$/.test(String(account_number || '')) || !bank_code) return res.status(400).json({ error: 'Missing fields' });
-    const r = await paystack(`/bank/resolve?account_number=${encodeURIComponent(account_number)}&bank_code=${encodeURIComponent(bank_code)}`);
-    const name = r && r.data && r.data.account_name;
+    const bank = (await B.banks()).find((b) => String(b.code) === String(bank_code));
+    if (!bank) return res.status(400).json({ error: 'Please choose your bank from the list.' });
+    const name = await resolveName(String(account_number), bank);
     if (!name) return res.status(400).json({ error: 'We could not find that account. Check the number and bank.' });
     return res.status(200).json({ account_name: name });
   } catch (err) {

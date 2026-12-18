@@ -35,7 +35,46 @@ Sandbox key → save a bank account → withdraw a small amount → confirm the 
 
 ---
 
-# Deposits (Bachs virtual account) — setup
+# Deposits (Bachs checkout, one-time account number per payment) — setup
+
+**How a student funds the wallet:** Wallet → Fund → types an amount (say ₦5,000) → our server creates a Bachs **checkout session** for that student and amount, restricted to `NGN_BANK_TRANSFER`, with our own `reference` (`fund_…`) and the student's id in the metadata → Bachs's hosted page shows a **one-time account number** for exactly that payment (valid 30 minutes) → the student transfers from any bank app (Moniepoint, OPay, GTB…) → Bachs sends `collection.succeeded` with the `checkout_id` and `reference` → we credit the wallet with the same atomic function as before (`bachs_credit_deposit`).
+
+**No narration/reference code and no BVN step.** The account number itself identifies the payment, so it does not matter that apps like Moniepoint ignore the narration. Camplugie absorbs Bachs's fee: the student is credited exactly what Bachs collected.
+
+## 1. Bachs
+1. Your API key must be allowed to **create checkout sessions** (Developer Portal → API keys → scopes). Sandbox key first (`sk_sandbox_…`).
+2. **Bank transfer (`NGN_BANK_TRANSFER`) must be enabled** on your Bachs account — a restriction only narrows what is offered, it never adds a method you don't have. If creating the checkout fails, the admin-only `detail` in the browser's network tab shows Bachs's reason.
+3. Webhooks → your existing endpoint `https://www.camplugie.com/api/webhooks/bachs` → subscribe to **`collection.succeeded`** and **`checkout.expired`** (and keep the `payout.*` events).
+4. Nothing else. The old permanent virtual account is no longer shown to students, so it needs no setup (see "Old permanent number" below).
+
+## 2. Vercel variables (all optional)
+| Name | Default | Meaning |
+|---|---|---|
+| `SITE_URL` | `https://www.camplugie.com` | where Bachs sends the student back to (`/wallet.html`) |
+| `BACHS_CHECKOUT_MAX_NAIRA` | `500000` | biggest single top-up |
+| `BACHS_DEPOSIT_LIMIT_NAIRA`, `BACHS_DEPOSIT_DAILY_LIMIT_NAIRA` | `5000000` | Bachs's single/daily deposit limits; a deposit over them goes to review instead of being credited |
+
+## 3. Database
+Run `sql/bachs-checkout.sql` once in Supabase → SQL Editor (after `sql/bachs-deposits.sql`), **before** deploying.
+
+## 4. Test in the sandbox
+1. Wallet → Fund → ₦1,000 → Pay by bank transfer → the Bachs page opens. **Check it shows exactly ₦1,000 (no extra fee added for the student).**
+2. Sandbox deposits can be simulated with the Bachs CLI: `bachs trigger collection.succeeded` (sandbox only) sends a sample event; to test your real path end to end, forward a real sandbox checkout payment the way Bachs's docs describe, then confirm the wallet row appears once.
+3. Pay, come back to Camplugie: the wallet page shows "Checking your payment…" then "Wallet funded". Replay the webhook from the Bachs dashboard — the balance must not change.
+
+## Things to know
+- **Webhook = source of truth**, but when the student returns to the wallet page we also ask Bachs about that checkout (`GET /v1/checkout-sessions/{id}`), so a late or missed webhook never leaves a paid student waiting. Both paths credit through the same row keyed by checkout, so it can only ever happen once.
+- **Underpaid / wrong amount:** the exact-amount account number normally prevents it. If a student sends less, Bachs raises `collection.underpaid` instead of `succeeded` — nothing is credited; look at it in the Bachs dashboard. If Bachs collects a different amount than asked, we credit what was actually collected and log the difference.
+- **Expired:** a checkout that expires unpaid is simply closed. If the money still arrives late, `collection.succeeded` credits it anyway.
+- **Review queue** (Control Centre → Deposits): checkout payments land there only if we cannot tell which student (no row and no metadata) or the amount is over Bachs's deposit limit. "Ref" there is `checkout_<id>`; the Bachs charge id is stored in the `provider_charge_id` column for support.
+- **Old permanent number:** anyone who saved the old account number can still send to it; those deposits still need the code/known-sender match or go to review. The old endpoints (`/api/wallet/deposit-account`, `sql/bachs-deposits.sql`) stay in place for that.
+- A deposit **cannot be refunded through the API**. To send one back, contact Bachs support with the charge id.
+- Missed webhooks: replay them from the Bachs dashboard (`POST /v1/webhooks/replay`).
+
+---
+
+# (Old) Deposits via the permanent virtual account
+Kept for reference — students no longer see this. Sections below describe the narration-code matching that still runs for stray transfers to the old number.
 
 Money comes in by bank transfer to **one permanent NGN account number** that Bachs gives Camplugie. Bachs has no "top up" or "fund balance" call — a deposit simply arrives as a `collection.succeeded` webhook and is credited to the student's wallet. NGN deposits are available immediately (Bachs fee: 1%, capped at ₦300, paid by Camplugie — the student is credited the full amount sent).
 

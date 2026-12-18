@@ -120,15 +120,102 @@ const toReview = async (sb, chargeId, reason, suggested) => {
   }).eq('charge_id', chargeId).neq('status', 'credited');
 };
 
+
+// ── Checkout deposits (one-time account number per payment — no code, no narration) ──────────────────────────────
+// Wallet funding creates a Bachs checkout (api/_handlers/wallet-fund-checkout.js) restricted to NGN_BANK_TRANSFER. Bachs gives
+// that payment its own account number, so the checkout_id / our reference in the webhook already says exactly which student paid.
+// The deposit row is keyed by the CHECKOUT (not Bachs's charge id), so the webhook and the "I'm back" sync can both run and
+// the wallet is still credited only once (bachs_credit_deposit is atomic per row). Camplugie absorbs Bachs's fee: the student
+// is credited the full amount received.
+const checkoutKey = (checkoutId) => `checkout_${checkoutId}`;
+
+// Records the deposit, then credits it. userId null → review queue (never guessed). Returns 'credited' | 'already' | 'review'.
+async function settleCheckoutDeposit(sb, { checkoutId, reference, userId, amountKobo, settlementKobo, feeKobo, providerChargeId, eventId, bt }) {
+  const key = checkoutKey(checkoutId);
+  const dep = {
+    charge_id: key, event_id: eventId || null, checkout_id: checkoutId, reference: reference || null, provider_charge_id: providerChargeId || null,
+    amount_kobo: amountKobo, currency: 'NGN', settlement_kobo: settlementKobo || null, fee_kobo: feeKobo || null,
+    sender_name: (bt && bt.sender_name) || null, sender_bank: (bt && bt.sender_bank) || null, sender_bank_code: (bt && bt.sender_bank_code) || null,
+    sender_account_number: (bt && bt.sender_account_number) || null, narration: null, session_id: (bt && bt.session_id) || null,
+    user_id: userId || null,
+  };
+  const { error: insErr } = await sb.from('bachs_deposits').upsert(dep, { onConflict: 'charge_id', ignoreDuplicates: true });
+  if (insErr) throw new Error(`Could not record checkout deposit: ${insErr.message}`);
+  const { data: row, error: rowErr } = await sb.from('bachs_deposits').select('*').eq('charge_id', key).maybeSingle();
+  if (rowErr || !row) throw new Error(`Could not read checkout deposit back: ${rowErr ? rowErr.message : 'missing'}`);
+  if (row.status === 'credited') { await markCheckout(sb, checkoutId, 'paid'); return 'already'; }
+  if (row.status === 'review') return 'review';
+
+  if (!userId) { await toReview(sb, key, 'no_match'); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
+  const hold = await overLimit(sb, { charge_id: key, amount_kobo: amountKobo });
+  if (hold) { await toReview(sb, key, hold, { userId, by: 'checkout' }); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
+
+  const out = await creditDeposit(sb, { chargeId: key, userId, by: 'checkout' });
+  await markCheckout(sb, checkoutId, 'paid');
+  return out;
+}
+async function markCheckout(sb, checkoutId, status) {
+  const patch = { status }; if (status === 'paid') patch.paid_at = new Date().toISOString();
+  try { await sb.from('bachs_checkouts').update(patch).eq('checkout_id', checkoutId).neq('status', 'paid'); } catch (_) {}
+}
+
+// A verified collection.succeeded that carries a checkout_id. Not ours (some other checkout) → 'ignored'.
+async function handleCheckoutPayment(sb, ev, eventId) {
+  const p = ev.data || {};
+  const meta = (p.metadata && typeof p.metadata === 'object' ? p.metadata : null) || (p.checkout && p.checkout.metadata) || {};
+  const checkoutId = String(p.checkout_id);
+  const reference = String(p.reference || (p.checkout && p.checkout.reference) || meta.reference || '');
+
+  let { data: order } = await sb.from('bachs_checkouts').select('*').eq('checkout_id', checkoutId).maybeSingle();
+  if (!order && reference) ({ data: order } = await sb.from('bachs_checkouts').select('*').eq('reference', reference).maybeSingle());
+  const ours = !!order || reference.startsWith('fund_') || meta.purpose === 'wallet_topup';
+  if (!ours) return 'ignored';
+  if (String(p.status || '').toUpperCase() !== 'SUCCEEDED') return 'ignored';
+  if (String(p.currency || '').toUpperCase() !== 'NGN') { console.error('checkout deposit in an unsupported currency ignored:', p.charge_id, p.currency); return 'ignored'; }
+  const amount = koboFromDecimal(p.amount);
+  if (!amount) throw new Error(`CRITICAL: unusable checkout deposit (checkout_id=${checkoutId}, amount=${p.amount})`);
+
+  // Who paid: our own row first; else the user_id WE put in the metadata (the webhook is signature-verified) if that user exists.
+  let userId = order ? order.user_id : null;
+  if (!userId && meta.user_id) { const { data: pr } = await sb.from('profiles').select('id').eq('id', String(meta.user_id)).maybeSingle(); if (pr) userId = pr.id; }
+  if (order && Number(order.amount_kobo) !== amount) console.error(`checkout ${checkoutId}: asked for ${order.amount_kobo} kobo, Bachs collected ${amount} — crediting what was collected`);
+
+  const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
+  return settleCheckoutDeposit(sb, {
+    checkoutId, reference, userId, amountKobo: amount, settlementKobo: koboFromDecimal(p.settlement_amount), feeKobo: koboFromDecimal(p.processing_fee),
+    providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt,
+  });
+}
+
+// "I'm back" sync / safety net: ask Bachs about a checkout we think is still open. Returns its status as our row words it.
+async function reconcileCheckout(sb, order) {
+  const c = await B.getCheckout(order.checkout_id);
+  const st = String(c.status || '').toLowerCase();
+  if (st === 'expired' || st === 'cancelled') { await sb.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', order.checkout_id).eq('status', 'open'); return 'expired'; }
+  const ch = c.charge;
+  if (st === 'completed' && ch && String(ch.status || '').toLowerCase() === 'succeeded' && String(ch.currency || 'NGN').toUpperCase() === 'NGN') {
+    const amount = koboFromDecimal(ch.amount);
+    if (!amount) return 'open';
+    const bt = ch.payment_method_details && ch.payment_method_details.bank_transfer;
+    const out = await settleCheckoutDeposit(sb, {
+      checkoutId: order.checkout_id, reference: order.reference, userId: order.user_id, amountKobo: amount,
+      settlementKobo: koboFromDecimal(ch.settlement_amount), feeKobo: koboFromDecimal(ch.processing_fee), providerChargeId: ch.charge_id || ch.payment_id || null, eventId: null, bt,
+    });
+    return out === 'review' ? 'review' : 'paid';
+  }
+  return 'open';
+}
+
 // ── The webhook ────────────────────────────────────────────────────────────────────────────────────────────────────
 // `ev` is a verified collection.succeeded event. Returns a short status string; throws on anything that should make
 // Bachs retry (database trouble, Bachs unreachable). Safe to call again with the same event.
 async function handleCollectionSucceeded(sb, ev, eventId) {
   const p = ev.data || {};
+  if (p.checkout_id) return handleCheckoutPayment(sb, ev, eventId);   // wallet funding checkout: one-time account number per payment
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
   const vaEv = bt && bt.virtual_account;
-  // A checkout payment (checkout_id set), or anything that is not a permanent virtual-account deposit, is not ours to credit here.
-  if (p.checkout_id || !bt || !vaEv || vaEv.type !== 'permanent') return 'ignored';
+  // Anything that is not a permanent virtual-account deposit is not ours to credit here.
+  if (!bt || !vaEv || vaEv.type !== 'permanent') return 'ignored';
   if (String(p.status || '').toUpperCase() !== 'SUCCEEDED') return 'ignored';
   if (String(p.currency || '').toUpperCase() !== 'NGN') { console.error('deposit in an unsupported currency ignored:', p.charge_id, p.currency); return 'ignored'; }
 
@@ -172,5 +259,5 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 
 module.exports = {
   koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
-  creditDeposit, handleCollectionSucceeded, payerKey, singleLimitKobo, dailyLimitKobo,
+  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, payerKey, singleLimitKobo, dailyLimitKobo,
 };

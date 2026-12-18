@@ -275,7 +275,7 @@ async function vDeposits() {
   const r = await fetch('/api/wallet/admin-deposits', { headers: { Authorization: 'Bearer ' + await tok() } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Could not load deposits');
-  const why = { no_match: 'No deposit code in the narration and sender not recognised', ambiguous_code: 'More than one deposit code found', ambiguous_payer: 'Sender account belongs to more than one user', over_limit: 'Over the single-deposit limit — Bachs may be holding it', over_daily_limit: 'Over the daily deposit limit — Bachs may be holding it', other_account: 'Arrived on a number that is not Camplugie\'s' };
+  const why = { no_match: 'Could not tell which student this payment belongs to', ambiguous_code: 'More than one deposit code found', ambiguous_payer: 'Sender account belongs to more than one user', over_limit: 'Over the single-deposit limit — Bachs may be holding it', over_daily_limit: 'Over the daily deposit limit — Bachs may be holding it', other_account: 'Arrived on a number that is not Camplugie\'s' };
   const rev = (j.review || []).map(d => `<div class="card" style="margin:8px 0"><b>${naira(d.amount_kobo)}</b> · ${when(d.created_at)}<br>
     <span class="mu">From ${esc(d.sender_name || 'unknown')} · ${esc(d.sender_bank || '')} ${esc(d.sender_account_number || '')}</span><br>
     <span class="mu">Narration: ${esc(d.narration || '—')}</span><br>

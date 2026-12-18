@@ -172,6 +172,25 @@ function normalizeVirtualAccount(r) {
   };
 }
 
+
+// ── Checkout sessions (wallet funding) ───────────────────────────────────────────────────────────────────────────
+// POST /v1/checkout-sessions with a raw `pricing` (no catalog product) restricted to payment_method_types
+// ['NGN_BANK_TRANSFER']. Bachs's hosted page then shows ONE-TIME account number valid for this exact order, so the payer
+// never types a code. `reference` (ours, unique, ≤128) and `metadata` come back on collection.succeeded together with the
+// checkout_id. success_url gets ?checkout_id=<id> appended by Bachs, so it must NOT already contain a query string.
+// Needs the API key to be allowed to create checkouts (Developer Portal → API keys → scopes).
+const createCheckout = ({ amountKobo, reference, metadata, successUrl, cancelUrl, email, expiresInMinutes = 30 }) =>
+  call('POST', '/v1/checkout-sessions', {
+    idempotencyKey: reference,
+    body: {
+      pricing: { currency: 'NGN', amount: nairaStr(amountKobo), price_type: 'fixed' },
+      payment_method_types: ['NGN_BANK_TRANSFER'],
+      reference, metadata, success_url: successUrl, cancel_url: cancelUrl, expires_in_minutes: expiresInMinutes,
+      ...(email ? { customer: { email } } : {}),
+    },
+  });
+const getCheckout = (id) => call('GET', `/v1/checkout-sessions/${encodeURIComponent(id)}`);
+
 // ── Webhooks ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // X-Bachs-Signature-V2: "t=<unix>,v1=<hex>[,v1=<hex>…]" — hex HMAC-SHA256 of  `${t}.${rawBody}`  with the endpoint's signing
 // secret. More than one v1 can appear while a secret is rotating; any match is enough. Falls back to the older
@@ -198,5 +217,6 @@ module.exports = {
   createDestination, getDestination, destinationUsable, banks,
   sendToAccount, sweepBack, createPayout, getPayout, classifyPayout, payoutFailureText,
   getVirtualAccount, createVirtualAccount, normalizeVirtualAccount,
+  createCheckout, getCheckout,
   describeError, verifyWebhook,
 };

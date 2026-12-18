@@ -2,7 +2,8 @@
 // deliveries here, together with the RAW body — Bachs signs the exact bytes)
 // Set in Bachs: Developer Portal → Webhooks → Add endpoint → https://www.camplugie.com/api/webhooks/bachs
 //   Events: payout.paid, payout.failed (plus payout.created / payout.updated / payout.canceled if offered)
-//           collection.succeeded  ← wallet DEPOSITS: a bank transfer into the Camplugie virtual account (see api/_deposit.js)
+//           collection.succeeded  ← wallet DEPOSITS: a funding checkout paid by bank transfer (one-time account number per payment), see api/_deposit.js
+//           checkout.expired      ← closes an unpaid funding checkout
 //   then copy the endpoint's signing secret into Vercel as BACHS_WEBHOOK_SECRET.
 //
 // A webhook is only a NUDGE. We never trust its contents for money: when it names one of OUR payouts we ask Bachs
@@ -22,7 +23,12 @@ module.exports = async (req, res, raw) => {
     const type = String(ev.type || ev.event_type || ev.event || '');
     const eventId = String(ev.id || ev.event_id || '');
     const isDeposit = type === 'collection.succeeded';
-    if (!isDeposit && !/^payout\./.test(type)) return res.status(200).json({ ok: true, ignored: true });
+    if (type === 'checkout.expired') {   // a wallet-funding checkout ran out unpaid → close our row (a late payment still credits via collection.succeeded)
+      const cid = String((ev.data && (ev.data.checkout_id || ev.data.id)) || '');
+      if (cid) { try { await supabaseAdmin().from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); } catch (_) {} }
+      return res.status(200).json({ ok: true });
+    }
+    if (!isDeposit && !/^payout\./.test(type)) return res.status(200).json({ ignored: true, ok: true });
 
     const sb = supabaseAdmin();
     if (eventId) {

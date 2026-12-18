@@ -1,3 +1,8 @@
+# Wallet funding: Bachs checkout, one-time account number per payment (no narration code)
+- Fund screen now asks for an amount and opens a Bachs hosted checkout restricted to bank transfer. Bachs shows a one-time account number tied to that exact payment (30 min), so students never type a code — works with Moniepoint/OPay-style apps that ignore the narration. No BVN or extra verification.
+- Wallet is credited by `collection.succeeded` (matched on `checkout_id` / our `fund_…` reference) through the same atomic `bachs_credit_deposit`; the wallet page also syncs with Bachs when the student returns, so a missed webhook can't leave a paid student waiting. Camplugie absorbs Bachs's fee (student gets the full amount).
+- New: `sql/bachs-checkout.sql` (run once), `api/_handlers/wallet-fund-checkout.js` (`/api/wallet/fund-checkout`). Changed: `api/_bachs.js`, `api/_deposit.js`, `api/_handlers/bachs-webhook.js` (also `checkout.expired`), `api/wallet/[action].js`, `payments.js`, `wallet.html`, `console.html`, `sw.js`, `BACHS-SETUP.md`. No new Vercel function (still 12 or fewer). In Bachs, also subscribe the webhook to `checkout.expired` and make sure the API key can create checkouts.
+
 # Deposits through the Bachs virtual account
 - Wallet → Fund now shows Camplugie's Bachs account number, bank and account name plus the student's personal deposit code; the wallet is credited automatically when the transfer arrives (`collection.succeeded` webhook). Card top-up via Paystack is still there under "Pay by card instead".
 - Unmatched or over-limit deposits wait in Control Centre → Deposits for a super admin to credit. Nothing is guessed.

@@ -416,6 +416,20 @@ window.CPPay = (function () {
   async function depositAccount() {
     return post('wallet/deposit-account', {});
   }
+  // Bank-transfer funding: creates a Bachs checkout for THIS amount. Resolves { checkout_id, checkout_url, amount_kobo, expires_at } —
+  // send the student to checkout_url; Bachs shows a one-time account number for exactly this payment (no code to type).
+  async function fundCheckout({ amountKobo }) {
+    return post('wallet/fund-checkout', { amount_kobo: amountKobo });
+  }
+  // After the student returns: { status: 'open' | 'paid' | 'expired' | 'review', amount_kobo }. sync asks Bachs directly.
+  async function fundCheckoutStatus(checkoutId, sync) {
+    let token = null;
+    try { const { data } = await window.sb.auth.getSession(); token = data && data.session && data.session.access_token; } catch (_) {}
+    const r = await fetch(`${API}/api/wallet/fund-checkout?checkout_id=${encodeURIComponent(checkoutId)}${sync ? '&sync=1' : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Could not check that payment');
+    return j;
+  }
   async function getTransactions(userId, limit = 30) {
     const { data, error } = await window.sb.from('wallet_transactions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit);
     if (error) throw new Error(error.message || 'Could not load wallet transactions');
@@ -434,7 +448,7 @@ window.CPPay = (function () {
     vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
-    getWalletBalance, fundWallet, depositAccount, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
+    getWalletBalance, fundWallet, depositAccount, fundCheckout, fundCheckoutStatus, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
     pin: PINUI,
   };
 })();

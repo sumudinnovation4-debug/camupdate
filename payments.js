@@ -8,7 +8,10 @@
 window.CPPay = (function () {
   const API = ''; // same-origin Vercel functions, e.g. '' -> '/api/paystack/initialize'
 
-  async function post(path, body) {
+  // Sends a request. If the server says a transaction PIN is needed (wallet spending only — guests paying by card never
+  // get this), the PIN pop-up appears and the SAME request is sent again with the PIN. Withdrawals, airtime, data, bills,
+  // paying with the wallet and sending money all go through here, so every page gets the PIN step without changes.
+  async function post(path, body, _depth) {
     // Every money request proves who is asking with the signed-in user's token.
     let token = null;
     try { const { data } = await window.sb.auth.getSession(); token = data && data.session && data.session.access_token; } catch (_) {}
@@ -27,9 +30,114 @@ window.CPPay = (function () {
       // last deploy include the /api folder? check Vercel's function logs.
       throw new Error(`Server didn't return a valid response from /api/${path} (status ${r.status}). The API function likely isn't deployed or crashed before running — check Vercel's deployment logs.`);
     }
-    if (!r.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.detail = data.detail; e.data = data; throw e; }
+    if (!r.ok) {
+      const depth = _depth || 0;
+      if (path !== 'wallet/pin' && depth < 6 && (data.code === 'PIN_REQUIRED' || data.code === 'PIN_SETUP_REQUIRED' || data.code === 'PIN_WRONG')) {
+        const pin = data.code === 'PIN_SETUP_REQUIRED' ? await PINUI.create() : await PINUI.ask({ error: data.code === 'PIN_WRONG' ? data.error : '' });
+        if (!pin) { const e = new Error('PIN cancelled'); e.code = 'PIN_CANCELLED'; throw e; }
+        return post(path, { ...body, pin }, depth + 1);
+      }
+      const e = new Error(data.error || 'Request failed'); e.code = data.code; e.detail = data.detail; e.data = data; throw e;
+    }
     return data;
   }
+
+  // ───────────────────────── Transaction PIN pop-ups ─────────────────────────
+  const PINUI = (function () {
+    let styled = false;
+    function style() {
+      if (styled) return; styled = true;
+      const st = document.createElement('style');
+      st.textContent = `.cpin-ov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit}
+.cpin-card{width:100%;max-width:340px;background:#17142a;color:#f4f2fb;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:22px 20px;text-align:center}
+.cpin-card h3{margin:0 0 6px;font-size:18px}.cpin-sub{margin:0 0 14px;font-size:13px;opacity:.75;line-height:1.45}
+.cpin-in{width:100%;box-sizing:border-box;margin:6px 0;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0f0d1c;color:#fff;font-size:22px;letter-spacing:12px;text-align:center}
+.cpin-in.code{letter-spacing:8px;font-size:20px}.cpin-lbl{display:block;text-align:left;font-size:12px;opacity:.7;margin:8px 2px 0}
+.cpin-err{min-height:18px;margin:4px 0 8px;font-size:12.5px;color:#ff8a80}.cpin-ok{color:#8affb0}
+.cpin-go{width:100%;padding:13px;border:0;border-radius:12px;background:#f5c518;color:#1a1530;font-weight:800;font-size:15px;cursor:pointer}.cpin-go:disabled{opacity:.55}
+.cpin-link{display:block;width:100%;background:none;border:0;color:#b9a8ff;font-size:13px;padding:10px 0 0;cursor:pointer}`;
+      document.head.appendChild(st);
+    }
+    function open(html) { style(); const ov = document.createElement('div'); ov.className = 'cpin-ov'; ov.innerHTML = '<div class="cpin-card">' + html + '</div>'; document.body.appendChild(ov); return ov; }
+    const q = (ov, sel) => ov.querySelector(sel);
+    const num = (inp, n) => inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, n); });
+    const say = (ov, msg, ok) => { const e = q(ov, '.cpin-err'); e.textContent = msg || ''; e.className = 'cpin-err' + (ok ? ' cpin-ok' : ''); };
+
+    // Enter the PIN → resolves the PIN, or null if cancelled
+    function ask({ error } = {}) {
+      return new Promise((resolve) => {
+        const ov = open('<h3>Enter your PIN</h3><p class="cpin-sub">Confirm this with your 4-digit transaction PIN.</p><input class="cpin-in" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"><div class="cpin-err"></div><button class="cpin-go">Confirm</button><button class="cpin-link" data-f>Forgot PIN?</button><button class="cpin-link" data-c>Cancel</button>');
+        const inp = q(ov, '.cpin-in'); num(inp, 4); say(ov, error); setTimeout(() => inp.focus(), 50);
+        const done = (v) => { ov.remove(); resolve(v); };
+        const go = () => { if (inp.value.length !== 4) return say(ov, 'Enter your 4 digits.'); done(inp.value); };
+        inp.addEventListener('input', () => { if (inp.value.length === 4) go(); });
+        q(ov, '.cpin-go').onclick = go; q(ov, '[data-c]').onclick = () => done(null);
+        q(ov, '[data-f]').onclick = async () => { ov.remove(); resolve(await reset()); };
+      });
+    }
+
+    // Two fields (PIN + again). `fields` = extra leading inputs, e.g. the current PIN. Resolves the new PIN or null.
+    function form({ title, sub, withCurrent, onSubmit, cancelLabel }) {
+      return new Promise((resolve) => {
+        const ov = open(`<h3>${title}</h3><p class="cpin-sub">${sub}</p>${withCurrent ? '<label class="cpin-lbl">Current PIN</label><input class="cpin-in" id="a0" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••">' : ''}<label class="cpin-lbl">New 4-digit PIN</label><input class="cpin-in" id="a1" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"><label class="cpin-lbl">Type it again</label><input class="cpin-in" id="a2" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"><div class="cpin-err"></div><button class="cpin-go">Save PIN</button><button class="cpin-link" data-c>${cancelLabel || 'Cancel'}</button>`);
+        ['#a0', '#a1', '#a2'].forEach((id) => { const i = q(ov, id); if (i) num(i, 4); });
+        setTimeout(() => (q(ov, '#a0') || q(ov, '#a1')).focus(), 50);
+        const done = (v) => { ov.remove(); resolve(v); };
+        q(ov, '[data-c]').onclick = () => done(null);
+        const btn = q(ov, '.cpin-go');
+        btn.onclick = async () => {
+          const cur = q(ov, '#a0') ? q(ov, '#a0').value : null, a = q(ov, '#a1').value, b = q(ov, '#a2').value;
+          if (withCurrent && cur.length !== 4) return say(ov, 'Enter your current PIN.');
+          if (a.length !== 4) return say(ov, 'Your PIN must be 4 digits.');
+          if (a !== b) return say(ov, 'The two PINs do not match.');
+          btn.disabled = true; say(ov, '');
+          try { await onSubmit({ current: cur, pin: a }); done(a); }
+          catch (e) { btn.disabled = false; say(ov, e.message || 'Could not save your PIN.'); }
+        };
+      });
+    }
+
+    // First PIN. Resolves the new PIN, or null if cancelled.
+    const create = () => form({ title: 'Create your transaction PIN', sub: 'You will use this 4-digit PIN to confirm wallet payments, airtime, data, bills, transfers and withdrawals. Never share it.', cancelLabel: 'Not now',
+      onSubmit: ({ pin }) => post('wallet/pin', { action: 'set', pin }) });
+
+    const change = () => form({ title: 'Change your PIN', sub: 'Enter your current PIN, then choose a new one.', withCurrent: true,
+      onSubmit: ({ current, pin }) => post('wallet/pin', { action: 'change', current_pin: current, new_pin: pin }) });
+
+    // Forgot PIN: a one-time code goes to the email/phone the person verified, then they choose a new PIN. Resolves the new PIN or null.
+    function reset() {
+      return new Promise(async (resolve) => {
+        const ov = open('<h3>Reset your PIN</h3><p class="cpin-sub" id="rs">Sending a code…</p><label class="cpin-lbl">6-digit code</label><input class="cpin-in code" id="rc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><label class="cpin-lbl">New 4-digit PIN</label><input class="cpin-in" id="r1" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"><label class="cpin-lbl">Type it again</label><input class="cpin-in" id="r2" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"><div class="cpin-err"></div><button class="cpin-go">Reset PIN</button><button class="cpin-link" data-r>Send the code again</button><button class="cpin-link" data-c>Cancel</button>');
+        num(q(ov, '#rc'), 6); num(q(ov, '#r1'), 4); num(q(ov, '#r2'), 4);
+        const done = (v) => { ov.remove(); resolve(v); };
+        const send = async () => { try { const r = await post('wallet/pin', { action: 'reset-send' }); q(ov, '#rs').textContent = 'We sent a code to ' + r.sent_to + '.'; say(ov, ''); } catch (e) { q(ov, '#rs').textContent = 'Could not send a code.'; say(ov, e.message); } };
+        q(ov, '[data-c]').onclick = () => done(null); q(ov, '[data-r]').onclick = send; send();
+        const btn = q(ov, '.cpin-go');
+        btn.onclick = async () => {
+          const code = q(ov, '#rc').value, a = q(ov, '#r1').value, b = q(ov, '#r2').value;
+          if (code.length !== 6) return say(ov, 'Enter the 6-digit code.');
+          if (a.length !== 4) return say(ov, 'Your PIN must be 4 digits.');
+          if (a !== b) return say(ov, 'The two PINs do not match.');
+          btn.disabled = true; say(ov, '');
+          try { await post('wallet/pin', { action: 'reset', code, new_pin: a }); done(a); } catch (e) { btn.disabled = false; say(ov, e.message || 'Could not reset your PIN.'); }
+        };
+      });
+    }
+
+    // The "Transaction PIN" button on the wallet page.
+    async function manage() {
+      let st = {}; try { st = await post('wallet/pin', { action: 'status' }); } catch (_) {}
+      if (!st.has_pin) { const p = await create(); if (p) alert('Your transaction PIN is set.'); return; }
+      return new Promise((resolve) => {
+        const ov = open('<h3>Transaction PIN</h3><p class="cpin-sub">Your PIN protects wallet payments, airtime, data, bills, transfers and withdrawals.</p><button class="cpin-go" data-ch>Change PIN</button><button class="cpin-link" data-fg>Forgot PIN? Reset with a code</button><button class="cpin-link" data-c>Close</button>');
+        const done = () => { ov.remove(); resolve(); };
+        q(ov, '[data-c]').onclick = done;
+        q(ov, '[data-ch]').onclick = async () => { ov.remove(); const p = await change(); if (p) alert('Your PIN was changed.'); resolve(); };
+        q(ov, '[data-fg]').onclick = async () => { ov.remove(); const p = await reset(); if (p) alert('Your PIN was reset.'); resolve(); };
+      });
+    }
+    return { ask, create, change, reset, manage };
+  })();
 
   // --- Airtime & data (AzaBazaar) ---
   const vtuPlans  = (network) => post('wallet/vtu-plans', { network });
@@ -313,5 +421,6 @@ window.CPPay = (function () {
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
+    pin: PINUI,
   };
 })();

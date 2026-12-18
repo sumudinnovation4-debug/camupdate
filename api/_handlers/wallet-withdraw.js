@@ -17,6 +17,7 @@ const { supabaseAdmin, withdrawalFee, setCors, requireUser, isAdminUser, isSuper
 const B = require('../_bachs');
 const P = require('../_payout');
 const OTP = require('../_otp');
+const PIN = require('../_pin');
 
 const RESAVE = { error: 'Please re-add your bank account (Wallet → Bank account) so we can send your withdrawal instantly.', code: 'RESAVE_BANK' };
 
@@ -43,6 +44,9 @@ module.exports = async (req, res) => {
       const minK = Math.round((Number(c.min_withdrawal_naira) || 0) * 100);
       if (minK && amount_kobo < minK) return res.status(400).json({ error: `Minimum withdrawal is ₦${(minK / 100).toLocaleString('en-NG')}` });
     } catch (_) {}
+
+    // Transaction PIN — asked first, before any one-time code is used up or any Bachs call is made. The super admin skips it.
+    if (!superAdmin && !(await PIN.gate(sb, user, req.body && req.body.pin, res))) return;
 
     if (!B.configured()) {
       console.error('Bachs is not configured (BACHS_API_KEY) — withdrawals are blocked');

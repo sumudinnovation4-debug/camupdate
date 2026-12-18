@@ -1,3 +1,10 @@
+# Transaction PIN
+- Users set a 4-digit PIN (Wallet → PIN button, or the first time they spend). It is asked for on: paying with the wallet (orders), airtime, data, bills paid from the wallet, sending money to another user, and withdrawals.
+- Guests paying directly with Paystack are never asked. The super admin is not asked on withdrawals / Send money.
+- 5 wrong tries lock the PIN for 30 minutes. "Forgot PIN" sends a one-time code to the verified email/phone and sets a new PIN.
+- New: sql/transaction-pin.sql (run once), api/_pin.js, api/_handlers/wallet-pin.js (/api/wallet/pin), PIN pop-ups in payments.js, PIN button in wallet.html.
+- Optional Vercel variable: TXN_PIN_PEPPER (any long random string; adds a server secret to the PIN hashes — set it once and never change it, or every PIN must be reset). Withdrawals still ask for the emailed/SMS code too; set WITHDRAW_OTP_REQUIRED=false if you want the PIN alone.
+
 # Bachs payouts (replaces Kuda)
 - Withdrawals are paid out only by Bachs: platform balance → the user's Bachs connected account → their bank. A failed payout refunds the wallet once and sweeps the money back. See BACHS-SETUP.md.
 - New: api/_bachs.js, api/_handlers/bachs-webhook.js (reached at /api/webhooks/bachs), api/_handlers/admin-disburse.js, sql/bachs-payouts.sql.

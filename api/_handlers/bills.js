@@ -80,6 +80,7 @@ module.exports = async (req, res) => {
       if (!mine) return res.status(403).json({ error: 'This order does not belong to you' });
       if (action === 'bill-status') return res.json({ order: B.publicTx(tx) });
       if (!user) return res.status(401).json({ error: 'Please sign in to pay from your wallet' });
+      if (tx.status === 'AWAITING_PAYMENT' && tx.user_id === user.id && !(await require('../_pin').gate(sb, user, b.pin, res))) return;   // transaction PIN (wallet only)
       const out = await B.payWithWallet(sb, user, tx);
       const { data: fresh } = await sb.from('bills_transactions').select('*').eq('id', tx.id).single();
       return res.json({ ...out, order: B.publicTx(fresh) });

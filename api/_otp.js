@@ -42,15 +42,16 @@ const fmtNaira = (kobo) => '₦' + (kobo / 100).toLocaleString('en-NG', { maximu
 // ---- message wording ----
 function smsText(purpose, code, meta) {
   if (purpose === 'withdraw') return `Camplugie: ${code} is your code to withdraw ${fmtNaira(meta.amount_kobo)}. Valid ${TTL_MIN} mins. Never share it - Camplugie will never ask for it.`;
+  if (purpose === 'pin_reset') return `Camplugie: ${code} is your code to reset your transaction PIN. Valid ${TTL_MIN} mins. Never share it - Camplugie will never ask for it.`;
   return `Camplugie: ${code} is your verification code. Valid ${TTL_MIN} mins. Never share it with anyone.`;
 }
 function emailParts(purpose, code, meta, name) {
-  const withdraw = purpose === 'withdraw';
-  const subject = withdraw ? `Your Camplugie withdrawal code: ${code}` : `Your Camplugie verification code: ${code}`;
+  const withdraw = purpose === 'withdraw', reset = purpose === 'pin_reset';
+  const subject = withdraw ? `Your Camplugie withdrawal code: ${code}` : reset ? `Your Camplugie PIN reset code: ${code}` : `Your Camplugie verification code: ${code}`;
   const lead = withdraw
     ? `Use this code to confirm your withdrawal of <b>${fmtNaira(meta.amount_kobo)}</b> to your bank account.`
-    : `Use this code to finish creating your Camplugie account.`;
-  const warn = withdraw
+    : reset ? `Use this code to reset your Camplugie transaction PIN.` : `Use this code to finish creating your Camplugie account.`;
+  const warn = (withdraw || reset)
     ? `If you did not ask for this, someone may have your login. Do not share this code and change your password right away.`
     : `If you did not ask for this, you can ignore this email.`;
   const html = `<div style="margin:0;padding:24px;background:#f4f2fb;font-family:Arial,Helvetica,sans-serif">

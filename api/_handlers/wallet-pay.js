@@ -6,6 +6,7 @@
 // (mark paid, notify seller, decrement stock) — the only difference is
 // where the money comes from.
 const { supabaseAdmin, finalizeOrderPaid, setCors, requireUser, adjustWallet } = require('../_lib');
+const PIN = require('../_pin');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -30,6 +31,9 @@ module.exports = async (req, res) => {
     if (!order) return res.status(404).json({ error: 'Order not found' });
     if (order.buyer_id !== user_id) return res.status(403).json({ error: 'This order does not belong to you' });
     if (order.status !== 'awaiting_payment') return res.status(200).json({ ok: true, already: true });
+
+    // Transaction PIN — before anything is claimed or charged.
+    if (!(await PIN.gate(sb, user, req.body && req.body.pin, res))) return;
 
     // Claim the order first so two taps can never pay for it twice.
     const { data: claimed } = await sb.from(table).update({

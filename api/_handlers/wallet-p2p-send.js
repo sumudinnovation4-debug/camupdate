@@ -4,6 +4,7 @@
 // Paystack call here — it's just our own ledger. Commission is only taken
 // later, when the receiver withdraws to their bank (see wallet-withdraw.js).
 const { supabaseAdmin, setCors, requireUser, adjustWallet } = require('../_lib');
+const PIN = require('../_pin');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -25,6 +26,8 @@ module.exports = async (req, res) => {
 
     const { data: receiver } = await sb.from('profiles').select('id').eq('id', receiver_id).maybeSingle();
     if (!receiver) return res.status(404).json({ error: 'Recipient not found' });
+
+    if (!(await PIN.gate(sb, user, req.body && req.body.pin, res))) return;   // transaction PIN
 
     try {
       await adjustWallet(sb, sender_id, -amount_kobo);

@@ -20,6 +20,7 @@ const handlers = {
   pay: require('../_handlers/wallet-pay'),
   withdraw: require('../_handlers/wallet-withdraw'),
   'withdraw-sync': require('../_handlers/wallet-withdraw-sync'),   // settles unclear Bachs payouts (user POST + daily cron GET)
+  'pin': require('../_handlers/wallet-pin'),                       // transaction PIN: status / set / change / reset
   'admin-disburse': require('../_handlers/admin-disburse'),       // SUPER ADMIN ONLY: pay any bank account from the Bachs balance, no code
   'p2p-send': require('../_handlers/wallet-p2p-send'),
   'admin-adjust': require('../_handlers/admin-wallet-adjust'),

@@ -120,6 +120,7 @@ module.exports = async (req, res) => {
     if (sub === 'pay') {                                  // pay from wallet — accounts only
       if (!user || order.user_id !== user.id) return res.status(401).json({ error: 'Please sign in to pay from your wallet' });
       if (order.status !== 'awaiting_payment') return res.status(200).json({ ok: true, already: true, order: publicOrder(order) });
+      if (!(await require('../_pin').gate(sb, user, body.pin, res))) return;   // transaction PIN (wallet only — guests pay by card)
       const { data: claimed } = await sb.from('vtu_orders').update({ status: 'paid', payment_method: 'wallet', updated_at: new Date().toISOString() })
         .eq('id', order.id).eq('status', 'awaiting_payment').select('id');
       if (!claimed || !claimed.length) return res.status(200).json({ ok: true, already: true });

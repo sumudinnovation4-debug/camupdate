@@ -126,14 +126,17 @@ module.exports = async (req, res) => {
       return res.status(500).json({ error: 'Withdrawals are being set up — please try again shortly. Your money is safe.', code: 'setup', refunded: true });
     }
 
+    // Everything the app needs to show a bank-style receipt.
+    const receipt = { reference, bank_name: rec.bank_name || null, account_name: rec.account_name || null, account_last4: String(rec.account_number).slice(-4), amount_kobo, fee_kobo: commission, net_kobo: payout, created_at: wd.created_at };
+
     const refundAndFail = async (reason, err, httpStatus = 502) => {
       try { await P.refundWithdrawal(sb, wd, `Bachs: ${reason}`); } catch (e) { console.error('CRITICAL: could not refund wallet after failed withdrawal', reference, e.message); }
-      return res.status(httpStatus).json(await failBody(err || new Error(reason), { refunded: true }));
+      return res.status(httpStatus).json(await failBody(err || new Error(reason), { refunded: true, receipt }));
     };
-    const pendingReply = () => res.status(202).json({ ok: true, status: 'pending', payout_kobo: payout, net_kobo: payout, fee_kobo: commission, commission_kobo: commission, reference });
+    const pendingReply = () => res.status(202).json({ ok: true, status: 'pending', payout_kobo: payout, net_kobo: payout, fee_kobo: commission, commission_kobo: commission, reference, receipt });
     const successReply = async (note) => {
       await P.markSuccess(sb, wd, note);
-      return res.status(200).json({ ok: true, status: 'success', payout_kobo: payout, net_kobo: payout, fee_kobo: commission, commission_kobo: commission, reference });
+      return res.status(200).json({ ok: true, status: 'success', payout_kobo: payout, net_kobo: payout, fee_kobo: commission, commission_kobo: commission, reference, receipt });
     };
 
     // 4) Send it. advance() is idempotent: a timeout is never a reason to refund or to start over with a new reference.

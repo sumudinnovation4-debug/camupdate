@@ -205,7 +205,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=9"></script>
+<script src="payments.js?v=10"></script>
+<script src="txscreen.js?v=1"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -258,6 +259,7 @@ async function loadPayoutAccount() {
   try {
     const { data, error } = await window.sb.from('payout_recipients').select('*').eq('user_id', myUserId).maybeSingle();
     if (error) throw error;
+    window._payoutRec = data || null;
     el.textContent = data
       ? `${data.bank_name || 'Bank'} — ${data.account_number} (${data.account_name})`
       : 'No payout account on file yet. Tap "Bank account" above to add one.';
@@ -308,6 +310,8 @@ document.getElementById('walletEyeBtn').addEventListener('click', () => {
 });
 // Copy a transaction reference
 document.getElementById('txList').addEventListener('click', async (e) => {
+  const rb = e.target.closest('.rc-btn');
+  if (rb) { showTxReceipt(window._txs && window._txs[Number(rb.dataset.tx)]); return; }
   const btn = e.target.closest('.tx-copy');
   if (!btn) return;
   const ref = btn.dataset.ref;
@@ -315,6 +319,26 @@ document.getElementById('txList').addEventListener('click', async (e) => {
   catch (_) { const ta = document.createElement('textarea'); ta.value = ref; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove(); }
   const old = btn.innerHTML; btn.classList.add('done'); btn.textContent = 'Copied ✓';
   setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = old; }, 1400);
+});
+
+// ----- receipts from history -----
+function showTxReceipt(t) {
+  if (!t) return;
+  const NGN = window.CPTx.NGN, note = cleanNote(t.note), m = String(t.note || '').match(/\[ref:([^\]]+)\]/);
+  window.CPTx.view({
+    state: 'success', title: labelFor(t.type), amountKobo: Math.abs(t.amount_kobo), name: (m && m[1]) || t.id,
+    rows: [['Type', labelFor(t.type)], ['Direction', t.amount_kobo >= 0 ? 'Money in' : 'Money out'], ['Amount', NGN(Math.abs(t.amount_kobo))], ['Details', note], ['Reference', (m && m[1]) || t.reference || t.paystack_reference || String(t.id || '')], ['Date', fmtWhen(t.created_at)], ['Status', 'Successful']],
+  });
+}
+document.getElementById('wdList').addEventListener('click', (e) => {
+  const rb = e.target.closest('.rc-btn'); if (!rb) return;
+  const w = window._wds && window._wds[Number(rb.dataset.wd)]; if (!w) return;
+  const NGN = window.CPTx.NGN;
+  window.CPTx.view({
+    state: w.status === 'success' ? 'success' : w.status === 'pending' ? 'pending' : 'failed', title: 'Withdrawal', amountKobo: w.withdrawal_amount, name: w.reference,
+    note: w.status === 'failed' ? 'This withdrawal could not be completed and the money was returned to your wallet.' : undefined,
+    rows: [['To', [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ')], ['Account name', w.account_name], ['Amount', NGN(w.withdrawal_amount)], ['Fee', NGN(w.withdrawal_fee)], ['Amount received', NGN(w.net_amount)], ['Reference', w.reference], ['Date', fmtWhen(w.created_at)], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed · refunded' }[w.status] || w.status]],
+  });
 });
 
 async function loadWithdrawals() {
@@ -325,12 +349,13 @@ async function loadWithdrawals() {
     if (error) throw error;
     if (!data.length) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">No withdrawals yet.</p>'; return; }
     const label = { success: 'Sent', pending: 'Processing', failed: 'Failed · refunded' };
-    box.innerHTML = data.map(w => {
+    window._wds = data;
+    box.innerHTML = data.map((w, i) => {
       const bank = [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ') || 'Bank account';
       const d = new Date(w.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
       return `<div class="wd-item"><div class="wd-top"><b>${CP.esc(bank)}</b><span class="wd-st ${CP.esc(w.status)}">${CP.esc(label[w.status] || w.status)}</span></div>
         <div class="wd-grid"><span>Amount</span><b>${f(w.withdrawal_amount)}</b><span>Fee</span><b>${f(w.withdrawal_fee)}</b><span>Net received</span><b>${f(w.net_amount)}</b></div>
-        <div class="wd-date">${CP.esc(d)}</div></div>`;
+        <div class="wd-date">${CP.esc(d)} <button class="tx-copy rc-btn" data-wd="${i}" style="margin-left:8px">Receipt</button></div></div>`;
     }).join('');
     // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
     if (!window._wdSynced && data.some(w => w.status === 'pending')) {
@@ -360,7 +385,8 @@ async function refreshWallet() {
     const ARROW_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
     const ARROW_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
     const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-    list.innerHTML = txs.map(t => {
+    window._txs = txs;
+    list.innerHTML = txs.map((t, i) => {
       const pos = t.amount_kobo >= 0;
       const ref = t.reference || t.paystack_reference || t.id || '';
       const when = new Date(t.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -371,6 +397,7 @@ async function refreshWallet() {
         <div class="tx-side">
           <span class="tx-amt ${pos ? 'pos' : 'neg'}">${pos ? '+' : ''}${window.CPPay.fmtNaira(t.amount_kobo)}</span>
           ${ref ? `<button class="tx-copy" data-ref="${CP.esc(String(ref))}">${COPY} Copy reference</button>` : ''}
+          <button class="tx-copy rc-btn" data-tx="${i}">Receipt</button>
         </div>
       </div>`;
     }).join('');
@@ -432,9 +459,18 @@ document.getElementById('sendSubmitBtn').addEventListener('click', async (e) => 
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
     const { data: receiver, error } = await window.sb.from('profiles').select('id').eq('username', username).single();
     if (error || !receiver) throw new Error('User not found');
-    await window.CPPay.p2pSend({ senderId: userId, receiverId: receiver.id, amountKobo: window.CPPay.nairaToKobo(amount), note: document.getElementById('sendNote').value.trim() });
-    alert('Sent!'); closeModal('sendModal'); refreshWallet();
-  } catch (err) { alert(err.message || 'Send failed'); }
+    const amountKobo = window.CPPay.nairaToKobo(amount), note = document.getElementById('sendNote').value.trim();
+    const pin = await window.CPPay.pin.collect();
+    if (!pin) return;                                  // cancelled
+    const NGN = window.CPTx.NGN;
+    await window.CPTx.run({
+      title: 'Transfer', amountKobo, to: '@' + username,
+      send: () => window.CPPay.p2pSend({ senderId: userId, receiverId: receiver.id, amountKobo, note, pin }),
+      handleError: (err) => !!(err && err.code === 'PIN_CANCELLED'),
+      rows: (res) => [['To', '@' + username], ['Amount', NGN(amountKobo)], ['Note', note], ['Reference', res.reference], ['Date', fmtWhen(res.created_at)], ['Status', 'Successful']],
+      onClose: () => { closeModal('sendModal'); ['sendUsername', 'sendAmount', 'sendNote'].forEach((id) => { document.getElementById(id).value = ''; }); refreshWallet(); },
+    });
+  } catch (err) { if (!err || err.code !== 'PIN_CANCELLED') alert(err.message || 'Send failed'); }
   finally { btn.disabled = false; btn.textContent = 'Send'; }
 });
 
@@ -516,44 +552,61 @@ wdEl('withdrawCode').addEventListener('input', (e) => {
   if (e.target.value.length === 6) wdEl('withdrawSubmitBtn').click();
 });
 
+const fmtWhen = (d) => new Date(d || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+// Problems that are best fixed inside the withdraw sheet (wrong code, bank to re-add…) — the status page closes and this runs.
+function wdHandleError(err, btn, idleLabel) {
+  const raw = String((err && err.message) || '');
+  btn.disabled = false; btn.textContent = idleLabel;
+  if (err && err.code === 'PIN_CANCELLED') return;   // they closed the PIN box — nothing was sent
+  if (/^OTP_/.test(err.code || '')) {
+    wdMsg(raw);
+    wdEl('withdrawCode').value = '';
+    if (['OTP_EXPIRED', 'OTP_LOCKED', 'OTP_MISMATCH'].includes(err.code)) wdCountdown(0);
+    else wdEl('withdrawCode').focus();
+    return;
+  }
+  let msg = raw || 'Withdrawal failed';
+  if (err.detail) msg += '\n\n[admin] Payout provider said: ' + err.detail;
+  console.error('Withdraw error:', raw);
+  alert(msg);
+  if (err.code === 'RESAVE_BANK') { closeModal('withdrawModal'); wdReset(); document.getElementById('openBankBtn').click(); }
+}
 async function wdSubmit(btn, idleLabel) {
   btn.disabled = true; btn.textContent = 'Withdrawing…';
+  const idle = () => { btn.disabled = false; btn.textContent = idleLabel; };
   try {
     const code = wdEl('withdrawCode').value.replace(/\D/g, '');
     const amount = Number(wdEl('withdrawAmount').value);
     if (!amount) throw new Error('Enter an amount');
     const userId = await ensureUserId();
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
-    const result = await window.CPPay.withdraw({ userId, amountKobo: window.CPPay.nairaToKobo(amount), otpCode: code });
-    btn.disabled = false; btn.textContent = idleLabel;
-    closeModal('withdrawModal'); wdReset(); refreshWallet();
-    alert(result.status === 'success'
-      ? `Withdrawal sent! ${window.CP.fmtNaira(result.payout_kobo / 100)} is on its way to your bank account.`
-      : `Withdrawal sent to your bank — ${window.CP.fmtNaira(result.payout_kobo / 100)} should arrive within a few minutes.`);
-  } catch (err) {
-    const raw = String((err && err.message) || '');
-    btn.disabled = false; btn.textContent = idleLabel;
-    if (err && err.code === 'PIN_CANCELLED') return;   // they closed the PIN box — nothing was sent, nothing to say
-    // Code problems stay inside the sheet so the person can fix them without starting over.
-    if (/^OTP_/.test(err.code || '')) {
-      wdMsg(raw);
-      wdEl('withdrawCode').value = '';
-      if (['OTP_EXPIRED', 'OTP_LOCKED', 'OTP_MISMATCH'].includes(err.code)) wdCountdown(0);
-      else wdEl('withdrawCode').focus();
-      return;
-    }
-    let msg = raw || 'Withdrawal failed';
-    // The server already sends a clear, student-safe message + a `code`; only fall back to pattern matching for older responses.
-    if (!err.code) {
-      if (/dormant|third party payouts/i.test(raw)) msg = 'Withdrawals are temporarily unavailable. Please try again later or contact support.';
-      else if (/insufficient/i.test(raw)) msg = 'Insufficient balance for this withdrawal.';
-    }
-    if (err.detail) msg += '\n\n[admin] Payout provider said: ' + err.detail;
-    console.error('Withdraw error:', raw);
-    alert(msg);
-    // Old saved account without a Bachs-ready bank code: take them straight to re-adding it.
-    if (err.code === 'RESAVE_BANK') { closeModal('withdrawModal'); wdReset(); document.getElementById('openBankBtn').click(); }
-  }
+    const amountKobo = window.CPPay.nairaToKobo(amount);
+    // PIN first (so the status page never hides behind it). '' = this person never needs one; null = they cancelled.
+    const pin = await window.CPPay.pin.collect({ skipForSuperAdmin: true });
+    if (pin === null || pin === undefined) { idle(); return; }
+    idle();
+    const rec = window._payoutRec || {};
+    const to = [rec.bank_name, rec.account_number ? '•••• ' + String(rec.account_number).slice(-4) : ''].filter(Boolean).join(' ');
+    const NGN = window.CPTx.NGN;
+    // Best-effort: errors that belong inside the sheet close the status page and are handled there.
+    const sheetErr = (err) => /^OTP_/.test(err.code || '') || ['RESAVE_BANK', 'PIN_CANCELLED', 'PIN_LOCKED', 'NEEDS_EMAIL'].includes(err.code);
+    const out = await window.CPTx.run({
+      title: 'Withdrawal', amountKobo, to,
+      send: async () => { try { return await window.CPPay.withdraw({ userId, amountKobo, otpCode: code, pin }); } catch (e) { if (e.detail && !sheetErr(e)) e.message += '  [admin] ' + e.detail; throw e; } },
+      handleError: (err) => { if (!sheetErr(err)) return false; wdHandleError(err, btn, idleLabel); return true; },
+      rows: (res) => { const r = res.receipt || {}; return [
+        ['To', [r.bank_name, r.account_last4 ? '•••• ' + r.account_last4 : ''].filter(Boolean).join(' ')], ['Account name', r.account_name],
+        ['Amount', NGN(r.amount_kobo)], ['Fee', NGN(r.fee_kobo)], ['Amount received', NGN(r.net_kobo)],
+        ['Reference', r.reference], ['Date', fmtWhen(r.created_at)], ['Status', res.status === 'success' ? 'Successful' : 'Processing']]; },
+      poll: async (res) => {
+        try { await window.CPPay.syncWithdrawals(); } catch (_) {}
+        const { data } = await window.sb.from('wallet_withdrawals').select('status').eq('reference', res.receipt.reference).maybeSingle();
+        return data ? data.status : 'pending';
+      },
+      onClose: () => { closeModal('withdrawModal'); wdReset(); refreshWallet(); },
+    });
+    if (out.state !== 'failed' || !sheetErr(out.error || {})) { closeModal('withdrawModal'); wdReset(); refreshWallet(); }
+  } catch (err) { wdHandleError(err, btn, idleLabel); }
 }
 wdEl('withdrawSubmitBtn').addEventListener('click', (e) => wdSubmit(e.target, 'Confirm withdrawal'));
 

@@ -1,3 +1,8 @@
+# Bank-style transaction screen + receipts
+- Withdrawals and sending money now open a full-screen page: animated "Processing…" → "Successful" (or "Processing" while the bank confirms, then it flips by itself, or "Failed — money back in your wallet").
+- Each success page has a receipt that can be shared or downloaded as an image. Wallet → Withdrawal history and Activity now have a "Receipt" button on every row.
+- New: txscreen.js. Airtime/data and bills already had their own processing + receipt pages and are unchanged.
+
 # Transaction PIN
 - Users set a 4-digit PIN (Wallet → PIN button, or the first time they spend). It is asked for on: paying with the wallet (orders), airtime, data, bills paid from the wallet, sending money to another user, and withdrawals.
 - Guests paying directly with Paystack are never asked. The super admin is not asked on withdrawals / Send money.

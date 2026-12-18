@@ -136,7 +136,16 @@ window.CPPay = (function () {
         q(ov, '[data-fg]').onclick = async () => { ov.remove(); const p = await reset(); if (p) alert('Your PIN was reset.'); resolve(); };
       });
     }
-    return { ask, create, change, reset, manage };
+    // Asks for the PIN BEFORE a payment screen opens (so the screen never sits behind the PIN box). Resolves the PIN,
+    // '' when this person never needs one (super admin withdrawing), or null if they cancelled.
+    async function collect({ skipForSuperAdmin } = {}) {
+      let st = {}; try { st = await post('wallet/pin', { action: 'status' }); } catch (_) {}
+      if (skipForSuperAdmin && st.super_admin) return '';
+      if (st.locked_minutes) throw Object.assign(new Error('Too many wrong PIN tries. Try again in ' + st.locked_minutes + ' minute(s), or reset your PIN from the wallet.'), { code: 'PIN_LOCKED' });
+      if (!st.has_pin) return create();
+      return ask();
+    }
+    return { ask, create, change, reset, manage, collect };
   })();
 
   // --- Airtime & data (AzaBazaar) ---
@@ -387,11 +396,11 @@ window.CPPay = (function () {
     if (error) throw new Error(error.message || 'Could not load wallet balance');
     return data?.balance_kobo || 0;
   }
-  async function p2pSend({ senderId, receiverId, amountKobo, note }) {
-    return post('wallet/p2p-send', { sender_id: senderId, receiver_id: receiverId, amount_kobo: amountKobo, note });
+  async function p2pSend({ senderId, receiverId, amountKobo, note, pin }) {
+    return post('wallet/p2p-send', { sender_id: senderId, receiver_id: receiverId, amount_kobo: amountKobo, note, ...(pin ? { pin } : {}) });
   }
-  async function withdraw({ userId, amountKobo, otpCode }) {
-    return post('wallet/withdraw', { user_id: userId, amount_kobo: amountKobo, ...(otpCode ? { otp_code: otpCode } : {}) });
+  async function withdraw({ userId, amountKobo, otpCode, pin }) {
+    return post('wallet/withdraw', { user_id: userId, amount_kobo: amountKobo, ...(otpCode ? { otp_code: otpCode } : {}), ...(pin ? { pin } : {}) });
   }
   // One-time code for a withdrawal: asks the server to send a 6-digit code (email or SMS — whichever the person verified)
   // for exactly this amount. Resolves { otp_required, channel, sent_to, resend_in }.

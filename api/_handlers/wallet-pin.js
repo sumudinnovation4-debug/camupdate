@@ -4,7 +4,7 @@
 //   change     { current_pin, new_pin }
 //   reset-send                     → sends a one-time code to the email/phone the person verified
 //   reset      { code, new_pin }   → checks the code, sets the new PIN, clears any lock
-const { supabaseAdmin, setCors, requireUser } = require('../_lib');
+const { supabaseAdmin, setCors, requireUser, isSuperAdmin } = require('../_lib');
 const PIN = require('../_pin');
 const O = require('../_otp');
 
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
     if (action === 'status') {
       const row = await PIN.getRow(sb, user.id);
       const lockedMin = row && row.locked_until && new Date(row.locked_until).getTime() > Date.now() ? Math.ceil((new Date(row.locked_until).getTime() - Date.now()) / 60000) : 0;
-      return res.status(200).json({ has_pin: !!row, locked_minutes: lockedMin || undefined });
+      return res.status(200).json({ has_pin: !!row, locked_minutes: lockedMin || undefined, super_admin: await isSuperAdmin(sb, user) });
     }
 
     if (action === 'set') {

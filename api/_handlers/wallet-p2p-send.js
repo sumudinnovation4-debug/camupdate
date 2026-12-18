@@ -42,11 +42,12 @@ module.exports = async (req, res) => {
       throw e;
     }
 
-    await sb.from('p2p_transfers').insert({ sender_id, receiver_id, amount_kobo, note: note || null });
+    const { data: tr } = await sb.from('p2p_transfers').insert({ sender_id, receiver_id, amount_kobo, note: note || null }).select('id').maybeSingle();
+    const reference = tr && tr.id ? 'TF-' + String(tr.id).replace(/-/g, '').slice(0, 10).toUpperCase() : null;
     await sb.from('wallet_transactions').insert({ user_id: sender_id, type: 'p2p_out', amount_kobo: -amount_kobo, note });
     await sb.from('wallet_transactions').insert({ user_id: receiver_id, type: 'p2p_in', amount_kobo, note });
 
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, status: 'success', reference, amount_kobo, created_at: new Date().toISOString() });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

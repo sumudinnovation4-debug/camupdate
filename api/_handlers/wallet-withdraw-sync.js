@@ -46,7 +46,7 @@ module.exports = async (req, res) => {
       const { data: df } = await sb.from('admin_disbursements').select('*').eq('status', 'failed').eq('transferred', true).eq('swept', false).limit(40);
       for (const d of df || []) await P.sweepIfNeeded(sb, 'disbursement', d);
     }
-    return res.status(200).json({ ok: true, checked: results.length, still_pending: results.filter((r) => r.status === 'pending').length, results: cron ? undefined : results.map((r) => ({ status: r.status })) });
+    return res.status(200).json({ ok: true, checked: results.length, still_pending: results.filter((r) => r.status === 'pending').length, results: cron ? undefined : results.map((r) => ({ reference: r.reference, status: r.status })) });
   } catch (err) {
     console.error('withdraw-sync error:', err.message);
     return res.status(500).json({ error: 'Could not check withdrawals right now.' });

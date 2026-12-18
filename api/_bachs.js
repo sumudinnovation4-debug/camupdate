@@ -150,6 +150,28 @@ function describeError(err) {
   return { code: 'failed', message: 'We could not send that withdrawal right now. Your money is safe in your wallet — please try again shortly.' };
 }
 
+// ── Virtual accounts (deposits) ──────────────────────────────────────────────────────────────────────────────────
+// ONE permanent NGN number per Bachs account (not per customer). It receives bank transfers from any Nigerian bank; each
+// one arrives as a collection.succeeded webhook. There is no "top up" / "fund balance" call — money only comes in by the
+// customer sending a transfer to this number. Needs the API key scopes virtual_accounts:read + virtual_accounts:write and
+// the virtual-accounts capability to be active (before that, POST answers 403 FORBIDDEN).
+//   GET  /v1/virtual-accounts?currency=NGN → the number, or 404 NOT_FOUND if there is none yet
+//   POST /v1/virtual-accounts {currency}   → creates it; calling again returns the SAME number, so it is safe to retry
+//        (so no Idempotency-Key here: a cached early failure must never be replayed once the capability is on)
+const getVirtualAccount = (currency = 'NGN') => call('GET', `/v1/virtual-accounts?currency=${encodeURIComponent(currency)}`);
+const createVirtualAccount = ({ currency = 'NGN', bankCode } = {}) =>
+  call('POST', '/v1/virtual-accounts', { body: { currency, ...(bankCode ? { bank_code: String(bankCode) } : {}) } });
+// → { id, currency, account_number, account_name, bank_name, bank_code, status } or null when Bachs sent no number
+function normalizeVirtualAccount(r) {
+  let o = r && (r.virtual_account || r.data) || r;
+  if (Array.isArray(o)) o = o[0];
+  if (!o || !o.account_number) return null;
+  return {
+    id: String(o.id || ''), currency: String(o.currency || 'NGN'), account_number: String(o.account_number),
+    account_name: o.account_name || null, bank_name: o.bank_name || null, bank_code: o.bank_code ? String(o.bank_code) : null, status: o.status || null,
+  };
+}
+
 // ── Webhooks ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // X-Bachs-Signature-V2: "t=<unix>,v1=<hex>[,v1=<hex>…]" — hex HMAC-SHA256 of  `${t}.${rawBody}`  with the endpoint's signing
 // secret. More than one v1 can appear while a secret is rotating; any match is enough. Falls back to the older
@@ -175,5 +197,6 @@ module.exports = {
   createAccount, getAccount, accountReadiness,
   createDestination, getDestination, destinationUsable, banks,
   sendToAccount, sweepBack, createPayout, getPayout, classifyPayout, payoutFailureText,
+  getVirtualAccount, createVirtualAccount, normalizeVirtualAccount,
   describeError, verifyWebhook,
 };

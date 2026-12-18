@@ -129,13 +129,17 @@
 
 <!-- Fund wallet -->
 <div class="modal-overlay" id="fundModal">
-  <div class="modal-sheet">
+  <div class="modal-sheet" style="max-height:90vh;overflow-y:auto">
     <button class="modal-close" data-close>×</button>
     <h3>Fund wallet</h3>
-    <div class="form-group"><label class="form-label">Amount (₦)</label>
-      <input class="form-input" id="fundAmount" type="number" min="1" placeholder="0.00"></div>
-    <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Pay by card or bank transfer via Paystack — it lands in your wallet balance immediately.</p>
+    <div id="depBox"><p style="color:var(--text3);font-size:13px;">Loading your deposit details…</p></div>
+    <details style="margin-top:16px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--text3)">Pay by card instead</summary>
+      <div class="form-group" style="margin-top:10px"><label class="form-label">Amount (₦)</label>
+        <input class="form-input" id="fundAmount" type="number" min="1" placeholder="0.00"></div>
+      <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
+      <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Pay by card or bank transfer via Paystack — it lands in your wallet balance immediately.</p>
+    </details>
   </div>
 </div>
 
@@ -205,7 +209,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=10"></script>
+<script src="payments.js?v=11"></script>
 <script src="txscreen.js?v=1"></script>
 <script>
 window.CP = window.CP || {};
@@ -283,7 +287,57 @@ function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', (e) => closeModal(e.target.closest('.modal-overlay').id)));
 
-document.getElementById('openFundBtn').addEventListener('click', () => openModal('fundModal'));
+// Bank-transfer deposit: Camplugie's Bachs virtual account + this user's personal code. The wallet is credited by the
+// server when the transfer arrives (nothing for this page to confirm) — we just refresh the balance while the sheet is open.
+let _dep = null, _depPoll = null;
+function depRow(label, value, copyable) {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+    <div><div style="font-size:11px;color:var(--text3)">${CP.esc(label)}</div><div style="font-size:16px;font-weight:700;word-break:break-all">${CP.esc(value || '—')}</div></div>
+    ${copyable ? `<button type="button" class="tx-copy dep-copy" data-copy="${CP.esc(value)}" style="flex-shrink:0">Copy</button>` : ''}</div>`;
+}
+async function loadDeposit(force) {
+  const box = document.getElementById('depBox');
+  if (_dep && !force) return;
+  box.innerHTML = '<p style="color:var(--text3);font-size:13px;">Loading your deposit details…</p>';
+  try {
+    _dep = await window.CPPay.depositAccount();
+    // The reference code is the ONE thing a student must not forget, so it leads the screen: warning first, then the code
+    // big with its own Copy button, then the account, then the steps.
+    box.innerHTML = `
+      <div style="background:var(--accent-soft);border:2px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:12px">
+        <div style="font-size:15px;font-weight:800;color:var(--accent)">⚠️ You MUST add your reference code</div>
+        <div style="font-size:13px;color:var(--text);margin-top:4px;line-height:1.45">Type or paste it in the <b>Narration / Remark / Description</b> box when you make the transfer — <b>especially on your first deposit</b>. Without it we can't tell the money is yours, and it will <b>not</b> reach your wallet automatically.</div>
+      </div>
+      <div style="border:2px dashed var(--accent);border-radius:12px;padding:12px;text-align:center;margin-bottom:12px">
+        <div style="font-size:11px;color:var(--text3);letter-spacing:.5px">YOUR REFERENCE CODE</div>
+        <div style="font-size:32px;font-weight:800;letter-spacing:4px;margin:2px 0 8px;color:var(--text)">${CP.esc(_dep.deposit_code)}</div>
+        <button type="button" class="form-submit dep-copy" data-copy="${CP.esc(_dep.deposit_code)}" data-label="Copy reference code" style="margin:0">Copy reference code</button>
+      </div>
+      ${_dep.sandbox ? '<p style="font-size:12px;color:var(--danger);margin:0 0 8px">Test mode — this account cannot receive real money.</p>' : ''}
+      <div style="font-size:12px;color:var(--text3);margin-bottom:2px">Then send money to this account (any amount, any Nigerian bank):</div>
+      ${depRow('Account number', _dep.account_number, true)}
+      ${depRow('Bank', _dep.bank_name, false)}
+      ${depRow('Account name', _dep.account_name, false)}
+      <ol style="font-size:13px;color:var(--text2);margin:12px 0 0;padding-left:20px;line-height:1.6">
+        <li>Copy your reference code above.</li>
+        <li>Open your bank app and transfer to the account above.</li>
+        <li><b>Paste the code in the Narration / Remark box.</b></li>
+        <li>Your wallet is credited automatically within a minute.</li>
+      </ol>
+      <p style="font-size:12px;color:var(--text3);margin:10px 0 0">Forgot the code? Don't send again — contact support with your transfer receipt and we'll credit it manually.</p>`;
+    box.querySelectorAll('.dep-copy').forEach((b) => b.addEventListener('click', async () => {
+      const label = b.dataset.label || 'Copy';
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = label; }, 1500); } catch (_) { prompt('Copy this:', b.dataset.copy); }
+    }));
+  } catch (err) {
+    box.innerHTML = `<p style="color:var(--danger);font-size:13px;">${CP.esc(err.message || 'Could not load deposit details')}</p><button type="button" class="form-submit" id="depRetry">Try again</button>`;
+    document.getElementById('depRetry').addEventListener('click', () => loadDeposit(true));
+  }
+}
+document.getElementById('openFundBtn').addEventListener('click', () => {
+  openModal('fundModal'); loadDeposit();
+  clearInterval(_depPoll); _depPoll = setInterval(() => { if (document.getElementById('fundModal').classList.contains('open')) refreshWallet(); else clearInterval(_depPoll); }, 15000);
+});
 document.getElementById('openSendBtn').addEventListener('click', () => openModal('sendModal'));
 document.getElementById('openWithdrawBtn').addEventListener('click', () => { wdReset(); openModal('withdrawModal'); });
 document.getElementById('openPinBtn').addEventListener('click', () => window.CPPay.pin.manage());

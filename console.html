@@ -90,15 +90,15 @@ function pager(st, total, size, rerender) {
 }
 function bindPager(st, rerender) { document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { st.page += +b.dataset.pg; rerender(); }); }
 
-const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['disburse', 'Send money'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
-const SUPER_ONLY = new Set(['money', 'disburse', 'broadcast', 'settings', 'audit']);
+const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['disburse', 'Send money'], ['deposits', 'Deposits'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
+const SUPER_ONLY = new Set(['money', 'disburse', 'deposits', 'broadcast', 'settings', 'audit']);
 function drawNav() {
   $('#nav').innerHTML = TABS.filter(t => ME.super || !SUPER_ONLY.has(t[0])).map(t => `<button class="${t[0] === TAB ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { TAB = b.dataset.t; drawNav(); render(); });
 }
 function render() {
   $('#view').innerHTML = '<p class="mu">Loading…</p>';
-  ({ overview: vOverview, users: vUsers, orders: vOrders, money: vMoney, disburse: vDisburse, moderation: vMod, broadcast: vBroadcast, settings: vSettings, audit: vAudit })[TAB]().catch(e => { $('#view').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+  ({ overview: vOverview, users: vUsers, orders: vOrders, money: vMoney, disburse: vDisburse, deposits: vDeposits, moderation: vMod, broadcast: vBroadcast, settings: vSettings, audit: vAudit })[TAB]().catch(e => { $('#view').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
 }
 
 // ---------------------------------------------------------------- overview
@@ -267,6 +267,38 @@ async function vDisburse() {
   });
   let rows = []; try { const r = await fetch('/api/wallet/admin-disburse', { headers: { Authorization: 'Bearer ' + await tok() } }); rows = (await r.json()).rows || []; } catch (_) {}
   $('#dls').innerHTML = (rows && rows.length) ? rows.map(d => `<div>${when(d.created_at)} · ${naira(d.amount_kobo)} → ${esc(d.account_name || '')} (${esc(d.bank_name || '')}) · <b>${esc(d.status)}</b></div>`).join('') : 'None yet.';
+}
+
+// ---------------------------------------------------------------- deposits (bank transfers into the Bachs virtual account; super admin only — enforced on the server)
+async function vDeposits() {
+  const tok = async () => (await sb.auth.getSession()).data.session.access_token;
+  const r = await fetch('/api/wallet/admin-deposits', { headers: { Authorization: 'Bearer ' + await tok() } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Could not load deposits');
+  const why = { no_match: 'No deposit code in the narration and sender not recognised', ambiguous_code: 'More than one deposit code found', ambiguous_payer: 'Sender account belongs to more than one user', over_limit: 'Over the single-deposit limit — Bachs may be holding it', over_daily_limit: 'Over the daily deposit limit — Bachs may be holding it', other_account: 'Arrived on a number that is not Camplugie\'s' };
+  const rev = (j.review || []).map(d => `<div class="card" style="margin:8px 0"><b>${naira(d.amount_kobo)}</b> · ${when(d.created_at)}<br>
+    <span class="mu">From ${esc(d.sender_name || 'unknown')} · ${esc(d.sender_bank || '')} ${esc(d.sender_account_number || '')}</span><br>
+    <span class="mu">Narration: ${esc(d.narration || '—')}</span><br>
+    <span class="mu">${esc(why[d.review_reason] || d.review_reason || '')}${d.user_label ? ' · suggested: ' + esc(d.user_label) : ''}</span><br>
+    <span class="mu">Ref: ${esc(d.charge_id)}</span>
+    <div class="row"><input class="dcode" data-c="${esc(d.charge_id)}" placeholder="Deposit code (CP…)" style="width:170px"><button class="b s dgive" data-c="${esc(d.charge_id)}" ${d.user_id ? 'data-u="' + esc(d.user_id) + '"' : ''}>Credit${d.user_id ? ' suggested user' : ''}</button></div></div>`).join('');
+  const rec = (j.recent || []).map(d => `<div>${when(d.credited_at || d.created_at)} · ${naira(d.amount_kobo)} → ${esc(d.user_label || '')} <span class="mu">(${esc(d.matched_by || '')})</span></div>`).join('');
+  $('#view').innerHTML = `<div class="card"><h2 style="margin-top:0">Deposits waiting for review</h2>
+    <p class="mu">Bank transfers that could not be matched to a student automatically. Check the money is really in the Camplugie Bachs balance, then credit it to the right student (type their deposit code, or credit the suggested user). A deposit cannot be refunded from here — to send one back, contact Bachs support with the reference.</p>
+    ${rev || '<p class="mu">Nothing waiting. 🎉</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">Recently credited</h3>${rec || '<span class="mu">None yet.</span>'}</div>`;
+  document.querySelectorAll('.dgive').forEach(btn => btn.onclick = () => guard(async () => {
+    const c = btn.dataset.c, code = document.querySelector('.dcode[data-c="' + c + '"]').value.trim();
+    if (!code && !btn.dataset.u) throw new Error('Type the student\'s deposit code first');
+    if (!confirm('Credit this deposit to ' + (code ? 'the owner of code ' + code : 'the suggested user') + '?\n\nThis cannot be undone.')) return;
+    btn.disabled = true;
+    try {
+      const rr = await fetch('/api/wallet/admin-deposits', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await tok() }, body: JSON.stringify(code ? { charge_id: c, deposit_code: code } : { charge_id: c, user_id: btn.dataset.u }) });
+      const jj = await rr.json().catch(() => ({}));
+      if (!rr.ok) throw new Error((jj.error || 'Failed') + (jj.detail ? ' — ' + jj.detail : ''));
+      toast('Credited'); vDeposits();
+    } finally { btn.disabled = false; }
+  }));
 }
 
 // ---------------------------------------------------------------- settings

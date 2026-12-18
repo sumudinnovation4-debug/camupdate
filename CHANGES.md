@@ -1,3 +1,8 @@
+# Deposits through the Bachs virtual account
+- Wallet → Fund now shows Camplugie's Bachs account number, bank and account name plus the student's personal deposit code; the wallet is credited automatically when the transfer arrives (`collection.succeeded` webhook). Card top-up via Paystack is still there under "Pay by card instead".
+- Unmatched or over-limit deposits wait in Control Centre → Deposits for a super admin to credit. Nothing is guessed.
+- New: `sql/bachs-deposits.sql` (run once), `api/_deposit.js`, `api/_handlers/wallet-deposit-account.js` (`/api/wallet/deposit-account`), `api/_handlers/admin-deposits.js` (`/api/wallet/admin-deposits`). Changed: `api/_bachs.js` (virtual-account calls), `api/_handlers/bachs-webhook.js` (handles `collection.succeeded`), `wallet.html`, `payments.js`, `console.html`, `sw.js`. No new Vercel function (still routed through `api/wallet/[action].js` and the existing webhook). See BACHS-SETUP.md → Deposits.
+
 # Bank-style transaction screen + receipts
 - Withdrawals and sending money now open a full-screen page: animated "Processing…" → "Successful" (or "Processing" while the bank confirms, then it flips by itself, or "Failed — money back in your wallet").
 - Each success page has a receipt that can be shared or downloaded as an image. Wallet → Withdrawal history and Activity now have a "Receipt" button on every row.

@@ -2,6 +2,7 @@
 // deliveries here, together with the RAW body — Bachs signs the exact bytes)
 // Set in Bachs: Developer Portal → Webhooks → Add endpoint → https://www.camplugie.com/api/webhooks/bachs
 //   Events: payout.paid, payout.failed (plus payout.created / payout.updated / payout.canceled if offered)
+//           collection.succeeded  ← wallet DEPOSITS: a bank transfer into the Camplugie virtual account (see api/_deposit.js)
 //   then copy the endpoint's signing secret into Vercel as BACHS_WEBHOOK_SECRET.
 //
 // A webhook is only a NUDGE. We never trust its contents for money: when it names one of OUR payouts we ask Bachs
@@ -10,6 +11,7 @@
 const { supabaseAdmin } = require('../_lib');
 const B = require('../_bachs');
 const P = require('../_payout');
+const D = require('../_deposit');
 
 module.exports = async (req, res, raw) => {
   try {
@@ -19,12 +21,21 @@ module.exports = async (req, res, raw) => {
     let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch (_) { return res.status(400).json({ error: 'Bad JSON' }); }
     const type = String(ev.type || ev.event_type || ev.event || '');
     const eventId = String(ev.id || ev.event_id || '');
-    if (!/^payout\./.test(type)) return res.status(200).json({ ok: true, ignored: true });
+    const isDeposit = type === 'collection.succeeded';
+    if (!isDeposit && !/^payout\./.test(type)) return res.status(200).json({ ok: true, ignored: true });
 
     const sb = supabaseAdmin();
     if (eventId) {
       const { data: seen } = await sb.from('bachs_events').select('event_id').eq('event_id', eventId).maybeSingle();
       if (seen) return res.status(200).json({ ok: true, duplicate: true });
+    }
+
+    if (isDeposit) {
+      // Money IN. The webhook is the source of truth for a deposit (nothing to look up — a transfer cannot be "pending"),
+      // and it is credited once per charge_id however many times Bachs redelivers.
+      const status = await D.handleCollectionSucceeded(sb, ev, eventId);
+      if (eventId) { try { await sb.from('bachs_events').insert({ event_id: eventId, type }); } catch (_) {} }
+      return res.status(200).json({ ok: true, status });
     }
 
     const obj = (ev.data && (ev.data.object || ev.data)) || {};

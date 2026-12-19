@@ -75,7 +75,7 @@ module.exports = async (req, res) => {
     let s;
     try {
       s = await B.createCheckout({
-        amountKobo, reference, successUrl: `${site()}/${page}`, cancelUrl: `${site()}/${page}`, expiresInMinutes: 30,
+        amountKobo, reference, successUrl: `${site()}/${page}?bachs=done`, cancelUrl: `${site()}/${page}?bachs=cancel`, expiresInMinutes: 30,
         metadata: { purpose: 'order_payment', order_type, order_id: String(order_id), amount_kobo: String(amountKobo) },
       });
     } catch (err) {

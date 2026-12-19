@@ -515,7 +515,7 @@ async function pay() {
     S.order = order;
     let result;
     if (!isGuest() && S.method === 'wallet') { showResult('busy', base); result = (await CPPay.vtuPayWithWallet(order.id)).order; }
-    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card') }).then(() => null); showResult('busy', base); }
+    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card'), ctx: { title, sub: base.sub, network: S.net, phone: S.phone, guest: isGuest(), buyer: S.buyer, small: base.small, smallMsg: base.smallMsg } }).then(() => null); showResult('busy', base); }
     if (!result || (result.status !== 'success' && result.status !== 'failed')) result = await pollUntilDone(order.id) || result;
     const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : ((isGuest() ? S.gch : S.method) === 'transfer' && order.amount_kobo >= 10000) ? 'bachs' : 'paystack' };
     showResult(result && result.status === 'success' ? 'ok' : result && result.status === 'failed' ? 'bad' : 'wait', o);
@@ -548,6 +548,41 @@ async function loadHistory() {
 async function loadBalance() {
   try { S.balance = await CPPay.getWalletBalance(S.user.id); $('walletPill').textContent = koboToNaira(S.balance); } catch (_) { $('walletPill').textContent = '₦—'; }
 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Coming back from Bachs's bank-transfer page (?bachs=done): pick the order up again and show its receipt.
+async function resumeBachs() {
+  const q = new URLSearchParams(location.search), mode = q.get('bachs');
+  const p = CPPay.getPendingBachs();
+  if (mode) { try { history.replaceState(null, '', location.pathname + (q.get('t') ? '?t=' + q.get('t') : '')); } catch (_) {} }
+  if (!p || p.type !== 'vtu') return;
+  if (mode === 'cancel') { CPPay.clearPendingBachs(); toast('Payment cancelled'); return; }
+  const quick = !mode;                      // came back with the Back button, not Bachs's link: look once, never block the page
+  const base = p.ctx || {};
+  S.guestToken = p.token || null;
+  if (!quick) showResult('busy', base);
+  let paid = false, expired = false;
+  for (let i = 0; i < (quick ? 1 : 30); i++) {
+    try {
+      const r = await CPPay.orderCheckoutStatus('vtu', p.id, p.token);
+      if (r.status === 'paid' || r.status === 'review' || (r.order_status && r.order_status !== 'awaiting_payment')) { paid = true; break; }
+      if (r.status === 'expired') { expired = true; break; }
+    } catch (_) { /* keep waiting */ }
+    if (!quick && i < 29) await sleep(i === 0 ? 1500 : 4000);
+  }
+  if (quick && !paid) return;
+  let order = null;
+  try { order = (await CPPay.vtuStatus(p.id, p.token)).order; } catch (_) {}
+  if (!order) { CPPay.clearPendingBachs(); if (!quick) { show('form'); toast('We could not load your order. Check your order list below.'); } return; }
+  if (paid && order.status !== 'success' && order.status !== 'failed') order = (await pollUntilDone(p.id)) || order;
+  CPPay.clearPendingBachs();
+  if (expired && !paid) { show('form'); toast('Payment window closed'); return; }
+  const title = base.title || (order.kind === 'airtime' ? naira(order.amount_kobo / 100) + ' Airtime' : (order.plan_name || 'Data'));
+  const o = { ...base, ...order, title, sub: base.sub != null ? base.sub : (order.kind === 'data' ? order.plan_name : ''), network: order.network || base.network, phone: order.phone || base.phone,
+    guest: base.guest != null ? base.guest : !!order.is_guest, txn_ref: order.txn_ref, amount_kobo: order.amount_kobo, payment_method: 'bachs' };
+  showResult(order.status === 'success' ? 'ok' : order.status === 'failed' ? 'bad' : 'wait', o);
+  if (S.user) loadBalance();
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // Back button from Bachs's page: start clean and re-check the order
 (async function init() {
   // Browsing and buying never require an account. A signed-in user simply gets wallet payment + history.
   try { const { data: { session } } = await window.sb.auth.getSession(); S.user = session ? session.user : null; } catch (_) { S.user = null; }
@@ -555,6 +590,7 @@ async function loadBalance() {
   $('walletLink').classList.toggle('hide', isGuest()); $('authLinks').classList.toggle('hide', !isGuest());
   const q = new URLSearchParams(location.search); if (q.get('t') === 'data') S.kind = 'data';
   drawNets(); drawChips(); drawPlans(); refreshForm(); if (S.user) { loadBalance(); loadHistory(); }
+  await resumeBachs();
 })();
 </script>
 <script src="cookies.js?v=1" defer></script>

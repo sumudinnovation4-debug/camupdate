@@ -437,7 +437,7 @@ async function pay() {
     let final;
     if (!isGuest() && S.method === 'wallet') { S.step = 'busy'; draw(); final = (await CPPay.billPayWithWallet(order.id)).order; }
     else {
-      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card') });
+      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card'), ctx: {} });
       S.step = 'busy'; draw(); final = (await CPPay.billStatus(order.id, S.guestToken)).order;
     }
     final = await waitFinal(final);
@@ -503,6 +503,41 @@ $('backBtn').addEventListener('click', () => {
   else history.length > 1 ? history.back() : (location.href = isGuest() ? 'index.html' : 'home.html');
 });
 async function loadBalance() { try { S.balance = await CPPay.getWalletBalance(S.user.id); $('walletPill').textContent = N(S.balance / 100); } catch (_) { $('walletPill').textContent = '₦—'; } }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Coming back from Bachs's bank-transfer page (?bachs=done): pick the bill up again and show its receipt.
+async function resumeBachs() {
+  const mode = Q.get('bachs'), p = CPPay.getPendingBachs();
+  if (mode) { try { history.replaceState(null, '', location.pathname + (Q.get('s') ? '?s=' + Q.get('s') : '')); } catch (_) {} }
+  if (!p || p.type !== 'bill') return;
+  if (mode === 'cancel') { CPPay.clearPendingBachs(); toast('Payment cancelled'); return; }
+  const quick = !mode;                      // came back with the Back button, not Bachs's link: look once, never block the page
+  S.guestToken = p.token || null;
+  let order = null;
+  try { order = (await CPPay.billStatus(p.id, p.token)).order; } catch (_) {}
+  if (!order) { if (!quick) { CPPay.clearPendingBachs(); toast('We could not load your bill. Check your history below.'); } return; }
+  const s0 = S.s;
+  if (!quick) { S.s = order.service_type === 'electricity' ? 'power' : 'tv'; S.step = 'busy'; draw(); }
+  let paid = !['AWAITING_PAYMENT'].includes(order.status), expired = false;
+  for (let i = 0; !paid && i < (quick ? 1 : 30); i++) {
+    try {
+      const r = await CPPay.orderCheckoutStatus('bill', p.id, p.token);
+      if (r.status === 'paid' || r.status === 'review' || (r.order_status && r.order_status !== 'AWAITING_PAYMENT')) { paid = true; break; }
+      if (r.status === 'expired') { expired = true; break; }
+    } catch (_) { /* keep waiting */ }
+    if (!quick && i < 29) await sleep(i === 0 ? 1500 : 4000);
+  }
+  if (quick && !paid) return;
+  CPPay.clearPendingBachs();
+  if (expired && !paid) { S.s = s0; S.step = 'form'; draw(); toast('Payment window closed'); return; }
+  S.s = order.service_type === 'electricity' ? 'power' : 'tv'; S.step = 'busy'; draw();
+  let final = order;
+  try { final = (await CPPay.billStatus(p.id, p.token)).order || order; } catch (_) {}
+  if (paid) final = await waitFinal(final);
+  final = { ...final, payment_method: final.payment_method || 'bachs' };
+  showResult(final);
+  if (S.user) loadBalance();
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // Back button from Bachs's page: start clean and re-check the bill
 (async function init() {
   // Browsing and paying never require an account. A signed-in user also gets wallet payment + history.
   try { const { data: { session } } = await window.sb.auth.getSession(); S.user = session ? session.user : null; } catch (_) { S.user = null; }
@@ -511,6 +546,7 @@ async function loadBalance() { try { S.balance = await CPPay.getWalletBalance(S.
   draw();
   if (S.s === 'tv') loadCable(S.tv); else loadPower();
   loadHistory();
+  await resumeBachs();
 })();
 </script><script src="cookies.js?v=1" defer></script>
 </body></html>

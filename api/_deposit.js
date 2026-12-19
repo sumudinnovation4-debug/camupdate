@@ -220,17 +220,34 @@ async function handleCheckoutPayment(sb, ev, eventId) {
   // Who paid: our own row first; else the user_id WE put in the metadata (the webhook is signature-verified) if that user exists.
   let userId = order ? order.user_id : null;
   if (!userId && meta.user_id) { const { data: pr } = await sb.from('profiles').select('id').eq('id', String(meta.user_id)).maybeSingle(); if (pr) userId = pr.id; }
+  let guessed = null;
+  if (!userId) { guessed = await guessCheckoutOwner(sb, { amountKobo: amount, at: Date.now() }); if (guessed) userId = guessed.user_id; }
   if (order && Number(order.amount_kobo) !== amount) console.error(`checkout ${checkoutId}: asked for ${order.amount_kobo} kobo, Bachs collected ${amount} — crediting what was collected`);
 
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
-  return settleCheckoutDeposit(sb, {
+  const settled = await settleCheckoutDeposit(sb, {
     checkoutId, reference, userId, amountKobo: amount, settlementKobo: koboFromDecimal(p.settlement_amount), feeKobo: koboFromDecimal(p.processing_fee),
     providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt, forceReview: st === 'ACCEPTED' && !(order && amount >= Number(order.amount_kobo)) ? 'accepted_other_terms' : null,   // ACCEPTED but the full requested amount arrived on OUR own checkout → credit; anything else → a person decides
   });
+  if (guessed && (settled === 'credited' || settled === 'already')) await markCheckout(sb, guessed.checkout_id, 'paid');
+  return settled;
 }
 
 // A top-up an earlier version parked in the review queue as 'accepted_other_terms' although the full requested amount arrived on the
 // student's own checkout: release it (same atomic credit, so it can only happen once). Anything else stays for a person.
+// Bachs's payment notice sometimes carries no checkout id / reference / metadata that matches OUR top-up row, so nobody can be named.
+// But a checkout's one-time account number only exists for the exact amount we asked for, for ~30 minutes, and only the student who
+// started it was given it. So: an unpaid checkout of THIS exact amount, started shortly before the money arrived, by exactly ONE student
+// (several checkouts by the same student are fine; two different students with the same amount in the window → a person decides).
+// Returns the oldest such checkout row, or null.
+async function guessCheckoutOwner(sb, { amountKobo, at }) {
+  const t = new Date(at || Date.now()).getTime();
+  const { data: rows } = await sb.from('bachs_checkouts').select('*').eq('amount_kobo', amountKobo).neq('status', 'paid').limit(50);
+  const near = (rows || []).filter((r) => { const c = new Date(r.created_at).getTime(); return c <= t + 5 * 60000 && c >= t - 180 * 60000; });
+  if (!near.length || new Set(near.map((r) => r.user_id)).size !== 1) return null;
+  return near.sort((x, y) => new Date(x.created_at) - new Date(y.created_at))[0];
+}
+
 async function releaseHeldCheckout(sb, order) {
   const key = checkoutKey(order.checkout_id);
   const { data: row } = await sb.from('bachs_deposits').select('*').eq('charge_id', key).maybeSingle();
@@ -268,6 +285,16 @@ async function releaseAllHeldCheckouts(sb, userId) {
   for (const d of held || []) await guard(d.charge_id, async () => {
     const out = await creditDeposit(sb, { chargeId: d.charge_id, userId: d.user_id, by: 'checkout' });
     await markCheckout(sb, d.checkout_id, 'paid');
+    return out === 'credited' || out === 'already' ? 'paid' : out;
+  });
+  // (3) held payments that could not be tied to ANY student ("could not tell which student"): match them to the student's own checkout.
+  const { data: lost } = await sb.from('bachs_deposits').select('charge_id, amount_kobo, created_at, currency').eq('status', 'review').eq('review_reason', 'no_match').not('checkout_id', 'is', null).limit(200);
+  for (const d of lost || []) await guard(d.charge_id, async () => {
+    if (String(d.currency || 'NGN') !== 'NGN') return 'review';
+    const owner = await guessCheckoutOwner(sb, { amountKobo: Number(d.amount_kobo), at: d.created_at });
+    if (!owner) return 'review';
+    const out = await creditDeposit(sb, { chargeId: d.charge_id, userId: owner.user_id, by: 'checkout' });
+    await markCheckout(sb, owner.checkout_id, 'paid');
     return out === 'credited' || out === 'already' ? 'paid' : out;
   });
   return { n, errors };
@@ -356,5 +383,5 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 
 module.exports = {
   payloadOf, checkoutIdOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
-  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, releaseHeldCheckout, releaseAllHeldCheckouts, payerKey, singleLimitKobo, dailyLimitKobo,
+  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, guessCheckoutOwner, releaseHeldCheckout, releaseAllHeldCheckouts, payerKey, singleLimitKobo, dailyLimitKobo,
 };

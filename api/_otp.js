@@ -41,9 +41,11 @@ const fmtNaira = (kobo) => '₦' + (kobo / 100).toLocaleString('en-NG', { maximu
 
 // ---- message wording ----
 function smsText(purpose, code, meta) {
-  if (purpose === 'withdraw') return `Camplugie: ${code} is your code to withdraw ${fmtNaira(meta.amount_kobo)}. Valid ${TTL_MIN} mins. Never share it - Camplugie will never ask for it.`;
-  if (purpose === 'pin_reset') return `Camplugie: ${code} is your code to reset your transaction PIN. Valid ${TTL_MIN} mins. Never share it - Camplugie will never ask for it.`;
-  return `Camplugie: ${code} is your verification code. Valid ${TTL_MIN} mins. Never share it with anyone.`;
+  // Plain, short wording on purpose: the messages that reached a phone through Zerelay were of the form "your otp is 123456";
+  // the longer ones with "verification code" / "never share" were rejected. One SMS page (under 160 characters).
+  if (purpose === 'withdraw') return `Your Camplugie OTP is ${code} to withdraw ${fmtNaira(meta.amount_kobo)}. It expires in ${TTL_MIN} minutes. Do not share it.`;
+  if (purpose === 'pin_reset') return `Your Camplugie OTP is ${code} to reset your PIN. It expires in ${TTL_MIN} minutes. Do not share it.`;
+  return `Your Camplugie OTP is ${code}. It expires in ${TTL_MIN} minutes. Do not share it.`;
 }
 function emailParts(purpose, code, meta, name) {
   const withdraw = purpose === 'withdraw', reset = purpose === 'pin_reset';

@@ -23,21 +23,6 @@
 .wallet-action .wa-circle { width:46px; height:46px; border-radius:50%; background:#FBBF24; color:#1E1B4B; display:flex; align-items:center; justify-content:center; }
 .wallet-action svg { width:20px; height:20px; }
 .wallet-section { margin: 18px 12px 0; }
-.topup-card { background: var(--surface, var(--card, rgba(127,127,127,.08))); border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 16px; padding: 14px; }
-.topup-chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 12px; }
-.topup-note { font-size: 12.5px; color: var(--text3); line-height: 1.5; margin: 10px 0 0; }
-.topup-card-pay { margin-top: 14px; }
-.topup-card-pay summary { cursor: pointer; font-size: 13px; color: var(--text3); }
-.topup-recent-head { display:flex; align-items:center; justify-content:space-between; margin: 16px 0 8px; }
-.topup-recent-head h4 { margin: 0; font-size: 14px; font-weight: 700; }
-.topup-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding: 10px 0; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); font-size: 13.5px; }
-.topup-row:last-child { border-bottom: 0; }
-.topup-row small { display:block; color: var(--text3); font-size: 11.5px; margin-top: 2px; word-break: break-all; }
-.topup-pill { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-.topup-pill.paid { background: rgba(34,197,94,.16); color: #16a34a; }
-.topup-pill.open, .topup-pill.review { background: var(--accent-soft); color: var(--accent); }
-.topup-pill.expired { background: rgba(127,127,127,.16); color: var(--text3); }
-
 .wallet-section-head { margin-bottom:8px; }
 .wallet-section h3 { font-size: 16px; font-weight:700; margin: 0; }
 .payout-card { background: var(--surface2); border-radius: 12px; padding: 10px 12px; font-size:13px; color: var(--text2); }
@@ -138,31 +123,6 @@ button.tx-row{width:100%;border:0;text-align:left;font:inherit;color:inherit;cur
     <button class="wallet-action" id="openPinBtn"><span class="wa-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>PIN</button>
   </div>
 
-  <div class="wallet-section" id="topupSection">
-    <div class="wallet-section-head"><h3>Top up wallet</h3></div>
-    <div class="topup-card">
-      <label class="form-label" for="fundBankAmount">How much do you want to add? (₦)</label>
-      <input class="form-input" id="fundBankAmount" type="number" inputmode="numeric" min="100" placeholder="e.g. 5000">
-      <div id="fundChips" class="topup-chips">
-        <button type="button" class="tx-copy" data-amt="1000">₦1,000</button><button type="button" class="tx-copy" data-amt="2000">₦2,000</button>
-        <button type="button" class="tx-copy" data-amt="5000">₦5,000</button><button type="button" class="tx-copy" data-amt="10000">₦10,000</button>
-      </div>
-      <button class="form-submit" id="fundBankBtn">Pay by bank transfer</button>
-      <p class="topup-note">You get an account number made just for this payment (valid 30 minutes). Transfer the exact amount from any bank app — no code or narration needed. Your wallet is credited automatically, no fee for you.</p>
-      <details class="topup-card-pay">
-        <summary>Pay by card instead</summary>
-        <input class="form-input" id="fundAmount" type="number" inputmode="numeric" min="1" placeholder="Amount (₦)" style="margin-top:10px">
-        <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
-      </details>
-    </div>
-    <div class="topup-recent-head">
-      <h4>Recent top-ups</h4>
-      <button type="button" class="tx-copy" id="topupCheckAll">Check payments</button>
-    </div>
-    <div id="topupList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
-    <p class="topup-note" style="margin-top:8px">Paid but your balance hasn't moved? Tap <b>Check payments</b> — we ask the bank partner directly and credit it right away if the money arrived. Still nothing? Contact support with the reference shown on the top-up.</p>
-  </div>
-
   <div class="wallet-section">
     <div class="wallet-section-head"><h3>Payout account</h3></div>
     <div class="payout-card" id="payoutAccountInfo">Loading…</div>
@@ -173,6 +133,34 @@ button.tx-row{width:100%;border:0;text-align:left;font:inherit;color:inherit;cur
     <div class="tx-filters" id="txFilters" role="tablist" aria-label="Filter transactions"></div>
     <div id="txList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
     <button type="button" class="tx-more" id="txMore" style="display:none">Load more</button>
+  </div>
+</div>
+
+<!-- Fund wallet -->
+<div class="modal-overlay" id="fundModal">
+  <div class="modal-sheet" style="max-height:90vh;overflow-y:auto">
+    <button class="modal-close" data-close>×</button>
+    <h3>Fund wallet</h3>
+    <div class="form-group"><label class="form-label">How much do you want to add? (₦)</label>
+      <input class="form-input" id="fundBankAmount" type="number" inputmode="numeric" min="100" placeholder="e.g. 5000"></div>
+    <div id="fundChips" style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px">
+      <button type="button" class="tx-copy" data-amt="1000">₦1,000</button><button type="button" class="tx-copy" data-amt="2000">₦2,000</button>
+      <button type="button" class="tx-copy" data-amt="5000">₦5,000</button><button type="button" class="tx-copy" data-amt="10000">₦10,000</button>
+    </div>
+    <button class="form-submit" id="fundBankBtn">Pay by bank transfer</button>
+    <ol style="font-size:13px;color:var(--text2);margin:14px 0 0;padding-left:20px;line-height:1.6">
+      <li>Tap the button — you get an account number made just for this payment.</li>
+      <li>Transfer that exact amount from any bank app. <b>No code or narration needed.</b></li>
+      <li>Your wallet is credited automatically as soon as the transfer lands. No fee for you.</li>
+    </ol>
+    <p style="font-size:12px;color:var(--text3);margin:10px 0 0">The account number works for 30 minutes and only for this payment. Need another amount? Just start again.</p>
+    <details style="margin-top:16px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--text3)">Pay by card instead</summary>
+      <div class="form-group" style="margin-top:10px"><label class="form-label">Amount (₦)</label>
+        <input class="form-input" id="fundAmount" type="number" min="1" placeholder="0.00"></div>
+      <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
+      <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Pay by card or bank transfer via Paystack — it lands in your wallet balance immediately.</p>
+    </details>
   </div>
 </div>
 
@@ -337,7 +325,7 @@ async function watchFunding(checkoutId) {
   for (let i = 0; i < 40; i++) {            // ≈ 3 minutes
     try {
       const r = await window.CPPay.fundCheckoutStatus(checkoutId, true);
-      if (r.status === 'paid') { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.amount_kobo)} added.`); refreshWallet(); loadTopups(false); return; }
+      if (r.status === 'paid') { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.amount_kobo)} added.`); refreshWallet(); return; }
       if (r.status === 'review') { fundBanner('wait', '⏳ Your payment arrived and is being checked by our team. It will reach your wallet shortly.'); return; }
       if (r.status === 'expired') { fundBanner('bad', 'That payment window closed before any money arrived. If you already sent money, don\'t send again — it will still be credited. Otherwise tap Fund to start again.'); return; }
     } catch (_) {}
@@ -346,28 +334,7 @@ async function watchFunding(checkoutId) {
   }
   fundBanner('wait', 'Still waiting for your transfer. If you already sent it, you don\'t need to do anything — your wallet will update automatically.');
 }
-document.getElementById('openFundBtn').addEventListener('click', () => { const sec = document.getElementById('topupSection'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => document.getElementById('fundBankAmount').focus({ preventScroll: true }), 350); });
-
-// ----- Recent top-ups: every bank-transfer top-up with its status; "Check payments" asks Bachs and credits anything that was paid -----
-const _fmtWhen = (d) => { try { return new Date(d).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
-const _TOPUP_LABEL = { paid: 'Credited', open: 'Waiting for transfer', review: 'Being checked', expired: 'Window closed' };
-async function loadTopups(sync) {
-  const box = document.getElementById('topupList');
-  try {
-    const r = await window.CPPay.fundCheckoutList(!!sync);
-    const items = r.items || [];
-    if (r.credited_now_kobo > 0) { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.credited_now_kobo)} added.`); refreshWallet(); }
-    box.innerHTML = items.length ? items.map((it) => `<div class="topup-row"><div><b>${window.CPPay.fmtNaira(it.amount_kobo)}</b><small>${_fmtWhen(it.created_at)} · ${String(it.reference || '').replace(/[<>&"]/g, '')}</small></div><span class="topup-pill ${it.status}">${_TOPUP_LABEL[it.status] || it.status}</span></div>`).join('') : '<p style="color:var(--text3);font-size:13px;margin:0">No top-ups yet.</p>';
-    return r;
-  } catch (e) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;margin:0">Could not load your top-ups. Pull to refresh and try again.</p>'; }
-}
-document.getElementById('topupCheckAll').addEventListener('click', async (e) => {
-  const btn = e.target; btn.disabled = true; const t = btn.textContent; btn.textContent = 'Checking…';
-  const r = await loadTopups(true);
-  if (r && !(r.credited_now_kobo > 0)) fundBanner('wait', 'Checked with the bank partner — nothing new to credit. If you already sent the money, give it a minute and tap Check payments again.');
-  btn.disabled = false; btn.textContent = t;
-});
-setTimeout(() => loadTopups(true), 1500);
+document.getElementById('openFundBtn').addEventListener('click', () => openModal('fundModal'));
 document.querySelectorAll('#fundChips [data-amt]').forEach((b) => b.addEventListener('click', () => { document.getElementById('fundBankAmount').value = b.dataset.amt; }));
 document.getElementById('fundBankBtn').addEventListener('click', async (e) => {
   const btn = e.target; btn.disabled = true; btn.textContent = 'Getting your account number…';
@@ -451,6 +418,25 @@ function buildItems(txs, wds) {
   return items.sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
+// Bank-transfer top-ups that are not credited yet (waiting / being checked / window closed) show in the same list as Funding.
+function addPendingTopups(items, tops) {
+  for (const c of tops || []) {
+    if (c.status === 'paid') continue;                                   // credited ones already have their own wallet row
+    if (c.status === 'expired' && Date.now() - new Date(c.created_at) > 3 * 86400000) continue;
+    items.push({ group: 'funding', at: c.created_at, amount: c.amount_kobo, status: 'pending', topup: c, title: 'Wallet funding',
+      context: c.status === 'review' ? 'Bank transfer · being checked' : c.status === 'expired' ? 'Bank transfer · tap to check' : 'Bank transfer · waiting · tap to check' });
+  }
+  return items.sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+async function checkTopups() {
+  try {
+    const r = await window.CPPay.fundCheckoutList(true);
+    window._topLive = r.live;
+    if (r.credited_now_kobo > 0) { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.credited_now_kobo)} added.`); refreshWallet(); return r; }
+    return r;
+  } catch (_) { return null; }
+}
+
 function receiptFor(it) {
   const N = window.CPTx.NGN, when = fmtWhen(it.at);
   if (it.wd) {
@@ -487,7 +473,7 @@ function drawList() {
   list.innerHTML = rows.slice(0, _shown).map((it) => {
     const pos = it.amount >= 0, tone = it.status === 'failed' ? 'fail' : it.status === 'pending' ? 'wait' : pos ? 'pos' : 'neg';
     const sub = [rowDate(it.at), it.context].filter(Boolean).join(' · ');
-    const badge = it.status === 'pending' ? '<span class="tx-st wait">Processing</span>' : it.status === 'failed' ? '<span class="tx-st fail">Failed · refunded</span>' : '';
+    const badge = it.status === 'pending' ? `<span class="tx-st wait">${it.topup ? (it.topup.status === 'review' ? 'Checking' : 'Pending') : 'Processing'}</span>` : it.status === 'failed' ? '<span class="tx-st fail">Failed · refunded</span>' : '';
     return `<button type="button" class="tx-row" data-i="${_items.indexOf(it)}"><div class="tx-ico ${tone}">${pos ? SVG_IN : SVG_OUT}</div>
       <div class="tx-main"><b>${CP.esc(it.title)}</b><span class="tx-note">${CP.esc(sub)}</span></div>
       <div class="tx-side"><span class="tx-amt ${tone}">${pos ? '+' : '−'}${f(Math.abs(it.amount))}</span>${badge}</div></button>`;
@@ -498,8 +484,22 @@ document.getElementById('txFilters').addEventListener('click', (e) => { const b 
 document.getElementById('txMore').addEventListener('click', () => { _shown += PAGE_SIZE; drawList(); });
 document.getElementById('txList').addEventListener('click', (e) => {
   const row = e.target.closest('.tx-row'); if (!row) return;
-  const it = _items[Number(row.dataset.i)]; if (it) window.CPTx.view(receiptFor(it));
+  const it = _items[Number(row.dataset.i)]; if (!it) return;
+  if (it.topup) { topupTap(it, row); return; }
+  window.CPTx.view(receiptFor(it));
 });
+// Tap a pending top-up: ask the bank partner now and credit it if the money arrived.
+async function topupTap(it, row) {
+  fundBanner('wait', '⏳ Checking your payment…');
+  const r = await checkTopups();
+  if (!r) { fundBanner('bad', 'Could not check right now. Please try again in a moment.'); return; }
+  if (r.credited_now_kobo > 0) return;
+  const mine = (r.items || []).find((x) => x.checkout_id === it.topup.checkout_id);
+  if (r.live === false) fundBanner('bad', '⚠️ Payments are in <b>test mode</b> right now, so a "successful" payment is a simulation and no real money reaches your wallet. Switch the Bachs key to the live key (sk_live_…) in Vercel.');
+  else if (mine && mine.status === 'expired') fundBanner('bad', 'No money has arrived for this top-up and its 30-minute window closed. If you did send it, don\'t send again — it will be credited as soon as the bank partner confirms it. Reference: <b>' + CP.esc(it.topup.reference) + '</b>');
+  else fundBanner('wait', 'The bank partner hasn\'t confirmed this transfer yet. If you already sent it, it can take a few minutes — this list updates by itself. Reference: <b>' + CP.esc(it.topup.reference) + '</b>');
+  loadActivity();
+}
 
 async function loadActivity() {
   const list = document.getElementById('txList');
@@ -516,7 +516,14 @@ async function loadActivity() {
     return;
   }
   _items = buildItems(txs || [], wds);
+  let tops = []; try { tops = (await window.CPPay.fundCheckoutList(false)).items || []; } catch (_) {}
+  addPendingTopups(_items, tops);
   drawFilters(); drawList();
+  // A top-up still waiting? Ask the bank partner once per page load and credit it if it was paid.
+  if (!window._topSynced && tops.some((c) => c.status === 'open' || c.status === 'review' || c.status === 'expired')) {
+    window._topSynced = true;
+    checkTopups().then((r) => { if (r && r.credited_now_kobo > 0) loadActivity(); });
+  }
   // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
   if (!window._wdSynced && wds.some((w) => w.status === 'pending')) {
     window._wdSynced = true;
@@ -620,8 +627,9 @@ document.getElementById('fundSubmitBtn').addEventListener('click', async (e) => 
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
     const { data: { session } } = await window.sb.auth.getSession();
     await window.CPPay.fundWallet({ userId, email: session.user.email, amountKobo: window.CPPay.nairaToKobo(amount) });
+    closeModal('fundModal');
     document.getElementById('fundAmount').value = '';
-    fundBanner('ok', '✅ <b>Wallet funded</b> — your balance is updated.');
+    alert('Wallet funded!');
     refreshWallet();
   } catch (err) {
     if (err.message !== 'Payment window closed') alert(err.message || 'Funding failed');

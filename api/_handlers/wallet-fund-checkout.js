@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
         const list = rows || [];
         let creditedNow = 0;
         if (wantSync) for (const r of list.filter(checkable).slice(0, 4)) { const was = r.status; r.status = await syncRow(r); if (was !== 'paid' && r.status === 'paid') creditedNow += Number(r.amount_kobo); }
-        return res.status(200).json({ items: list, credited_now_kobo: creditedNow });
+        return res.status(200).json({ items: list, credited_now_kobo: creditedNow, live: B.isLive() });
       }
 
       const id = String(req.query.checkout_id || '').trim();   // none → the student's latest checkout

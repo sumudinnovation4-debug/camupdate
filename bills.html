@@ -339,13 +339,15 @@ const ICO_WALLET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function payHTML() {
   let h = label('Check before you pay') + summaryRows('');
   if (isGuest()) {
+    const gSmall = total() * 100 < 10000; if (gSmall && S.gch === 'transfer') S.gch = 'card';   // Bachs's bank-transfer minimum is ₦100
     h += `<div class="tu-guest"><span class="tag">🔓 Guest checkout</span><p>No account, password or email needed. Your receipt${P() && S.type === 'prepaid' ? ' and token' : ''} will show right after payment.</p></div>`
-      + label('Pay with') + payOpt('gCard', S.gch === 'card', ICO_CARD, 'Debit card', 'Pay securely with Paystack') + payOpt('gTransfer', S.gch === 'transfer', ICO_BANK, 'Bank transfer', 'Pay from your bank app')
+      + label('Pay with') + payOpt('gCard', S.gch === 'card', ICO_CARD, 'Debit card', 'Pay securely with Paystack') + payOpt('gTransfer', S.gch === 'transfer', ICO_BANK, 'Bank transfer', gSmall ? 'From ₦100 — use card for less' : 'Pay from your bank app').replace('class="tu-pay', `${gSmall ? 'disabled ' : ''}class="tu-pay`)
       + `<p class="tu-links">Prefer an account? <a href="auth.html">Log in</a> · <a href="auth.html?view=signup">Sign up</a></p>`;
   } else {
-    const enough = S.balance >= total() * 100;
+    const enough = S.balance >= total() * 100, small = total() * 100 < 10000;   // Bachs's bank-transfer minimum is ₦100
     h += label('Pay with') + payOpt('payWallet', S.method === 'wallet', ICO_WALLET, 'Camplugie wallet', enough ? `Balance ${N(S.balance / 100)}` : `Balance ${N(S.balance / 100)} — not enough · <a href="wallet.html">Top up</a>`).replace('class="tu-pay', `${enough ? '' : 'disabled '}class="tu-pay`)
-      + payOpt('payCard', S.method === 'card', ICO_CARD, 'Card / bank transfer', 'Pay securely with Paystack');
+      + payOpt('payCard', S.method === 'card', ICO_CARD, 'Debit card', 'Pay securely with Paystack')
+      + payOpt('payTransfer', S.method === 'transfer', ICO_BANK, 'Bank transfer', small ? 'From ₦100 — use card for less' : 'Pay from your bank app').replace('class="tu-pay', `${small ? 'disabled ' : ''}class="tu-pay`);
   }
   return h + `<p class="tu-note">${isGuest() ? 'If we can’t complete it, your payment is refunded to your card / bank automatically.' : 'If we can’t complete it, your money goes straight back to your wallet.'}</p>`;
 }
@@ -435,7 +437,7 @@ async function pay() {
     let final;
     if (!isGuest() && S.method === 'wallet') { S.step = 'busy'; draw(); final = (await CPPay.billPayWithWallet(order.id)).order; }
     else {
-      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : null });
+      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card') });
       S.step = 'busy'; draw(); final = (await CPPay.billStatus(order.id, S.guestToken)).order;
     }
     final = await waitFinal(final);
@@ -475,9 +477,10 @@ document.addEventListener('click', async (e) => {
       S.verifying = false; const y = window.scrollY; draw(); window.scrollTo(0, y); const el = $('err'); if (el && !verified() && !acctOk()) el.textContent = '';
     }
   } else if (S.step === 'pay') {
-    if (b.id === 'gCard') { S.gch = 'card'; draw2(); } else if (b.id === 'gTransfer') { S.gch = 'transfer'; draw2(); }
+    if (b.id === 'gCard') { S.gch = 'card'; draw2(); } else if (b.id === 'gTransfer' && !b.disabled) { S.gch = 'transfer'; draw2(); }
     else if (b.id === 'payWallet' && !b.disabled && !e.target.closest('a')) { S.method = 'wallet'; draw2(); }
     else if (b.id === 'payCard') { S.method = 'card'; draw2(); }
+    else if (b.id === 'payTransfer' && !b.disabled) { S.method = 'transfer'; draw2(); }
   }
 });
 function draw2() { const y = window.scrollY; const s = S.step; $('app').innerHTML = payHTML(); window.scrollTo(0, y); S.step = s; }
@@ -492,7 +495,7 @@ document.addEventListener('input', (e) => {
   }
   refreshCTA();
 });
-$('ctaBtn').addEventListener('click', () => { if (S.step === 'form') { if (!ready()) return; S.step = 'pay'; if (!isGuest()) S.method = S.balance >= total() * 100 ? 'wallet' : 'card'; draw(); } else if (S.step === 'pay') pay(); });
+$('ctaBtn').addEventListener('click', () => { if (S.step === 'form') { if (!ready()) return; S.step = 'pay'; if (!isGuest()) S.method = S.balance >= total() * 100 ? 'wallet' : (total() * 100 >= 10000 ? 'transfer' : 'card'); draw(); } else if (S.step === 'pay') pay(); });
 $('backBtn').addEventListener('click', () => {
   if (S.step === 'pay' && !S.busy) { S.step = 'form'; draw(); }
   else if (S.step === 'busy') toast('Please wait — your payment is being processed');

@@ -154,11 +154,11 @@ window.CPPay = (function () {
   const vtuPayWithWallet = (orderId) => post('wallet/vtu-pay', { order_id: orderId });
   const vtuStatus = (orderId, guestToken) => post('wallet/vtu-status', { order_id: orderId, guest_token: guestToken });
   const vtuHistory = () => post('wallet/vtu-history', {});
-  // Pays an already-created vtu order through the Paystack popup (card / bank transfer).
-  // channel 'transfer' → bank transfer through a Bachs checkout (one-time account number); anything else → Paystack popup (card).
+  // Pays an already-created vtu order. Guests AND signed-in accounts use the same two rails:
+  // channel 'transfer' → bank transfer through a Bachs checkout (one-time account number); anything else → Paystack popup, CARD ONLY.
   async function vtuPayWithPaystack({ orderId, amountKobo, email, guestToken, channel }) {
     if (channel === 'transfer' && amountKobo >= 10000) return payOrderWithBachs({ orderType: 'vtu', orderId, guestToken });
-    return collectPayment({ email, amountKobo, orderType: 'vtu', orderId, guestToken });
+    return collectPayment({ email, amountKobo, orderType: 'vtu', orderId, guestToken, cardOnly: true });
   }
 
   // --- Cable TV & electricity (Peyflex) — guests need no account; accounts can also pay from the wallet ---
@@ -171,7 +171,7 @@ window.CPPay = (function () {
   const billHistory = () => post('wallet/bill-history', {});
   async function billPayWithPaystack({ orderId, amountKobo, email, guestToken, channel }) {
     if (channel === 'transfer' && amountKobo >= 10000) return payOrderWithBachs({ orderType: 'bill', orderId, guestToken });
-    return collectPayment({ email, amountKobo, orderType: 'bill', orderId, guestToken });
+    return collectPayment({ email, amountKobo, orderType: 'bill', orderId, guestToken, cardOnly: true });
   }
 
   // Bank transfer for an airtime / data / bill order: the server makes a Bachs checkout for THIS order (price read from the order),
@@ -203,7 +203,8 @@ window.CPPay = (function () {
 
   // Opens the Paystack popup for an amount that was already fixed server-side
   // (via /api/paystack-initialize), then verifies server-side before resolving.
-  async function collectPayment({ email, amountKobo, orderType, orderId, guestToken }) {
+  // cardOnly: true → the Paystack popup offers cards only (airtime / data / bills — bank transfer for those goes through Bachs).
+  async function collectPayment({ email, amountKobo, orderType, orderId, guestToken, cardOnly }) {
     const init = await post('paystack/initialize', {
       email, amount_kobo: amountKobo, order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}),
     });
@@ -220,7 +221,7 @@ window.CPPay = (function () {
         email,
         amount: amountKobo,
         ref: init.reference,
-        ...(init.channels ? { channels: init.channels } : {}),
+        ...(cardOnly ? { channels: ['card'] } : init.channels ? { channels: init.channels } : {}),
         // Re-state what we are paying for so Paystack's webhook (charge.success) can credit the
         // wallet / order even if this browser tab dies before the verify call below.
         metadata: { order_type: orderType, order_id: orderId },

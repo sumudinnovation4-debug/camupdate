@@ -263,7 +263,11 @@
       </button>
       <button class="tu-pay" id="payCard" type="button">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
-        <span><b>Card / bank transfer</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
+        <span><b>Debit card</b><small>Pay securely with Paystack</small></span><span class="rd"></span>
+      </button>
+      <button class="tu-pay" id="payTransfer" type="button">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><line x1="9" y1="21" x2="9" y2="14"/><line x1="15" y1="21" x2="15" y2="14"/></svg></span>
+        <span><b>Bank transfer</b><small id="payTransferHint">Pay from your bank app</small></span><span class="rd"></span>
       </button>
     </section>
     <p class="tu-note" id="payNote">If we can’t deliver, you’re refunded automatically.</p>
@@ -425,7 +429,7 @@ function openCheckout() {
   $('payNote').textContent = isGuest() ? 'If we can’t deliver, your payment is refunded to your card / bank automatically.' : 'If we can’t deliver, your money goes straight back to your wallet.';
   if (isGuest()) { S.method = 'card'; $('buyer').value = S.buyer; drawGuestChannel(); }
   else {
-    const enough = S.balance >= t; S.method = enough ? 'wallet' : 'card';
+    const enough = S.balance >= t; S.method = enough ? 'wallet' : (t >= 10000 ? 'transfer' : 'card');
     $('walletHint').innerHTML = enough ? `Balance ${koboToNaira(S.balance)}` : `Balance ${koboToNaira(S.balance)} — not enough · <a href="wallet.html">Top up</a>`;
     $('payWallet').disabled = !enough; drawMethod();
   }
@@ -435,6 +439,8 @@ function openCheckout() {
 }
 function drawGuestChannel() {
   const t = total();
+  if (t < 10000 && S.gch === 'transfer') S.gch = 'card';   // Bachs's minimum is ₦100
+  $('gTransfer').disabled = t < 10000;
   $('gCard').classList.toggle('on', S.gch === 'card'); $('gTransfer').classList.toggle('on', S.gch === 'transfer');
   $('gCardHint').textContent = 'No service fee';
   $('pyTotal').textContent = koboToNaira(t); $('pyFee').textContent = feeNaira() ? naira(feeNaira()) : '₦0';
@@ -442,9 +448,15 @@ function drawGuestChannel() {
 }
 $('gCard').addEventListener('click', () => { S.gch = 'card'; drawGuestChannel(); });
 $('gTransfer').addEventListener('click', () => { S.gch = 'transfer'; drawGuestChannel(); });
-function drawMethod() { $('payWallet').classList.toggle('on', S.method === 'wallet'); $('payCard').classList.toggle('on', S.method === 'card'); }
+function drawMethod() {
+  const small = total() < 10000;                                  // Bachs's bank-transfer minimum is ₦100 — smaller orders use the card
+  if (small && S.method === 'transfer') S.method = 'card';
+  $('payTransfer').disabled = small; $('payTransferHint').textContent = small ? 'From ₦100 — use card for less' : 'Pay from your bank app';
+  $('payWallet').classList.toggle('on', S.method === 'wallet'); $('payCard').classList.toggle('on', S.method === 'card'); $('payTransfer').classList.toggle('on', S.method === 'transfer');
+}
 $('payWallet').addEventListener('click', e => { if (e.target.closest('a')) return; if ($('payWallet').disabled) return; S.method = 'wallet'; drawMethod(); });
 $('payCard').addEventListener('click', () => { S.method = 'card'; drawMethod(); });
+$('payTransfer').addEventListener('click', () => { if ($('payTransfer').disabled) return; S.method = 'transfer'; drawMethod(); });
 $('buyer').addEventListener('input', e => { const v = cleanPhone(e.target.value); e.target.value = v; S.buyer = v; $('buyerErr').textContent = v.length === 11 && !phoneOk(v) ? 'That doesn’t look like a valid Nigerian number' : ''; $('ctaBtn').disabled = !guestReady(); });
 $('sameBtn').addEventListener('click', () => { S.buyer = S.phone; $('buyer').value = S.phone; $('buyerErr').textContent = ''; $('ctaBtn').disabled = !guestReady(); });
 
@@ -503,9 +515,9 @@ async function pay() {
     S.order = order;
     let result;
     if (!isGuest() && S.method === 'wallet') { showResult('busy', base); result = (await CPPay.vtuPayWithWallet(order.id)).order; }
-    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : null }).then(() => null); showResult('busy', base); }
+    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : (S.method === 'transfer' ? 'transfer' : 'card') }).then(() => null); showResult('busy', base); }
     if (!result || (result.status !== 'success' && result.status !== 'failed')) result = await pollUntilDone(order.id) || result;
-    const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : (isGuest() && S.gch === 'transfer' && order.amount_kobo >= 10000) ? 'bachs' : 'paystack' };
+    const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : ((isGuest() ? S.gch : S.method) === 'transfer' && order.amount_kobo >= 10000) ? 'bachs' : 'paystack' };
     showResult(result && result.status === 'success' ? 'ok' : result && result.status === 'failed' ? 'bad' : 'wait', o);
   } catch (e) {
     S.busy = false; $('ctaBtn').disabled = false;

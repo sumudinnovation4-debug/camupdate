@@ -110,7 +110,7 @@ Bachs gives ONE number for the whole business, so it cannot say who paid. Matchi
 
 # Airtime, data & bills paid by bank transfer (Bachs) — setup
 
-**How it works:** on the airtime/data page and the cable/electricity page, a guest who picks **Bank transfer** now pays through a Bachs checkout (one-time account number for exactly that order, valid 30 minutes) instead of Paystack. The server reads the price from the order, Bachs's `collection.succeeded` webhook marks the order paid, and the airtime/data/bill is delivered by the same code as before (AzaBazaar / Peyflex / Meledata). Card still uses Paystack. Account holders still pay from the wallet (or card). Nothing about delivery changed — Bachs only collects the money.
+**How it works:** on the airtime/data page and the cable/electricity page, anyone (guest or signed-in account) who picks **Bank transfer** now pays through a Bachs checkout (one-time account number for exactly that order, valid 30 minutes) instead of Paystack. The server reads the price from the order, Bachs's `collection.succeeded` webhook marks the order paid, and the airtime/data/bill is delivered by the same code as before (AzaBazaar / Peyflex / Meledata). Paystack is used for **cards only** (the popup is limited to cards). Account holders can also pay from the wallet. Nothing about delivery changed — Bachs only collects the money.
 
 1. **SQL:** run `sql/bachs-order-checkouts.sql` once in Supabase → SQL Editor.
 2. **Bachs webhook:** nothing new — the existing endpoint already receives `collection.succeeded`, `checkout.completed` and `checkout.expired`.

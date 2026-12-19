@@ -24,6 +24,7 @@ const handlers = {
   'pin': require('../_handlers/wallet-pin'),                       // transaction PIN: status / set / change / reset
   'deposit-account': require('../_handlers/wallet-deposit-account'),   // where to send money to fund the wallet (Bachs virtual account + the user's deposit code)
   'fund-checkout': require('../_handlers/wallet-fund-checkout'),   // fund the wallet: Bachs hosted checkout, bank transfer, one-time account number per payment (no code)
+  'order-checkout': require('../_handlers/wallet-order-checkout'),   // airtime/data/bills orders paid by bank transfer through a Bachs checkout (guests too)
   'admin-deposits': require('../_handlers/admin-deposits'),         // SUPER ADMIN ONLY: deposits waiting for review + credit one to a user
   'admin-disburse': require('../_handlers/admin-disburse'),       // SUPER ADMIN ONLY: pay any bank account from the Bachs balance, no code
   'p2p-send': require('../_handlers/wallet-p2p-send'),

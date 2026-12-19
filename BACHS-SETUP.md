@@ -104,3 +104,17 @@ Bachs gives ONE number for the whole business, so it cannot say who paid. Matchi
 - Deposits keep arriving even if payouts are restricted.
 - Redelivered/replayed webhooks never double-credit: every deposit is keyed by Bachs's `charge_id` and credited by one atomic database function (`bachs_credit_deposit`).
 - Missed webhooks (endpoint was down): replay them from the Bachs dashboard (`POST /v1/webhooks/replay` with the `charge_id`).
+
+
+---
+
+# Airtime, data & bills paid by bank transfer (Bachs) — setup
+
+**How it works:** on the airtime/data page and the cable/electricity page, a guest who picks **Bank transfer** now pays through a Bachs checkout (one-time account number for exactly that order, valid 30 minutes) instead of Paystack. The server reads the price from the order, Bachs's `collection.succeeded` webhook marks the order paid, and the airtime/data/bill is delivered by the same code as before (AzaBazaar / Peyflex / Meledata). Card still uses Paystack. Account holders still pay from the wallet (or card). Nothing about delivery changed — Bachs only collects the money.
+
+1. **SQL:** run `sql/bachs-order-checkouts.sql` once in Supabase → SQL Editor.
+2. **Bachs webhook:** nothing new — the existing endpoint already receives `collection.succeeded`, `checkout.completed` and `checkout.expired`.
+3. **No new Vercel variables.** `BACHS_API_KEY`, `BACHS_WEBHOOK_SECRET` and `SITE_URL` are reused.
+4. **Limits:** Bachs's NGN minimum is ₦100, so airtime/data under ₦100 automatically goes to card instead. Bachs's fee on each transfer is absorbed by you (the customer pays exactly the order price).
+5. **Underpayment:** if a customer pays *less* than the order costs, nothing is delivered and the row in `bachs_order_checkouts` is marked `review` (with a note). Refund or top up by hand.
+6. **Safety nets:** the page asks the server every 4 seconds, and the server asks Bachs directly, so a missed webhook cannot leave a paid customer waiting; a closed tab does not matter because the webhook delivers the order on its own.

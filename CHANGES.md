@@ -1,3 +1,8 @@
+# Airtime, data & bills — bank transfer now goes through Bachs
+- Guests who choose **Bank transfer** on the airtime/data page and the cable/electricity page pay through a **Bachs checkout** (one-time account number per order) instead of Paystack. Card still uses Paystack; accounts still pay from the wallet. Delivery is unchanged — Bachs only collects the money.
+- New: `api/_handlers/wallet-order-checkout.js` (route `/api/wallet/order-checkout`, no new Vercel function), `api/_bachs-orders.js` (settles an order from the webhook or from asking Bachs; claim-first so it is delivered once; underpayment → `review`, never delivered), `sql/bachs-order-checkouts.sql` (run once), `payOrderWithBachs` in `payments.js`. `api/_charge.js` / `api/_bills.js` now record which rail paid (`bachs`).
+- Orders under ₦100 use card (Bachs's minimum is ₦100). Setup notes: end of `BACHS-SETUP.md`.
+
 # SMS OTP wording
 - OTP texts are now short and plain ("Your Camplugie OTP is 123456. It expires in 10 minutes. Do not share it."). In Zerelay's SMS log the long "verification code … never share it" messages were marked Failed while a short "your otp is …" text was Sent. Changed: `api/_otp.js`.
 

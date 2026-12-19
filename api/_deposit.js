@@ -393,6 +393,6 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 }
 
 module.exports = {
-  payloadOf, checkoutIdOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
+  payloadOf, checkoutIdOf, metaOf, refOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
   creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, guessCheckoutOwner, releaseHeldCheckout, releaseAllHeldCheckouts, payerKey, singleLimitKobo, dailyLimitKobo,
 };

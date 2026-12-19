@@ -282,7 +282,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=10"></script>
+<script src="payments.js?v=13"></script>
 <script src="receipt-ui.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
@@ -470,7 +470,7 @@ function showResult(kind, o) {
     : kind === 'bad' ? `${o.small ? o.smallMsg : ''}We weren’t able to send ${o.title} to ${o.phone}. ${o.guest ? `Your payment of ${money} is being refunded to your card / bank — it can take a few business days to show.` : `${money} is back in your wallet.`}`
     : `${o.title} for ${o.phone} is taking longer than usual. ${o.guest ? 'Keep your Transaction ID. If it can’t be delivered you’ll be refunded.' : 'We’ll notify you — if it fails you’re refunded automatically.'}`;
   const rows = [['Product', o.title], ['Plan', o.sub], ['Network', NETS[o.network].label], ['Recipient', o.phone], ['Receipt for', o.guest && o.buyer ? o.buyer : ''],
-    ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer'], ['Transaction ID', o.txn_ref], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed' }[state]]];
+    ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : o.payment_method === 'bachs' ? 'Bank transfer' : 'Card / bank transfer'], ['Transaction ID', o.txn_ref], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed' }[state]]];
   const acct = o.guest ? `<button class="tu-btn soft" id="signupBtn">Create account to track your orders</button>` : '';
   $('resBox').innerHTML = `<div id="rcptBox"></div><div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${acct}<button class="tu-btn ghost" id="againBtn">Buy again</button></div>`;
   CPReceiptUI.mount($('rcptBox'), { state, title: o.sub ? 'Data' : 'Airtime', amountKobo: o.amount_kobo, rows, note, name: o.txn_ref });
@@ -503,9 +503,9 @@ async function pay() {
     S.order = order;
     let result;
     if (!isGuest() && S.method === 'wallet') { showResult('busy', base); result = (await CPPay.vtuPayWithWallet(order.id)).order; }
-    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken }).then(() => null); showResult('busy', base); }
+    else { result = await CPPay.vtuPayWithPaystack({ orderId: order.id, amountKobo: order.amount_kobo, email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : null }).then(() => null); showResult('busy', base); }
     if (!result || (result.status !== 'success' && result.status !== 'failed')) result = await pollUntilDone(order.id) || result;
-    const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : 'paystack' };
+    const o = { ...base, ...(result || order), txn_ref: (result && result.txn_ref) || order.txn_ref, amount_kobo: order.amount_kobo, payment_method: (!isGuest() && S.method === 'wallet') ? 'wallet' : (isGuest() && S.gch === 'transfer' && order.amount_kobo >= 10000) ? 'bachs' : 'paystack' };
     showResult(result && result.status === 'success' ? 'ok' : result && result.status === 'failed' ? 'bad' : 'wait', o);
   } catch (e) {
     S.busy = false; $('ctaBtn').disabled = false;

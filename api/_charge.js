@@ -19,7 +19,7 @@ const { markPaidByPaystack, kobo: billKobo } = require('./_bills');
  *                     or null when called from the signature-verified webhook
  * @returns { status, body } — an HTTP status and JSON body for the caller to send
  */
-async function applyCharge(sb, { reference, amountPaid, order_type, order_id, actor }) {
+async function applyCharge(sb, { reference, amountPaid, order_type, order_id, actor, method }) {
   const usedByOrder = async (exceptId) => {
     for (const t of ['escrow_orders', 'food_orders', 'vtu_orders', 'bills_transactions']) {
       let q = sb.from(t).select('id').eq('paystack_reference', reference);
@@ -71,7 +71,7 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
     const { data: dupe } = await sb.from('wallet_transactions').select('id').eq('reference', reference).limit(1);
     if ((dupe && dupe.length) || (await usedByOrder(order_id))) return { status: 400, body: { error: 'This payment has already been used' } };
     const { data: claimedV } = await sb.from('vtu_orders').update({
-      status: 'paid', payment_method: 'paystack', paystack_reference: reference, updated_at: new Date().toISOString(),
+      status: 'paid', payment_method: method || 'paystack', paystack_reference: reference, updated_at: new Date().toISOString(),
     }).eq('id', order_id).eq('status', 'awaiting_payment').select('id');
     if (!claimedV || !claimedV.length) return { status: 200, body: { ok: true, already: true } };
     await fulfill(sb, order_id);
@@ -89,7 +89,7 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
     if (amountPaid < billKobo(b)) return { status: 400, body: { error: 'Amount mismatch' } };
     const { data: dupeB } = await sb.from('wallet_transactions').select('id').eq('reference', reference).limit(1);
     if ((dupeB && dupeB.length) || (await usedByOrder(order_id))) return { status: 400, body: { error: 'This payment has already been used' } };
-    const won = await markPaidByPaystack(sb, b, reference);      // claim-first: only one caller (browser or webhook) delivers
+    const won = await markPaidByPaystack(sb, b, reference, method);      // claim-first: only one caller (browser or webhook) delivers
     if (!won) return { status: 200, body: { ok: true, already: true } };
     const { data: freshB } = await sb.from('bills_transactions').select('status').eq('id', order_id).maybeSingle();
     return { status: 200, body: { ok: true, status: freshB && freshB.status } };

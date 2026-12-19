@@ -188,8 +188,8 @@ async function payWithWallet(sb, user, tx) {
 }
 
 // Called by _charge.js once Paystack has confirmed the money (browser verify OR webhook).
-async function markPaidByPaystack(sb, tx, reference) {
-  const claimed = await setStatus(sb, tx.id, ['AWAITING_PAYMENT'], { status: 'PAID', payment_method: 'paystack', paystack_reference: reference });
+async function markPaidByPaystack(sb, tx, reference, method) {
+  const claimed = await setStatus(sb, tx.id, ['AWAITING_PAYMENT'], { status: 'PAID', payment_method: method || 'paystack', paystack_reference: reference });
   if (!claimed) return false;
   await deliver(sb, tx.id);
   return true;

@@ -155,7 +155,9 @@ window.CPPay = (function () {
   const vtuStatus = (orderId, guestToken) => post('wallet/vtu-status', { order_id: orderId, guest_token: guestToken });
   const vtuHistory = () => post('wallet/vtu-history', {});
   // Pays an already-created vtu order through the Paystack popup (card / bank transfer).
-  async function vtuPayWithPaystack({ orderId, amountKobo, email, guestToken }) {
+  // channel 'transfer' → bank transfer through a Bachs checkout (one-time account number); anything else → Paystack popup (card).
+  async function vtuPayWithPaystack({ orderId, amountKobo, email, guestToken, channel }) {
+    if (channel === 'transfer' && amountKobo >= 10000) return payOrderWithBachs({ orderType: 'vtu', orderId, guestToken });
     return collectPayment({ email, amountKobo, orderType: 'vtu', orderId, guestToken });
   }
 
@@ -167,8 +169,34 @@ window.CPPay = (function () {
   const billPayWithWallet = (orderId) => post('wallet/bill-pay', { order_id: orderId });
   const billStatus = (orderId, guestToken) => post('wallet/bill-status', { order_id: orderId, guest_token: guestToken });
   const billHistory = () => post('wallet/bill-history', {});
-  async function billPayWithPaystack({ orderId, amountKobo, email, guestToken }) {
+  async function billPayWithPaystack({ orderId, amountKobo, email, guestToken, channel }) {
+    if (channel === 'transfer' && amountKobo >= 10000) return payOrderWithBachs({ orderType: 'bill', orderId, guestToken });
     return collectPayment({ email, amountKobo, orderType: 'bill', orderId, guestToken });
+  }
+
+  // Bank transfer for an airtime / data / bill order: the server makes a Bachs checkout for THIS order (price read from the order),
+  // we open Bachs's page (one-time account number, ~30 min) and keep asking the server until the money lands. The server settles the
+  // order itself from Bachs's webhook, so even if this tab dies after paying the order is still delivered.
+  // Resolves { ok: true } once paid; rejects 'Payment window closed' if the window was closed or the 30 minutes ran out unpaid.
+  async function payOrderWithBachs({ orderType, orderId, guestToken }) {
+    const base = { order_type: orderType, order_id: orderId, ...(guestToken ? { guest_token: guestToken } : {}) };
+    const init = await post('wallet/order-checkout', { op: 'create', ...base });
+    const win = window.open(init.checkout_url, '_blank');
+    if (!win) { location.href = init.checkout_url; return new Promise(() => {}); }   // pop-up blocked: continue in this tab (the webhook still delivers the order)
+    return new Promise((resolve, reject) => {
+      let finished = false; const started = Date.now();
+      const done = (fn, v) => { if (finished) return; finished = true; clearInterval(timer); try { win.close(); } catch (_) {} fn(v); };
+      const check = async (final) => {
+        if (finished) return;
+        try {
+          const r = await post('wallet/order-checkout', { op: 'status', ...base });
+          if (r.status === 'paid' || r.status === 'review') return done(resolve, { ok: true, status: r.status });
+          if (r.status === 'expired') return done(reject, new Error('Payment window closed'));
+        } catch (_) { /* keep waiting */ }
+        if (final || Date.now() - started > 35 * 60 * 1000) done(reject, new Error('Payment window closed'));
+      };
+      const timer = setInterval(() => { if (win.closed) check(true); else check(false); }, 4000);
+    });
   }
 
   function nairaToKobo(naira) { return Math.round(Number(naira) * 100); }
@@ -457,7 +485,7 @@ window.CPPay = (function () {
     vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
-    getWalletBalance, fundWallet, depositAccount, fundCheckout, fundCheckoutStatus, fundCheckoutList, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
+    getWalletBalance, fundWallet, depositAccount, fundCheckout, fundCheckoutStatus, fundCheckoutList, payOrderWithBachs, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,
     pin: PINUI,
   };
 })();

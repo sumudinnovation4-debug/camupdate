@@ -13,6 +13,7 @@ const { supabaseAdmin } = require('../_lib');
 const B = require('../_bachs');
 const P = require('../_payout');
 const D = require('../_deposit');
+const O = require('../_bachs-orders');
 
 module.exports = async (req, res, raw) => {
   try {
@@ -30,13 +31,15 @@ module.exports = async (req, res, raw) => {
         const sbx = supabaseAdmin();
         const { data: order } = await sbx.from('bachs_checkouts').select('*').eq('checkout_id', cid).maybeSingle();
         if (order && order.status !== 'paid') await D.reconcileCheckout(sbx, order);   // a failure → 500 below → Bachs retries
+        const { data: oc } = await sbx.from('bachs_order_checkouts').select('*').eq('checkout_id', cid).maybeSingle();   // an airtime/data/bill order checkout
+        if (oc && oc.status !== 'paid') await O.reconcileOrderCheckout(sbx, oc);
       }
       return res.status(200).json({ ok: true });
     }
     if (type === 'checkout.expired') {   // a wallet-funding checkout ran out unpaid → close our row (a late payment still credits via collection.succeeded)
       const dd = D.payloadOf(ev);
       const cid = String(D.checkoutIdOf(dd) || dd.id || '');
-      if (cid) { try { await supabaseAdmin().from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); } catch (_) {} }
+      if (cid) { try { const sbe = supabaseAdmin(); await sbe.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); await sbe.from('bachs_order_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); } catch (_) {} }
       return res.status(200).json({ ok: true });
     }
     if (!isDeposit && !/^payout\./.test(type)) return res.status(200).json({ ignored: true, ok: true });
@@ -50,7 +53,8 @@ module.exports = async (req, res, raw) => {
     if (isDeposit) {
       // Money IN. The webhook is the source of truth for a deposit (nothing to look up — a transfer cannot be "pending"),
       // and it is credited once per charge_id however many times Bachs redelivers.
-      const status = await D.handleCollectionSucceeded(sb, ev, eventId);
+      let status = await O.tryOrderPayment(sb, ev, eventId);               // an airtime / data / bill order paid by transfer? (null = not one)
+      if (status === null) status = await D.handleCollectionSucceeded(sb, ev, eventId);
       if (eventId) { try { await sb.from('bachs_events').insert({ event_id: eventId, type }); } catch (_) {} }
       return res.status(200).json({ ok: true, status });
     }

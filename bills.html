@@ -209,7 +209,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
-<script src="payments.js?v=10"></script>
+<script src="payments.js?v=13"></script>
 <script src="receipt-ui.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
@@ -386,7 +386,7 @@ function showResult(o) {
   const note = k === 'ok' ? (pw && o.meter_type === 'postpaid' ? 'Postpaid payments are credited to your account by the distribution company — there is no token.' : `Your ${pw ? 'electricity payment' : o.provider_name + ' subscription'} for ${o.iuc_or_meter} went through.`)
     : k === 'bad' ? `We weren’t able to complete this payment for ${o.iuc_or_meter}. ${o.refunded ? (o.is_guest ? `Your payment of ${N(o.total_amount)} is being refunded to your card / bank — it can take a few business days to show.` : `${N(o.total_amount)} is back in your wallet.`) : 'Your refund is being processed.'}`
     : `Your payment for ${o.iuc_or_meter} is taking longer than usual. Keep your Transaction ID — ${o.is_guest ? 'if it can’t be completed you’ll be refunded.' : 'we’ll notify you, and if it fails you’re refunded automatically.'}`;
-  const rows = [['Product', prod], [pw ? 'Meter number' : 'Smartcard / IUC', o.iuc_or_meter], ['Customer', o.customer_name], ['Phone', o.phone], ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer'],
+  const rows = [['Product', prod], [pw ? 'Meter number' : 'Smartcard / IUC', o.iuc_or_meter], ['Customer', o.customer_name], ['Phone', o.phone], ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : o.payment_method === 'bachs' ? 'Bank transfer' : 'Card / bank transfer'],
     [pw ? 'Electricity' : 'Package', N(o.base_amount)], ['Service fee', N(o.fee)], ['Transaction ID', o.txn_ref], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed' }[state]]];
   $('app').innerHTML = `<div id="rcptBox"></div><div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${o.is_guest ? '<button class="tu-btn soft" id="signupBtn">Create account to track your bills</button>' : ''}<button class="tu-btn ghost" id="againBtn">Pay another bill</button></div>`;
   CPReceiptUI.mount($('rcptBox'), { state, title: pw ? 'Electricity' : 'Cable TV', amountKobo: Math.round(Number(o.total_amount) * 100), rows, note, token: o.token ? { label: 'Your token', value: o.token } : null, name: o.txn_ref });
@@ -435,7 +435,7 @@ async function pay() {
     let final;
     if (!isGuest() && S.method === 'wallet') { S.step = 'busy'; draw(); final = (await CPPay.billPayWithWallet(order.id)).order; }
     else {
-      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken });
+      await CPPay.billPayWithPaystack({ orderId: order.id, amountKobo: Math.round(order.total_amount * 100), email: isGuest() ? 'guest@camplugie.com' : S.user.email, guestToken: S.guestToken, channel: isGuest() ? S.gch : null });
       S.step = 'busy'; draw(); final = (await CPPay.billStatus(order.id, S.guestToken)).order;
     }
     final = await waitFinal(final);

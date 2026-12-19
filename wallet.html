@@ -432,6 +432,8 @@ async function checkTopups() {
   try {
     const r = await window.CPPay.fundCheckoutList(true);
     window._topLive = r.live;
+    if (r.v !== 'instant-2') fundBanner('bad', '⚠️ The <b>server files</b> on camplugie.com are older than this page — upload the <b>api</b> folder from the latest zip and redeploy, then reopen the wallet.');
+    else if (r.release_error) fundBanner('bad', '⚠️ Your top-up arrived but could not be credited: <b>' + CP.esc(r.release_error) + '</b>');
     if (r.credited_now_kobo > 0) { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.credited_now_kobo)} added.`); refreshWallet(); return r; }
     return r;
   } catch (_) { return null; }
@@ -493,7 +495,7 @@ async function topupTap(it, row) {
   fundBanner('wait', '⏳ Checking your payment…');
   const r = await checkTopups();
   if (!r) { fundBanner('bad', 'Could not check right now. Please try again in a moment.'); return; }
-  if (r.credited_now_kobo > 0) return;
+  if (r.credited_now_kobo > 0 || r.v !== 'instant-2' || r.release_error) return;
   const mine = (r.items || []).find((x) => x.checkout_id === it.topup.checkout_id);
   if (mine && mine.status === 'review') { fundBanner('wait', '⏳ Your transfer <b>arrived</b>. It is held for a quick approval by our team and will reach your wallet as soon as it is released. Reference: <b>' + CP.esc(it.topup.reference) + '</b>'); return; }
   if (r.live === false) fundBanner('bad', '⚠️ Payments are in <b>test mode</b> right now, so a "successful" payment is a simulation and no real money reaches your wallet. Switch the Bachs key to the live key (sk_live_…) in Vercel.');

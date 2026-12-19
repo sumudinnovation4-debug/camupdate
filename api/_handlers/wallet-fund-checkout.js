@@ -28,7 +28,9 @@ module.exports = async (req, res) => {
 
     // ── status (+ optional sync with Bachs) ─────────────────────────────────────────────────────────────────
     if (req.method === 'GET') {
-      try { await D.releaseAllHeldCheckouts(sb, user.id); } catch (e) { console.error('release held failed:', e.message); }
+      let relErr = null;
+      try { const rr = await D.releaseAllHeldCheckouts(sb, user.id); relErr = rr.errors[0] || null; } catch (e) { relErr = String(e.message).slice(0, 300); console.error('release held failed:', e.message); }
+      const dbg = relErr && (await isAdminUser(sb, user.id)) ? relErr : undefined;   // the real reason, for admins only
       const wantSync = String(req.query.sync || '') === '1' && B.configured();
       // A checkout is worth asking Bachs about while it is open, and for a week after it "expired" (money can still land late).
       const checkable = (r) => r.status === 'open' || r.status === 'review' || (r.status === 'expired' && Date.now() - new Date(r.created_at).getTime() < 7 * 86400 * 1000);
@@ -46,7 +48,7 @@ module.exports = async (req, res) => {
         const list = rows || [];
         let creditedNow = 0;
         if (wantSync) for (const r of list.filter(checkable).slice(0, 4)) { const was = r.status; r.status = await syncRow(r); if (was !== 'paid' && r.status === 'paid') creditedNow += Number(r.amount_kobo); }
-        return res.status(200).json({ items: list, credited_now_kobo: creditedNow, live: B.isLive() });
+        return res.status(200).json({ items: list, credited_now_kobo: creditedNow, live: B.isLive(), v: 'instant-2', release_error: dbg });
       }
 
       const id = String(req.query.checkout_id || '').trim();   // none → the student's latest checkout

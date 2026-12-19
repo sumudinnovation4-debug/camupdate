@@ -224,9 +224,9 @@ async function releaseAllHeldCheckouts(sb, userId) {
   let q = sb.from('bachs_checkouts').select('*').eq('status', 'review');
   if (userId) q = q.eq('user_id', userId);
   const { data: rows } = await q.limit(200);
-  let n = 0;
-  for (const o of rows || []) { try { if ((await releaseHeldCheckout(sb, o)) === 'paid') n++; } catch (e) { console.error('release failed:', o.checkout_id, e.message); } }
-  return n;
+  let n = 0; const errors = [];
+  for (const o of rows || []) { try { if ((await releaseHeldCheckout(sb, o)) === 'paid') n++; } catch (e) { console.error('release failed:', o.checkout_id, e.message); errors.push(String(e.message).slice(0, 300)); } }
+  return { n, errors };
 }
 
 // "I'm back" sync / safety net: ask Bachs about a checkout we think is still open. Returns its status as our row words it.

@@ -22,6 +22,7 @@ module.exports = async (req, res) => {
     if (!(await isSuperAdmin(sb, user))) return res.status(403).json({ error: 'Only the super admin can do this.' });
 
     if (req.method === 'GET') {
+      try { await D.releaseAllHeldCheckouts(sb); } catch (e) { console.error('release held checkouts failed:', e.message); }   // top-ups of known students never wait here
       const [{ data: review }, { data: recent }] = await Promise.all([
         sb.from('bachs_deposits').select(COLS).eq('status', 'review').order('created_at', { ascending: false }).limit(50),
         sb.from('bachs_deposits').select(COLS).eq('status', 'credited').order('created_at', { ascending: false }).limit(10),

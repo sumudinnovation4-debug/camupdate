@@ -28,6 +28,7 @@ module.exports = async (req, res) => {
 
     // ── status (+ optional sync with Bachs) ─────────────────────────────────────────────────────────────────
     if (req.method === 'GET') {
+      try { await D.releaseAllHeldCheckouts(sb, user.id); } catch (e) { console.error('release held failed:', e.message); }
       const wantSync = String(req.query.sync || '') === '1' && B.configured();
       // A checkout is worth asking Bachs about while it is open, and for a week after it "expired" (money can still land late).
       const checkable = (r) => r.status === 'open' || r.status === 'review' || (r.status === 'expired' && Date.now() - new Date(r.created_at).getTime() < 7 * 86400 * 1000);

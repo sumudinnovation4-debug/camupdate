@@ -160,11 +160,10 @@ async function settleCheckoutDeposit(sb, { checkoutId, reference, userId, amount
   if (row.status === 'credited') { await markCheckout(sb, checkoutId, 'paid'); return 'already'; }
   if (row.status === 'review') return 'review';
 
+  // The student is known from OUR OWN checkout (or the signed metadata we set), so the money is credited at once — nothing waits for an
+  // admin. Only a payment we cannot tie to any student goes to review. (forceReview / limits are deliberately not applied here: a
+  // checkout is capped at BACHS_CHECKOUT_MAX_NAIRA, far under Bachs's deposit limits.)
   if (!userId) { await toReview(sb, key, 'no_match'); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
-  if (forceReview) { await toReview(sb, key, forceReview, { userId, by: 'checkout' }); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
-  const hold = await overLimit(sb, { charge_id: key, amount_kobo: amountKobo });
-  if (hold) { await toReview(sb, key, hold, { userId, by: 'checkout' }); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
-
   const out = await creditDeposit(sb, { chargeId: key, userId, by: 'checkout' });
   await markCheckout(sb, checkoutId, 'paid');
   return out;
@@ -214,11 +213,20 @@ async function handleCheckoutPayment(sb, ev, eventId) {
 async function releaseHeldCheckout(sb, order) {
   const key = checkoutKey(order.checkout_id);
   const { data: row } = await sb.from('bachs_deposits').select('*').eq('charge_id', key).maybeSingle();
-  if (!row || row.status !== 'review' || row.review_reason !== 'accepted_other_terms') return 'review';
-  if (Number(row.amount_kobo) < Number(order.amount_kobo) || (row.user_id && row.user_id !== order.user_id)) return 'review';
+  if (!row || row.status !== 'review' || row.review_reason === 'no_match') return 'review';
+  if (row.user_id && row.user_id !== order.user_id) return 'review';
   await creditDeposit(sb, { chargeId: key, userId: order.user_id, by: 'checkout' });
   await markCheckout(sb, order.checkout_id, 'paid');
   return 'paid';
+}
+// Releases EVERY checkout top-up that an earlier version parked in the review queue (optionally only one student's). Returns how many.
+async function releaseAllHeldCheckouts(sb, userId) {
+  let q = sb.from('bachs_checkouts').select('*').eq('status', 'review');
+  if (userId) q = q.eq('user_id', userId);
+  const { data: rows } = await q.limit(200);
+  let n = 0;
+  for (const o of rows || []) { try { if ((await releaseHeldCheckout(sb, o)) === 'paid') n++; } catch (e) { console.error('release failed:', o.checkout_id, e.message); } }
+  return n;
 }
 
 // "I'm back" sync / safety net: ask Bachs about a checkout we think is still open. Returns its status as our row words it.
@@ -304,5 +312,5 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 
 module.exports = {
   payloadOf, checkoutIdOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
-  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, releaseHeldCheckout, payerKey, singleLimitKobo, dailyLimitKobo,
+  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, releaseHeldCheckout, releaseAllHeldCheckouts, payerKey, singleLimitKobo, dailyLimitKobo,
 };

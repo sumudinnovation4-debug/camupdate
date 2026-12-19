@@ -54,6 +54,17 @@
 .wallet-title { font-size: 22px; font-weight: 800; padding: 14px 14px 0; }
 .wallet-balance-card { margin-top: 10px; }
 
+.tx-filters{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.tx-filters::-webkit-scrollbar{display:none}
+.tx-chip{flex:none;border:1px solid var(--border);background:var(--surface);color:var(--text2);font:inherit;font-size:12.5px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer}
+.tx-chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+button.tx-row .tx-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.tx-row{width:100%;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tx-ico.wait{color:#d97706}.tx-ico.fail{color:var(--danger)}
+.tx-amt.wait{color:#d97706}.tx-amt.fail{color:var(--text3);text-decoration:line-through}
+.tx-st{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface3);color:var(--text2)}
+.tx-st.wait{background:rgba(217,119,6,.15);color:#d97706}.tx-st.fail{background:rgba(239,68,68,.14);color:var(--danger)}
+.tx-more{display:block;width:100%;margin:6px 0 0;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:700;border-radius:12px;padding:12px;cursor:pointer}
 .wd-calc { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-top: 4px; }
 .wd-calc div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: var(--text2); }
 .wd-calc b { color: var(--text); }
@@ -118,13 +129,10 @@
   </div>
 
   <div class="wallet-section">
-    <div class="wallet-section-head"><h3>Withdrawals</h3></div>
-    <div id="wdList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
-  </div>
-
-  <div class="wallet-section">
     <div class="wallet-section-head"><h3>Transactions</h3></div>
+    <div class="tx-filters" id="txFilters" role="tablist" aria-label="Filter transactions"></div>
     <div id="txList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
+    <button type="button" class="tx-more" id="txMore" style="display:none">Load more</button>
   </div>
 </div>
 
@@ -223,7 +231,8 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=11"></script>
-<script src="txscreen.js?v=1"></script>
+<script src="receipt-ui.js?v=1"></script>
+<script src="txscreen.js?v=2"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -380,68 +389,112 @@ document.getElementById('walletEyeBtn').addEventListener('click', () => {
   try { localStorage.setItem('cp-hide-balance', _balHidden ? '1' : '0'); } catch (_) {}
   applyBalanceVisibility();
 });
-// Copy a transaction reference
-document.getElementById('txList').addEventListener('click', async (e) => {
-  const rb = e.target.closest('.rc-btn');
-  if (rb) { showTxReceipt(window._txs && window._txs[Number(rb.dataset.tx)]); return; }
-  const btn = e.target.closest('.tx-copy');
-  if (!btn) return;
-  const ref = btn.dataset.ref;
-  try { await navigator.clipboard.writeText(ref); }
-  catch (_) { const ta = document.createElement('textarea'); ta.value = ref; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove(); }
-  const old = btn.innerHTML; btn.classList.add('done'); btn.textContent = 'Copied ✓';
-  setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = old; }, 1400);
-});
+// ----- ONE list for every transaction (funding, withdrawals, transfers, payments, refunds, earnings) -----
+const FILTERS = [['all', 'All'], ['funding', 'Funding'], ['withdrawals', 'Withdrawals'], ['transfers', 'Transfers'], ['payments', 'Payments'], ['refunds', 'Refunds'], ['earnings', 'Earnings']];
+const GROUP_OF = { wallet_topup: 'funding', withdrawal: 'withdrawals', p2p_in: 'transfers', p2p_out: 'transfers', wallet_purchase: 'payments', vtu_purchase: 'payments', refund: 'refunds', escrow_release: 'earnings', commission: 'earnings', ambassador_commission: 'earnings' };
+const PAGE_SIZE = 20;
+let _items = [], _filter = 'all', _shown = PAGE_SIZE, _lastRefresh = 0;
+const SVG_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+const SVG_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+const rowDate = (d) => new Date(d || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const bankOf = (w) => [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ') || 'Bank account';
+const refOf = (t) => t.reference || t.paystack_reference || ('TX-' + String(t.id || '').replace(/-/g, '').slice(0, 10).toUpperCase());
 
-// ----- receipts from history -----
-function showTxReceipt(t) {
-  if (!t) return;
-  const NGN = window.CPTx.NGN, note = cleanNote(t.note), m = String(t.note || '').match(/\[ref:([^\]]+)\]/);
-  window.CPTx.view({
-    state: 'success', title: labelFor(t.type), amountKobo: Math.abs(t.amount_kobo), name: (m && m[1]) || t.id,
-    rows: [['Type', labelFor(t.type)], ['Direction', t.amount_kobo >= 0 ? 'Money in' : 'Money out'], ['Amount', NGN(Math.abs(t.amount_kobo))], ['Details', note], ['Reference', (m && m[1]) || t.reference || t.paystack_reference || String(t.id || '')], ['Date', fmtWhen(t.created_at)], ['Status', 'Successful']],
-  });
-}
-document.getElementById('wdList').addEventListener('click', (e) => {
-  const rb = e.target.closest('.rc-btn'); if (!rb) return;
-  const w = window._wds && window._wds[Number(rb.dataset.wd)]; if (!w) return;
-  const NGN = window.CPTx.NGN;
-  window.CPTx.view({
-    state: w.status === 'success' ? 'success' : w.status === 'pending' ? 'pending' : 'failed', title: 'Withdrawal', amountKobo: w.withdrawal_amount, name: w.reference,
-    note: w.status === 'failed' ? 'This withdrawal could not be completed and the money was returned to your wallet.' : undefined,
-    rows: [['To', [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ')], ['Account name', w.account_name], ['Amount', NGN(w.withdrawal_amount)], ['Fee', NGN(w.withdrawal_fee)], ['Amount received', NGN(w.net_amount)], ['Reference', w.reference], ['Date', fmtWhen(w.created_at)], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed · refunded' }[w.status] || w.status]],
-  });
-});
-
-async function loadWithdrawals() {
-  const box = document.getElementById('wdList'); if (!box) return;
-  const f = (k) => window.CP.fmtNaira(k / 100);
-  try {
-    const { data, error } = await window.sb.from('wallet_withdrawals').select('*').eq('user_id', myUserId).order('created_at', { ascending: false }).limit(30);
-    if (error) throw error;
-    if (!data.length) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">No withdrawals yet.</p>'; return; }
-    const label = { success: 'Sent', pending: 'Processing', failed: 'Failed · refunded' };
-    window._wds = data;
-    box.innerHTML = data.map((w, i) => {
-      const bank = [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ') || 'Bank account';
-      const d = new Date(w.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-      return `<div class="wd-item"><div class="wd-top"><b>${CP.esc(bank)}</b><span class="wd-st ${CP.esc(w.status)}">${CP.esc(label[w.status] || w.status)}</span></div>
-        <div class="wd-grid"><span>Amount</span><b>${f(w.withdrawal_amount)}</b><span>Fee</span><b>${f(w.withdrawal_fee)}</b><span>Net received</span><b>${f(w.net_amount)}</b></div>
-        <div class="wd-date">${CP.esc(d)} <button class="tx-copy rc-btn" data-wd="${i}" style="margin-left:8px">Receipt</button></div></div>`;
-    }).join('');
-    // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
-    if (!window._wdSynced && data.some(w => w.status === 'pending')) {
-      window._wdSynced = true;
-      window.CPPay.syncWithdrawals().then(r => { if (r && r.results && r.results.some(x => x.status !== 'pending')) { loadWithdrawals(); refreshWallet(); } }).catch(() => {});
+// Withdrawals are written twice by the server (a wallet ledger row + a wallet_withdrawals row). Join them on the [ref:…] tag so each
+// withdrawal shows up ONCE, with the bank, fee and live status.
+function buildItems(txs, wds) {
+  const byRef = new Map((wds || []).map((w) => [w.reference, w])), used = new Set(), items = [];
+  for (const t of txs || []) {
+    const m = String(t.note || '').match(/\[ref:([^\]]+)\]/), ref = m && m[1];
+    if (t.type === 'withdrawal' && ref && byRef.has(ref)) {
+      const w = byRef.get(ref); used.add(ref);
+      items.push({ group: 'withdrawals', at: t.created_at, amount: -Math.abs(w.withdrawal_amount), status: w.status, title: 'Withdrawal', context: bankOf(w), tx: t, wd: w });
+    } else {
+      const note = cleanNote(t.note), bank = t.type === 'wallet_topup' && /^bachs_dep_/.test(String(t.reference || '')) ? 'Bank transfer' : '';
+      items.push({ group: GROUP_OF[t.type] || 'other', at: t.created_at, amount: t.amount_kobo, status: 'success', title: labelFor(t.type), context: bank || (note.length > 46 ? note.slice(0, 44) + '…' : note), tx: t });
     }
-  } catch (err) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">Withdrawal history will appear here.</p>'; console.warn('withdrawals load:', err.message); }
+  }
+  for (const w of wds || []) if (!used.has(w.reference)) items.push({ group: 'withdrawals', at: w.created_at, amount: -Math.abs(w.withdrawal_amount), status: w.status, title: 'Withdrawal', context: bankOf(w), wd: w });
+  return items.sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+
+function receiptFor(it) {
+  const N = window.CPTx.NGN, when = fmtWhen(it.at);
+  if (it.wd) {
+    const w = it.wd, failed = w.status === 'failed';
+    return { state: w.status === 'success' ? 'success' : w.status === 'pending' ? 'pending' : 'failed', title: 'Withdrawal', amountKobo: w.withdrawal_amount, name: w.reference,
+      note: failed ? 'This withdrawal could not be completed and the money was returned to your wallet.' : undefined,
+      rows: [['To', bankOf(w)], ['Account name', w.account_name], ['Amount', N(w.withdrawal_amount)], ['Fee', N(w.withdrawal_fee)], ['Amount received', N(w.net_amount)], ['Reference', w.reference], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed · refunded' }[w.status] || w.status]] };
+  }
+  const t = it.tx, amt = Math.abs(t.amount_kobo), ref = refOf(t), note = cleanNote(t.note);
+  if (t.type === 'wallet_topup') {
+    return { state: 'success', title: 'Wallet funding', amountKobo: amt, name: ref,
+      rows: [['To', 'Camplugie wallet'], ['Method', /^bachs_dep_/.test(String(t.reference || '')) ? 'Bank transfer' : 'Card or bank transfer'], ['Amount', N(amt)], ['Fee', N(0)], ['Amount received', N(amt)], ['Reference', ref], ['Date', when], ['Status', 'Successful']] };
+  }
+  if (t.type === 'p2p_out' || t.type === 'p2p_in') {
+    return { state: 'success', title: 'Transfer', amountKobo: amt, name: ref,
+      rows: [['Type', t.type === 'p2p_out' ? 'Sent to a Camplugie user' : 'Received from a Camplugie user'], ['Amount', N(amt)], ['Note', note], ['Reference', ref], ['Date', when], ['Status', 'Successful']] };
+  }
+  return { state: 'success', title: labelFor(t.type), amountKobo: amt, name: ref,
+    rows: [['Type', labelFor(t.type)], ['Direction', t.amount_kobo >= 0 ? 'Money in' : 'Money out'], ['Amount', N(amt)], ['Details', note], ['Reference', ref], ['Date', when], ['Status', 'Successful']] };
+}
+
+function drawFilters() {
+  const have = new Set(_items.map((i) => i.group)), box = document.getElementById('txFilters');
+  const chips = FILTERS.filter(([k]) => k === 'all' || have.has(k));
+  if (!chips.some(([k]) => k === _filter)) _filter = 'all';
+  box.style.display = _items.length ? '' : 'none';
+  box.innerHTML = chips.map(([k, label]) => `<button type="button" class="tx-chip${k === _filter ? ' on' : ''}" data-f="${k}" role="tab" aria-selected="${k === _filter}">${label}</button>`).join('');
+}
+function drawList() {
+  const list = document.getElementById('txList'), more = document.getElementById('txMore');
+  const rows = _items.filter((i) => _filter === 'all' || i.group === _filter);
+  if (!rows.length) { list.innerHTML = `<p style="color:var(--text3);font-size:13px;">${_items.length ? 'Nothing here for this filter.' : 'No transactions yet.'}</p>`; more.style.display = 'none'; return; }
+  const f = (k) => window.CPPay.fmtNaira(k);
+  list.innerHTML = rows.slice(0, _shown).map((it) => {
+    const pos = it.amount >= 0, tone = it.status === 'failed' ? 'fail' : it.status === 'pending' ? 'wait' : pos ? 'pos' : 'neg';
+    const sub = [rowDate(it.at), it.context].filter(Boolean).join(' · ');
+    const badge = it.status === 'pending' ? '<span class="tx-st wait">Processing</span>' : it.status === 'failed' ? '<span class="tx-st fail">Failed · refunded</span>' : '';
+    return `<button type="button" class="tx-row" data-i="${_items.indexOf(it)}"><div class="tx-ico ${tone}">${pos ? SVG_IN : SVG_OUT}</div>
+      <div class="tx-main"><b>${CP.esc(it.title)}</b><span class="tx-note">${CP.esc(sub)}</span></div>
+      <div class="tx-side"><span class="tx-amt ${tone}">${pos ? '+' : '−'}${f(Math.abs(it.amount))}</span>${badge}</div></button>`;
+  }).join('');
+  more.style.display = rows.length > _shown ? '' : 'none';
+}
+document.getElementById('txFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; _filter = b.dataset.f; _shown = PAGE_SIZE; drawFilters(); drawList(); });
+document.getElementById('txMore').addEventListener('click', () => { _shown += PAGE_SIZE; drawList(); });
+document.getElementById('txList').addEventListener('click', (e) => {
+  const row = e.target.closest('.tx-row'); if (!row) return;
+  const it = _items[Number(row.dataset.i)]; if (it) window.CPTx.view(receiptFor(it));
+});
+
+async function loadActivity() {
+  const list = document.getElementById('txList');
+  const [a, b] = await Promise.allSettled([
+    window.CPPay.getTransactions(myUserId, 100),
+    window.sb.from('wallet_withdrawals').select('*').eq('user_id', myUserId).order('created_at', { ascending: false }).limit(100),
+  ]);
+  const txs = a.status === 'fulfilled' ? a.value : null;
+  const wds = b.status === 'fulfilled' && !b.value.error ? (b.value.data || []) : [];
+  if (!txs && !wds.length) {
+    const msg = a.status === 'rejected' ? a.reason && a.reason.message : '';
+    console.error('Wallet activity load error:', a.reason);
+    if (!_items.length) list.innerHTML = `<p style="color:var(--danger);font-size:13px;">Couldn't load your transactions${msg ? ': ' + CP.esc(msg) : ''}</p>`;
+    return;
+  }
+  _items = buildItems(txs || [], wds);
+  drawFilters(); drawList();
+  // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
+  if (!window._wdSynced && wds.some((w) => w.status === 'pending')) {
+    window._wdSynced = true;
+    window.CPPay.syncWithdrawals().then((r) => { if (r && r.results && r.results.some((x) => x.status !== 'pending')) refreshWallet(); }).catch(() => {});
+  }
 }
 
 async function refreshWallet() {
-  loadWithdrawals();
+  _lastRefresh = Date.now();
+  loadActivity();
   const balanceEl = document.getElementById('walletBalance');
-  const list = document.getElementById('txList');
-
   try {
     const balance = await window.CPPay.getWalletBalance(myUserId);
     window._walletBalanceText = window.CPPay.fmtNaira(balance); applyBalanceVisibility();
@@ -450,34 +503,13 @@ async function refreshWallet() {
     balanceEl.textContent = '⚠️ Error';
     balanceEl.title = err.message || 'Could not load balance';
   }
-
-  try {
-    const txs = await window.CPPay.getTransactions(myUserId);
-    if (!txs.length) { list.innerHTML = `<p style="color:var(--text3);font-size:13px;">No activity yet.</p>`; return; }
-    const ARROW_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
-    const ARROW_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
-    const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-    window._txs = txs;
-    list.innerHTML = txs.map((t, i) => {
-      const pos = t.amount_kobo >= 0;
-      const ref = t.reference || t.paystack_reference || t.id || '';
-      const when = new Date(t.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
-      return `
-      <div class="tx-row">
-        <div class="tx-ico ${pos ? 'pos' : 'neg'}">${pos ? ARROW_IN : ARROW_OUT}</div>
-        <div class="tx-main"><b>${labelFor(t.type)}</b><span class="tx-note">${when}${cleanNote(t.note) ? ' · ' + CP.esc(cleanNote(t.note)) : ''}</span></div>
-        <div class="tx-side">
-          <span class="tx-amt ${pos ? 'pos' : 'neg'}">${pos ? '+' : ''}${window.CPPay.fmtNaira(t.amount_kobo)}</span>
-          ${ref ? `<button class="tx-copy" data-ref="${CP.esc(String(ref))}">${COPY} Copy reference</button>` : ''}
-          <button class="tx-copy rc-btn" data-tx="${i}">Receipt</button>
-        </div>
-      </div>`;
-    }).join('');
-  } catch (err) {
-    console.error('Wallet activity load error:', err);
-    list.innerHTML = `<p style="color:var(--danger);font-size:13px;">Couldn't load wallet activity: ${CP.esc(err.message)}</p>`;
-  }
 }
+// Coming back to the app / tab (e.g. after paying in a bank app) → always show the latest balance and list.
+function refreshIfStale() { if (!myUserId || document.hidden || Date.now() - _lastRefresh < 4000) return; refreshWallet(); }
+document.addEventListener('visibilitychange', refreshIfStale);
+window.addEventListener('focus', refreshIfStale);
+window.addEventListener('pageshow', (e) => { if (e.persisted) refreshIfStale(); });
+
 // Withdrawal rows carry an internal "[ref:wd_…]" tag the server uses for matching — hide it.
 function cleanNote(n) { return String(n || '').replace(/\s*\[ref:[^\]]*\]/g, '').trim(); }
 function labelFor(type) {

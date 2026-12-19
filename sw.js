@@ -12,11 +12,11 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v28';
+const VERSION = 'camplugie-v29';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
-  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt.js?v=3', '/orders.html', '/cart.html',
+  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt.js?v=3', '/receipt-ui.js?v=1', '/txscreen.js?v=2', '/orders.html', '/cart.html',
   '/listing.html', '/swift.html', '/settings.html', '/offline.html',
   '/style.css', '/theme.css', '/theme.js', '/snap.js', '/cookies.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
   '/manifest.webmanifest', '/pwa.js', '/download.html', '/privacy-policy.html', '/cookie-policy.html',
@@ -25,7 +25,7 @@ const SHELL = [
 ];
 
 /* ---------- offline saved data ---------- */
-const DATA_CACHE = 'cp-data-v4';
+const DATA_CACHE = 'cp-data-v5';   // v5: drops every saved wallet answer made by older versions (they could show an old balance)
 const IMG_CACHE = 'cp-img-v4';
 const MAX_DATA = 500;               // saved responses kept (oldest dropped first)
 const MAX_IMG = 300;
@@ -45,7 +45,9 @@ async function libFetch(event) {
   return refresh;
 }
 
-const NEVER_SAVE_TABLES = ['payout_recipients'];   // bank details are never kept on the device
+// Bank details and MONEY are never kept on the device: a saved copy of the wallet balance / transaction list could be shown
+// on a slow network (> SLOW_MS) AFTER the wallet was credited, so a funded wallet looked like it had not been funded.
+const NEVER_SAVE_TABLES = ['payout_recipients', 'wallets', 'wallet_transactions', 'wallet_withdrawals', 'vtu_orders', 'bills_transactions'];
 const IMG_HOSTS = [/\.cloudinary\.com$/, /\.supabase\.co$/, /^lh\d+\.googleusercontent\.com$/];
 let putCount = 0;
 

@@ -12,6 +12,13 @@
 const crypto = require('crypto');
 const B = require('./_bachs');
 
+// Bachs events carry the payment under `data`, but some event versions wrap it once more as `data.object` (the payout events
+// already do). Reading only `data` made a wrapped collection.succeeded look like "not a deposit" and it was silently ignored —
+// the wallet was never credited. Accept both shapes.
+const payloadOf = (ev) => { const d = (ev && ev.data) || {}; return d && typeof d.object === 'object' && d.object ? d.object : d; };
+// Words Bachs may use for "the money arrived in full". (collection.succeeded itself already says so; a missing status counts too.)
+const PAID_WORDS = ['SUCCEEDED', 'SUCCESS', 'COMPLETED', 'PAID'];
+
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no I, L, O, 0, 1 — easy to read out and type
 
 // "250000.00" → 25000000 (kobo). Integer maths on the decimal string; null if it is not a plain amount.
@@ -162,7 +169,7 @@ async function markCheckout(sb, checkoutId, status) {
 
 // A verified collection.succeeded that carries a checkout_id. Not ours (some other checkout) → 'ignored'.
 async function handleCheckoutPayment(sb, ev, eventId) {
-  const p = ev.data || {};
+  const p = payloadOf(ev);
   const meta = (p.metadata && typeof p.metadata === 'object' ? p.metadata : null) || (p.checkout && p.checkout.metadata) || {};
   const checkoutId = String(p.checkout_id);
   const reference = String(p.reference || (p.checkout && p.checkout.reference) || meta.reference || '');
@@ -172,7 +179,8 @@ async function handleCheckoutPayment(sb, ev, eventId) {
   const ours = !!order || reference.startsWith('fund_') || meta.purpose === 'wallet_topup';
   if (!ours) { console.log('collection.succeeded for a checkout that is not a wallet top-up — ignored:', checkoutId, reference); return 'ignored'; }
   // Bachs's data.status: SUCCEEDED (full amount) | OVERPAID (more arrived: credit what arrived) | ACCEPTED (taken on other terms: a person decides).
-  const st = String(p.status || '').toUpperCase();
+  let st = String(p.status || 'SUCCEEDED').toUpperCase();
+  if (PAID_WORDS.includes(st)) st = 'SUCCEEDED';
   if (!['SUCCEEDED', 'OVERPAID', 'ACCEPTED'].includes(st)) { console.error('checkout deposit with status', st, 'ignored:', checkoutId); return 'ignored'; }
   if (String(p.currency || '').toUpperCase() !== 'NGN') { console.error('checkout deposit in an unsupported currency ignored:', p.charge_id, p.currency); return 'ignored'; }
   const amount = koboFromDecimal(st === 'OVERPAID' ? (p.received_amount || p.amount) : p.amount);
@@ -195,13 +203,14 @@ async function handleCheckoutPayment(sb, ev, eventId) {
 // the exact shape: a `completed` checkout is a collected payment; the amount comes from the charge when it is there, otherwise
 // from what we asked for (a fixed-price checkout only completes when that amount arrived).
 async function reconcileCheckout(sb, order) {
-  const c = (await B.getCheckout(order.checkout_id)) || {};
+  const raw = (await B.getCheckout(order.checkout_id)) || {};
+  const c = !raw.status && raw.data && typeof raw.data === 'object' ? raw.data : raw;   // tolerate a { data: {…} } wrapper
   const st = String(c.status || '').toLowerCase();
   const ch = c.charge || c.payment || null;
   const chSt = String((ch && ch.status) || '').toLowerCase();
-  const paid = st === 'completed' || st === 'paid' || chSt === 'succeeded' || chSt === 'overpaid';
+  const paid = ['completed', 'complete', 'paid', 'succeeded', 'success'].includes(st) || ['succeeded', 'success', 'completed', 'paid', 'overpaid'].includes(chSt);
   if (!paid) {
-    if (st === 'expired' || st === 'cancelled') { await sb.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', order.checkout_id).eq('status', 'open'); return 'expired'; }
+    if (st === 'expired' || st === 'cancelled' || st === 'canceled') { await sb.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', order.checkout_id).eq('status', 'open'); return 'expired'; }
     return 'open';
   }
   if (chSt === 'accepted') return 'open';   // other terms: wait for the webhook / a person
@@ -222,13 +231,13 @@ async function reconcileCheckout(sb, order) {
 // `ev` is a verified collection.succeeded event. Returns a short status string; throws on anything that should make
 // Bachs retry (database trouble, Bachs unreachable). Safe to call again with the same event.
 async function handleCollectionSucceeded(sb, ev, eventId) {
-  const p = ev.data || {};
+  const p = payloadOf(ev);
   if (p.checkout_id) return handleCheckoutPayment(sb, ev, eventId);   // wallet funding checkout: one-time account number per payment
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
   const vaEv = bt && bt.virtual_account;
   // Anything that is not a permanent virtual-account deposit is not ours to credit here.
-  if (!bt || !vaEv || vaEv.type !== 'permanent') return 'ignored';
-  if (String(p.status || '').toUpperCase() !== 'SUCCEEDED') return 'ignored';
+  if (!bt || !vaEv || vaEv.type !== 'permanent') { console.warn('collection.succeeded ignored (not a checkout and not our permanent account). payload keys:', Object.keys(p).join(',')); return 'ignored'; }
+  if (!PAID_WORDS.includes(String(p.status || 'SUCCEEDED').toUpperCase())) return 'ignored';
   if (String(p.currency || '').toUpperCase() !== 'NGN') { console.error('deposit in an unsupported currency ignored:', p.charge_id, p.currency); return 'ignored'; }
 
   const chargeId = String(p.charge_id || (eventId ? `evt_${eventId}` : ''));
@@ -270,6 +279,6 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 }
 
 module.exports = {
-  koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
+  payloadOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
   creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, payerKey, singleLimitKobo, dailyLimitKobo,
 };

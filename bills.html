@@ -210,7 +210,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=10"></script>
-<script src="receipt.js?v=3"></script>
+<script src="receipt-ui.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -375,28 +375,25 @@ const RES = {
   bad: (o) => `<div class="tu-res bad">${ring('bad', 3)}<h2>Couldn’t complete it</h2><p>We weren’t able to complete this payment for ${esc(o.iuc_or_meter)}. ${o.refunded ? (o.is_guest ? 'Your payment of <b>' + N(o.total_amount) + '</b> is being refunded to your card / bank — it can take a few business days to show.' : '<b>' + N(o.total_amount) + '</b> is back in your wallet.') : 'Your refund is being processed.'}</p></div>`,
   wait: (o) => `<div class="tu-res wait">${ring('wait', 2.6)}<h2>Still processing</h2><p>Your payment for ${esc(o.iuc_or_meter)} is taking longer than usual. Keep your Transaction ID below — ${o.is_guest ? 'if it can’t be completed you’ll be refunded.' : 'we’ll notify you, and if it fails you’re refunded automatically.'}</p></div>`,
 };
-function receiptHTML(o) {
-  const pw = o.service_type === 'electricity';
-  const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const tok = o.token ? `<div class="b-tokenbox b-token"><small>Your token</small><b id="tokText">${esc(o.token)}</b><button type="button" id="copyTok">Copy token</button></div>` : '';
-  const txn = o.txn_ref ? `<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">${esc(o.txn_ref)}</b></div><button type="button" id="copyTxn">Copy</button></div>` : '';
-  const prod = pw ? `${esc((o.plan_label || 'Electricity').replace(/ Electricity Distribution/i, ''))} ${esc(cap(o.meter_type))}` : `${esc(o.provider_name)} ${esc(planText({ description: o.plan_label }).name)}`;
-  return `${tok}${txn}<div class="tu-card" style="margin:0 2px">${rowH('Product', prod)}${rowH(pw ? 'Meter number' : 'Smartcard / IUC', esc(o.iuc_or_meter))}${rowH('Customer', esc(o.customer_name))}${rowH('Phone', esc(o.phone))}${rowH('Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer')}${rowH('Date', esc(when))}${rowH(pw ? 'Electricity' : 'Package', N(o.base_amount))}${rowH('Service fee', N(o.fee))}${rowH('Total', N(o.total_amount), 'total')}</div>
-  ${o.status === 'SUCCESS' && pw && o.meter_type === 'postpaid' ? '<p class="b-note">Postpaid payments are credited to your account by the distribution company — there is no token.</p>' : ''}
-  <div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${o.is_guest ? '<button class="tu-btn soft" id="signupBtn">Create account to track your bills</button>' : ''}<button class="tu-btn ghost" id="againBtn">Pay another bill</button></div>`;
-}
 function showResult(o) {
   S.step = 'res'; $('cta').classList.add('hide');
   const k = o.status === 'SUCCESS' ? 'ok' : (o.status === 'FAILED' || o.status === 'REFUNDED') ? 'bad' : 'wait';
+  const state = k === 'ok' ? 'success' : k === 'bad' ? 'failed' : 'pending';
+  const pw = o.service_type === 'electricity';
   $('barTitle').textContent = 'Receipt';
-  $('app').innerHTML = RES[k](o) + receiptHTML(o);
-  window.CPReceipt && CPReceipt.add($('app'));
+  const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const prod = pw ? `${(o.plan_label || 'Electricity').replace(/ Electricity Distribution/i, '')} ${cap(o.meter_type)}` : `${o.provider_name} ${planText({ description: o.plan_label }).name}`;
+  const note = k === 'ok' ? (pw && o.meter_type === 'postpaid' ? 'Postpaid payments are credited to your account by the distribution company — there is no token.' : `Your ${pw ? 'electricity payment' : o.provider_name + ' subscription'} for ${o.iuc_or_meter} went through.`)
+    : k === 'bad' ? `We weren’t able to complete this payment for ${o.iuc_or_meter}. ${o.refunded ? (o.is_guest ? `Your payment of ${N(o.total_amount)} is being refunded to your card / bank — it can take a few business days to show.` : `${N(o.total_amount)} is back in your wallet.`) : 'Your refund is being processed.'}`
+    : `Your payment for ${o.iuc_or_meter} is taking longer than usual. Keep your Transaction ID — ${o.is_guest ? 'if it can’t be completed you’ll be refunded.' : 'we’ll notify you, and if it fails you’re refunded automatically.'}`;
+  const rows = [['Product', prod], [pw ? 'Meter number' : 'Smartcard / IUC', o.iuc_or_meter], ['Customer', o.customer_name], ['Phone', o.phone], ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer'],
+    [pw ? 'Electricity' : 'Package', N(o.base_amount)], ['Service fee', N(o.fee)], ['Transaction ID', o.txn_ref], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed' }[state]]];
+  $('app').innerHTML = `<div id="rcptBox"></div><div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${o.is_guest ? '<button class="tu-btn soft" id="signupBtn">Create account to track your bills</button>' : ''}<button class="tu-btn ghost" id="againBtn">Pay another bill</button></div>`;
+  CPReceiptUI.mount($('rcptBox'), { state, title: pw ? 'Electricity' : 'Cable TV', amountKobo: Math.round(Number(o.total_amount) * 100), rows, note, token: o.token ? { label: 'Your token', value: o.token } : null, name: o.txn_ref });
   window.scrollTo(0, 0);
   $('doneBtn').onclick = () => { location.href = isGuest() ? 'index.html' : 'home.html'; };
   $('againBtn').onclick = () => { S.step = 'form'; Object.assign(S, { acct: '', amt: '', phone: '', plan: null, order: null, guestToken: null, busy: false }); resetVerify(); loadHistory(); draw(); };
   const su = $('signupBtn'); if (su) su.onclick = () => { location.href = 'auth.html?view=signup'; };
-  const copy = (id, el, txt, back) => { const b = $(id); if (!b) return; b.onclick = () => { try { navigator.clipboard.writeText(txt); } catch (_) {} b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = back; }, 1800); }; };
-  copy('copyTxn', null, o.txn_ref, 'Copy'); copy('copyTok', null, o.token, 'Copy token');
 }
 
 /* ------------------------------------------------------------ guest orders kept on this phone (so a token is never lost) */

@@ -24,7 +24,8 @@ module.exports = async (req, res, raw) => {
     const eventId = String(ev.id || ev.event_id || '');
     const isDeposit = type === 'collection.succeeded';
     if (type === 'checkout.completed') {   // belt and braces: a completed funding checkout → ask Bachs and credit it (same single-credit path)
-      const cid = String((ev.data && (ev.data.checkout_id || ev.data.id)) || '');
+      const dd = D.payloadOf(ev);
+      const cid = String(dd.checkout_id || dd.id || '');
       if (cid) {
         const sbx = supabaseAdmin();
         const { data: order } = await sbx.from('bachs_checkouts').select('*').eq('checkout_id', cid).maybeSingle();
@@ -33,7 +34,8 @@ module.exports = async (req, res, raw) => {
       return res.status(200).json({ ok: true });
     }
     if (type === 'checkout.expired') {   // a wallet-funding checkout ran out unpaid → close our row (a late payment still credits via collection.succeeded)
-      const cid = String((ev.data && (ev.data.checkout_id || ev.data.id)) || '');
+      const dd = D.payloadOf(ev);
+      const cid = String(dd.checkout_id || dd.id || '');
       if (cid) { try { await supabaseAdmin().from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); } catch (_) {} }
       return res.status(200).json({ ok: true });
     }

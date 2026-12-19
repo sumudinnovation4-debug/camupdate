@@ -283,7 +283,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=10"></script>
-<script src="receipt.js?v=3"></script>
+<script src="receipt-ui.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -460,22 +460,22 @@ const RES = {
   wait: (o) => `<div class="tu-res wait">${svgRing('wait', 2.6)}<h2>Still processing</h2><p>${esc(o.title)} for ${esc(o.phone)} is taking longer than usual. ${o.guest ? 'Keep your Transaction ID below. If it can’t be delivered you’ll be refunded.' : 'We’ll notify you — if it fails you’re refunded automatically.'}</p></div>`,
   busy: ()  => `<div class="tu-res wait"><div class="ring" style="background:none;box-shadow:none"><div class="tu-spin"></div></div><h2>Sending…</h2><p>Please keep this screen open for a moment.</p></div>`,
 };
-function receipt(o) {
-  const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const txn = o.txn_ref ? `<div class="tu-txn"><div><small>Transaction ID</small><b id="txnText">${esc(o.txn_ref)}</b></div><button type="button" id="copyTxn">Copy</button></div>` : '';
-  const paidWith = o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer';
-  const guestRows = o.guest && o.buyer ? `<div class="tu-row"><span>Receipt for</span><b>${esc(o.buyer)}</b></div>` : '';
-  const acct = o.guest ? `<button class="tu-btn soft" id="signupBtn">Create account to track your orders</button>` : '';
-  return `${txn}<div class="tu-card" style="margin:0 2px"><div class="tu-row"><span>Product</span><b>${esc(o.title)}</b></div>${o.sub ? `<div class="tu-row"><span>Plan</span><b>${esc(o.sub)}</b></div>` : ''}<div class="tu-row"><span>Network</span><b>${esc(NETS[o.network].label)}</b></div><div class="tu-row"><span>Recipient</span><b>${esc(o.phone)}</b></div>${guestRows}<div class="tu-row"><span>Paid with</span><b>${paidWith}</b></div><div class="tu-row"><span>Date</span><b>${esc(when)}</b></div><div class="tu-row total"><span>Amount</span><b>${koboToNaira(o.amount_kobo)}</b></div></div>
-  <div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${acct}<button class="tu-btn ghost" id="againBtn">Buy again</button></div>`;
-}
 function showResult(kind, o) {
-  $('barTitle').textContent = kind === 'busy' ? 'Processing' : (kind === 'ok' ? 'Order Successful' : 'Receipt');
-  $('resBox').innerHTML = RES[kind](o) + (kind === 'busy' ? '' : receipt(o));
-  if (kind !== 'busy') window.CPReceipt && CPReceipt.add($('resBox'));
+  if (kind === 'busy') { $('barTitle').textContent = 'Processing'; $('resBox').innerHTML = RES.busy(); show('res'); return; }
+  $('barTitle').textContent = kind === 'ok' ? 'Order Successful' : 'Receipt';
+  const state = kind === 'ok' ? 'success' : kind === 'bad' ? 'failed' : 'pending';
+  const when = new Date(o.created_at || Date.now()).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const money = koboToNaira(o.amount_kobo);
+  const note = kind === 'ok' ? `${o.title} has been sent to ${o.phone}.`
+    : kind === 'bad' ? `${o.small ? o.smallMsg : ''}We weren’t able to send ${o.title} to ${o.phone}. ${o.guest ? `Your payment of ${money} is being refunded to your card / bank — it can take a few business days to show.` : `${money} is back in your wallet.`}`
+    : `${o.title} for ${o.phone} is taking longer than usual. ${o.guest ? 'Keep your Transaction ID. If it can’t be delivered you’ll be refunded.' : 'We’ll notify you — if it fails you’re refunded automatically.'}`;
+  const rows = [['Product', o.title], ['Plan', o.sub], ['Network', NETS[o.network].label], ['Recipient', o.phone], ['Receipt for', o.guest && o.buyer ? o.buyer : ''],
+    ['Paid with', o.payment_method === 'wallet' ? 'Wallet' : 'Card / bank transfer'], ['Transaction ID', o.txn_ref], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed' }[state]]];
+  const acct = o.guest ? `<button class="tu-btn soft" id="signupBtn">Create account to track your orders</button>` : '';
+  $('resBox').innerHTML = `<div id="rcptBox"></div><div style="padding:18px 2px 0"><button class="tu-btn" id="doneBtn">Done</button>${acct}<button class="tu-btn ghost" id="againBtn">Buy again</button></div>`;
+  CPReceiptUI.mount($('rcptBox'), { state, title: o.sub ? 'Data' : 'Airtime', amountKobo: o.amount_kobo, rows, note, name: o.txn_ref });
   show('res');
   const d = $('doneBtn'); if (d) { d.onclick = () => location.href = isGuest() ? 'index.html' : 'home.html'; $('againBtn').onclick = resetAll; }
-  const c = $('copyTxn'); if (c) c.onclick = () => { try { navigator.clipboard.writeText(o.txn_ref); } catch (_) {} c.textContent = 'Copied ✓'; setTimeout(() => c.textContent = 'Copy', 1800); };
   const su = $('signupBtn'); if (su) su.onclick = () => location.href = 'auth.html?view=signup';   // optional — never blocks the order
 }
 function resetAll() { Object.assign(S, { phone: '', net: null, amount: 0, plan: null, order: null, busy: false, guestToken: null }); $('phone').value = ''; $('amount').value = ''; drawPhoneState(); drawNets(); drawChips(); drawPlans(); show('form'); if (S.user) loadBalance(); }

@@ -425,7 +425,7 @@ window.CPPay = (function () {
   async function fundCheckoutStatus(checkoutId, sync) {
     let token = null;
     try { const { data } = await window.sb.auth.getSession(); token = data && data.session && data.session.access_token; } catch (_) {}
-    const r = await fetch(`${API}/api/wallet/fund-checkout?checkout_id=${encodeURIComponent(checkoutId)}${sync ? '&sync=1' : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const r = await fetch(`${API}/api/wallet/fund-checkout?${checkoutId ? 'checkout_id=' + encodeURIComponent(checkoutId) + '&' : ''}${sync ? 'sync=1' : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Could not check that payment');
     return j;

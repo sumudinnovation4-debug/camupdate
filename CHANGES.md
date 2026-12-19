@@ -1,3 +1,6 @@
+# Wallet funding fix: balance now credits after the checkout redirect
+- Bachs sends data.status as SUCCEEDED, OVERPAID or ACCEPTED; only SUCCEEDED was handled. Now: SUCCEEDED credits, OVERPAID credits what arrived, ACCEPTED goes to the review queue. The "I am back" sync no longer depends on the exact shape of Bachs's checkout object. The wallet page also checks any recent unpaid top-up every time it opens (even if the redirect landed in a different browser), and a checkout.completed webhook triggers the same safe credit. In Bachs, also subscribe the webhook to checkout.completed.
+
 # Wallet funding: Bachs checkout, one-time account number per payment (no narration code)
 - Fund screen now asks for an amount and opens a Bachs hosted checkout restricted to bank transfer. Bachs shows a one-time account number tied to that exact payment (30 min), so students never type a code — works with Moniepoint/OPay-style apps that ignore the narration. No BVN or extra verification.
 - Wallet is credited by `collection.succeeded` (matched on `checkout_id` / our `fund_…` reference) through the same atomic `bachs_credit_deposit`; the wallet page also syncs with Bachs when the student returns, so a missed webhook can't leave a paid student waiting. Camplugie absorbs Bachs's fee (student gets the full amount).

@@ -342,9 +342,19 @@ document.getElementById('fundBankBtn').addEventListener('click', async (e) => {
 // Back from Bachs's page (it adds ?checkout_id=…): follow that payment, then tidy the address bar.
 (function () {
   const id = new URLSearchParams(location.search).get('checkout_id');
-  if (!id) return;
-  history.replaceState(null, '', location.pathname);
-  watchFunding(id);
+  if (id) { history.replaceState(null, '', location.pathname); watchFunding(id); return; }
+  // Opened the wallet some other way (the app, a new tab, a different browser)? If a recent bank-transfer top-up is still
+  // waiting, check it now — the student shouldn't have to come back through Bachs's redirect for the money to show.
+  setTimeout(async () => {
+    try {
+      const { data: { session } } = await window.sb.auth.getSession();
+      if (!session) return;
+      const r = await window.CPPay.fundCheckoutStatus('', true);
+      const fresh = Date.now() - new Date(r.created_at).getTime() < 3 * 3600 * 1000;
+      if (r.credited_now) { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.amount_kobo)} added.`); refreshWallet(); }
+      else if (r.status === 'open' && fresh) watchFunding(r.checkout_id);
+    } catch (_) {}
+  }, 1200);
 })();
 document.getElementById('openSendBtn').addEventListener('click', () => openModal('sendModal'));
 document.getElementById('openWithdrawBtn').addEventListener('click', () => { wdReset(); openModal('withdrawModal'); });

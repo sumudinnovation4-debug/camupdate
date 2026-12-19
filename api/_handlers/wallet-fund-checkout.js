@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
 
     // ── status (+ optional sync with Bachs) ─────────────────────────────────────────────────────────────────
     if (req.method === 'GET') {
-      const id = String(req.query.checkout_id || '').trim();
+      const id = String(req.query.checkout_id || '').trim();   // none → the student's latest checkout
       let q = sb.from('bachs_checkouts').select('*').eq('user_id', user.id);
       q = id ? q.eq('checkout_id', id) : q.order('created_at', { ascending: false }).limit(1);
       const { data: rows } = await q;
@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
       if (status === 'open' && String(req.query.sync || '') === '1' && B.configured()) {
         try { status = await D.reconcileCheckout(sb, row); } catch (e) { console.error('fund-checkout sync failed:', e.message); }
       }
-      return res.status(200).json({ checkout_id: row.checkout_id, status, amount_kobo: row.amount_kobo });
+      return res.status(200).json({ checkout_id: row.checkout_id, status, amount_kobo: row.amount_kobo, created_at: row.created_at, credited_now: row.status === 'open' && status === 'paid' });
     }
 
     // ── create ────────────────────────────────────────────────────────────────────────────────────────────────

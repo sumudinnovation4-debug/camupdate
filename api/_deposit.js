@@ -130,7 +130,7 @@ const toReview = async (sb, chargeId, reason, suggested) => {
 const checkoutKey = (checkoutId) => `checkout_${checkoutId}`;
 
 // Records the deposit, then credits it. userId null → review queue (never guessed). Returns 'credited' | 'already' | 'review'.
-async function settleCheckoutDeposit(sb, { checkoutId, reference, userId, amountKobo, settlementKobo, feeKobo, providerChargeId, eventId, bt }) {
+async function settleCheckoutDeposit(sb, { checkoutId, reference, userId, amountKobo, settlementKobo, feeKobo, providerChargeId, eventId, bt, forceReview }) {
   const key = checkoutKey(checkoutId);
   const dep = {
     charge_id: key, event_id: eventId || null, checkout_id: checkoutId, reference: reference || null, provider_charge_id: providerChargeId || null,
@@ -147,6 +147,7 @@ async function settleCheckoutDeposit(sb, { checkoutId, reference, userId, amount
   if (row.status === 'review') return 'review';
 
   if (!userId) { await toReview(sb, key, 'no_match'); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
+  if (forceReview) { await toReview(sb, key, forceReview, { userId, by: 'checkout' }); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
   const hold = await overLimit(sb, { charge_id: key, amount_kobo: amountKobo });
   if (hold) { await toReview(sb, key, hold, { userId, by: 'checkout' }); await markCheckout(sb, checkoutId, 'review'); return 'review'; }
 
@@ -169,10 +170,12 @@ async function handleCheckoutPayment(sb, ev, eventId) {
   let { data: order } = await sb.from('bachs_checkouts').select('*').eq('checkout_id', checkoutId).maybeSingle();
   if (!order && reference) ({ data: order } = await sb.from('bachs_checkouts').select('*').eq('reference', reference).maybeSingle());
   const ours = !!order || reference.startsWith('fund_') || meta.purpose === 'wallet_topup';
-  if (!ours) return 'ignored';
-  if (String(p.status || '').toUpperCase() !== 'SUCCEEDED') return 'ignored';
+  if (!ours) { console.log('collection.succeeded for a checkout that is not a wallet top-up — ignored:', checkoutId, reference); return 'ignored'; }
+  // Bachs's data.status: SUCCEEDED (full amount) | OVERPAID (more arrived: credit what arrived) | ACCEPTED (taken on other terms: a person decides).
+  const st = String(p.status || '').toUpperCase();
+  if (!['SUCCEEDED', 'OVERPAID', 'ACCEPTED'].includes(st)) { console.error('checkout deposit with status', st, 'ignored:', checkoutId); return 'ignored'; }
   if (String(p.currency || '').toUpperCase() !== 'NGN') { console.error('checkout deposit in an unsupported currency ignored:', p.charge_id, p.currency); return 'ignored'; }
-  const amount = koboFromDecimal(p.amount);
+  const amount = koboFromDecimal(st === 'OVERPAID' ? (p.received_amount || p.amount) : p.amount);
   if (!amount) throw new Error(`CRITICAL: unusable checkout deposit (checkout_id=${checkoutId}, amount=${p.amount})`);
 
   // Who paid: our own row first; else the user_id WE put in the metadata (the webhook is signature-verified) if that user exists.
@@ -183,27 +186,36 @@ async function handleCheckoutPayment(sb, ev, eventId) {
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
   return settleCheckoutDeposit(sb, {
     checkoutId, reference, userId, amountKobo: amount, settlementKobo: koboFromDecimal(p.settlement_amount), feeKobo: koboFromDecimal(p.processing_fee),
-    providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt,
+    providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt, forceReview: st === 'ACCEPTED' ? 'accepted_other_terms' : null,
   });
 }
 
 // "I'm back" sync / safety net: ask Bachs about a checkout we think is still open. Returns its status as our row words it.
+// Bachs's checkout object has status open | completed | expired | cancelled and the payment under `charge`. We are tolerant about
+// the exact shape: a `completed` checkout is a collected payment; the amount comes from the charge when it is there, otherwise
+// from what we asked for (a fixed-price checkout only completes when that amount arrived).
 async function reconcileCheckout(sb, order) {
-  const c = await B.getCheckout(order.checkout_id);
+  const c = (await B.getCheckout(order.checkout_id)) || {};
   const st = String(c.status || '').toLowerCase();
-  if (st === 'expired' || st === 'cancelled') { await sb.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', order.checkout_id).eq('status', 'open'); return 'expired'; }
-  const ch = c.charge;
-  if (st === 'completed' && ch && String(ch.status || '').toLowerCase() === 'succeeded' && String(ch.currency || 'NGN').toUpperCase() === 'NGN') {
-    const amount = koboFromDecimal(ch.amount);
-    if (!amount) return 'open';
-    const bt = ch.payment_method_details && ch.payment_method_details.bank_transfer;
-    const out = await settleCheckoutDeposit(sb, {
-      checkoutId: order.checkout_id, reference: order.reference, userId: order.user_id, amountKobo: amount,
-      settlementKobo: koboFromDecimal(ch.settlement_amount), feeKobo: koboFromDecimal(ch.processing_fee), providerChargeId: ch.charge_id || ch.payment_id || null, eventId: null, bt,
-    });
-    return out === 'review' ? 'review' : 'paid';
+  const ch = c.charge || c.payment || null;
+  const chSt = String((ch && ch.status) || '').toLowerCase();
+  const paid = st === 'completed' || st === 'paid' || chSt === 'succeeded' || chSt === 'overpaid';
+  if (!paid) {
+    if (st === 'expired' || st === 'cancelled') { await sb.from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', order.checkout_id).eq('status', 'open'); return 'expired'; }
+    return 'open';
   }
-  return 'open';
+  if (chSt === 'accepted') return 'open';   // other terms: wait for the webhook / a person
+  const cur = String((ch && ch.currency) || c.currency || 'NGN').toUpperCase();
+  if (cur !== 'NGN') { console.error('reconcile: checkout', order.checkout_id, 'is not NGN:', cur); return 'open'; }
+  const amount = koboFromDecimal(ch && (ch.received_amount || ch.amount)) || koboFromDecimal(c.amount) || Number(order.amount_kobo);
+  if (!amount) return 'open';
+  const bt = ch && ch.payment_method_details && ch.payment_method_details.bank_transfer;
+  const out = await settleCheckoutDeposit(sb, {
+    checkoutId: order.checkout_id, reference: order.reference, userId: order.user_id, amountKobo: amount,
+    settlementKobo: koboFromDecimal(ch && ch.settlement_amount), feeKobo: koboFromDecimal(ch && ch.processing_fee),
+    providerChargeId: (ch && (ch.charge_id || ch.payment_id || ch.id)) || null, eventId: null, bt,
+  });
+  return out === 'review' ? 'review' : 'paid';
 }
 
 // ── The webhook ────────────────────────────────────────────────────────────────────────────────────────────────────

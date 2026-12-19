@@ -12,11 +12,11 @@
      - offline navigation: fall back to the cached page, then offline.html
 */
 
-const VERSION = 'camplugie-v28';
+const VERSION = 'camplugie-v27';
 const SHELL = [
   '/', '/home.html', '/market.html', '/notifications.html', '/yard.html',
   '/profile.html', '/create.html', '/chat-thread.html', '/group-thread.html',
-  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt.js?v=3', '/orders.html', '/cart.html',
+  '/groups.html', '/call.html', '/wallet.html', '/topup.html', '/bills.html', '/receipt-art.js?v=1', '/receipt.js?v=4', '/orders.html', '/cart.html',
   '/listing.html', '/swift.html', '/settings.html', '/offline.html',
   '/style.css', '/theme.css', '/theme.js', '/snap.js', '/cookies.js', '/config.js', '/payments.js', '/chat-core.js', '/swift-geo.js',
   '/manifest.webmanifest', '/pwa.js', '/download.html', '/privacy-policy.html', '/cookie-policy.html',
@@ -45,7 +45,9 @@ async function libFetch(event) {
   return refresh;
 }
 
-const NEVER_SAVE_TABLES = ['payout_recipients'];   // bank details are never kept on the device
+// Never kept on the device: bank details, and anything about MONEY — a saved copy would show an old balance or a missing
+// credit right after someone funds their wallet, which looks exactly like "my money didn't arrive".
+const NEVER_SAVE_TABLES = ['payout_recipients', 'wallets', 'wallet_transactions', 'wallet_withdrawals', 'escrow_orders', 'food_orders', 'vtu_orders', 'bills_transactions', 'swift_order_pins'];
 const IMG_HOSTS = [/\.cloudinary\.com$/, /\.supabase\.co$/, /^lh\d+\.googleusercontent\.com$/];
 let putCount = 0;
 

@@ -1,16 +1,3 @@
-# Wallet funding fix: balance now credits after the checkout redirect
-- Bachs sends data.status as SUCCEEDED, OVERPAID or ACCEPTED; only SUCCEEDED was handled. Now: SUCCEEDED credits, OVERPAID credits what arrived, ACCEPTED goes to the review queue. The "I am back" sync no longer depends on the exact shape of Bachs's checkout object. The wallet page also checks any recent unpaid top-up every time it opens (even if the redirect landed in a different browser), and a checkout.completed webhook triggers the same safe credit. In Bachs, also subscribe the webhook to checkout.completed.
-
-# Wallet funding: Bachs checkout, one-time account number per payment (no narration code)
-- Fund screen now asks for an amount and opens a Bachs hosted checkout restricted to bank transfer. Bachs shows a one-time account number tied to that exact payment (30 min), so students never type a code — works with Moniepoint/OPay-style apps that ignore the narration. No BVN or extra verification.
-- Wallet is credited by `collection.succeeded` (matched on `checkout_id` / our `fund_…` reference) through the same atomic `bachs_credit_deposit`; the wallet page also syncs with Bachs when the student returns, so a missed webhook can't leave a paid student waiting. Camplugie absorbs Bachs's fee (student gets the full amount).
-- New: `sql/bachs-checkout.sql` (run once), `api/_handlers/wallet-fund-checkout.js` (`/api/wallet/fund-checkout`). Changed: `api/_bachs.js`, `api/_deposit.js`, `api/_handlers/bachs-webhook.js` (also `checkout.expired`), `api/wallet/[action].js`, `payments.js`, `wallet.html`, `console.html`, `sw.js`, `BACHS-SETUP.md`. No new Vercel function (still 12 or fewer). In Bachs, also subscribe the webhook to `checkout.expired` and make sure the API key can create checkouts.
-
-# Deposits through the Bachs virtual account
-- Wallet → Fund now shows Camplugie's Bachs account number, bank and account name plus the student's personal deposit code; the wallet is credited automatically when the transfer arrives (`collection.succeeded` webhook). Card top-up via Paystack is still there under "Pay by card instead".
-- Unmatched or over-limit deposits wait in Control Centre → Deposits for a super admin to credit. Nothing is guessed.
-- New: `sql/bachs-deposits.sql` (run once), `api/_deposit.js`, `api/_handlers/wallet-deposit-account.js` (`/api/wallet/deposit-account`), `api/_handlers/admin-deposits.js` (`/api/wallet/admin-deposits`). Changed: `api/_bachs.js` (virtual-account calls), `api/_handlers/bachs-webhook.js` (handles `collection.succeeded`), `wallet.html`, `payments.js`, `console.html`, `sw.js`. No new Vercel function (still routed through `api/wallet/[action].js` and the existing webhook). See BACHS-SETUP.md → Deposits.
-
 # Bank-style transaction screen + receipts
 - Withdrawals and sending money now open a full-screen page: animated "Processing…" → "Successful" (or "Processing" while the bank confirms, then it flips by itself, or "Failed — money back in your wallet").
 - Each success page has a receipt that can be shared or downloaded as an image. Wallet → Withdrawal history and Activity now have a "Receipt" button on every row.
@@ -148,3 +135,12 @@
 - **Env vars:** `ZERELAY_API_KEY` (required), optional `ZERELAY_SENDER_ID`, `ZERELAY_SENDER_IDENTITY_ID`, `ZERELAY_SMS_ROUTE`, `OTP_SECRET`, `WITHDRAW_OTP_REQUIRED`.
 - **Cookies:** `cookies.js` banner on every page (Accept all / Essential only / Choose), choice kept 12 months, "Cookie settings" row in Settings, new `cookie-policy.html`, privacy policy updated (Zerelay + cookies). "Saved screens" (snap.js) only save after the person allows them. No ads/analytics cookies exist.
 - `payments.js?v=9`, `cookies.js?v=1`, sw.js cache v26.
+
+## Security, receipts and wallet update (19 Dec 2026)
+- NEW sql/security-full.sql — run ONCE in Supabase → SQL Editor (replaces the earlier security-lockdown.sql).
+- Prices are now worked out by the database, orders/wallets/profiles can't be tampered with from the browser.
+- Swift PINs moved to a buyer-only table and are checked on the server.
+- Phone login no longer reveals emails; notification endpoints need sign-in; typed text is escaped (script-injection fixes).
+- One receipt design everywhere (receipt-art.js). Wallet: ONE transaction list with filters (withdrawals + everything else).
+- Wallet top-up fix: no stale saved balance (sw.js), pending bank transfers are re-checked, the payment notification can always credit (payment_intents).
+- Removed the stray about.html / contact.html / root assetlinks.json — delete them from GitHub too (the unzip workflow does not delete).

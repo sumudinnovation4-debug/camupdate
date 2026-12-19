@@ -3,7 +3,7 @@
 // and-forget — never blocks the like button, never shown to the liker if
 // it fails). Mirrors notify-message.js: looks everything up server-side
 // from the two ids given, never trusts client-supplied names/content.
-const { supabaseAdmin, setCors, notifySeller } = require('./_lib');
+const { supabaseAdmin, setCors, notifySeller, requireUser } = require('./_lib');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -11,12 +11,15 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { post_id, liker_id } = req.body;
-    if (!post_id || !liker_id) {
-      return res.status(400).json({ error: 'Missing post_id or liker_id' });
-    }
-
+    // The liker is whoever is signed in — never an id the browser sends — and the like must really exist.
     const sb = supabaseAdmin();
+    const user = await requireUser(req, res, sb);
+    if (!user) return;
+    const liker_id = user.id;
+    const { post_id } = req.body || {};
+    if (!post_id) return res.status(400).json({ error: 'Missing post_id' });
+    const { data: like } = await sb.from('post_likes').select('post_id').eq('post_id', post_id).eq('user_id', liker_id).maybeSingle();
+    if (!like) return res.status(200).json({ ok: true, skipped: 'no like' });
 
     const { data: post } = await sb.from('posts').select('author_id, body').eq('id', post_id).single();
     if (!post || !post.author_id) return res.status(200).json({ ok: true, skipped: true });

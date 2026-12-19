@@ -1,8 +1,14 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.camplugie.www.twa",
-        "sha256_cert_fingerprints": ["5D:3E:45:F7:64:27:12:1F:45:83:E8:D8:73:72:3E:5B:E3:52:67:8E:66:37:FD:82:60:7B:08:8A:E8:77:B3:09"]
-      }
-    }]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.camplugie.app",
+      "sha256_cert_fingerprints": [
+        "5D:3E:45:F7:64:27:12:1F:45:83:E8:D8:73:72:3E:5B:E3:52:67:8E:66:37:FD:82:60:7B:08:8A:E8:77:B3:09"
+      ]
+    }
+  }
+]

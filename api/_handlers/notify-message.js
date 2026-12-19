@@ -7,7 +7,7 @@
 // strangers), figures out who the *other* person in the conversation is,
 // and fires their in-app notification + email using notifySeller() from
 // _lib.js — that helper works for any user id, not just sellers.
-const { supabaseAdmin, setCors, notifySeller } = require('../_lib');
+const { supabaseAdmin, setCors, notifySeller, requireUser } = require('../_lib');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -15,20 +15,24 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { conversation_id, message_id } = req.body;
+    const sb = supabaseAdmin();
+    const user = await requireUser(req, res, sb);
+    if (!user) return;
+    const { conversation_id, message_id } = req.body || {};
     if (!conversation_id || !message_id) {
       return res.status(400).json({ error: 'Missing conversation_id or message_id' });
     }
 
-    const sb = supabaseAdmin();
-
     const { data: message } = await sb
       .from('messages')
-      .select('sender_id, content')
+      .select('sender_id, content, created_at')
       .eq('id', message_id)
       .eq('conversation_id', conversation_id)
       .single();
     if (!message) return res.status(404).json({ error: 'Message not found' });
+    // Only the sender can trigger this, and only right after sending (stops replays spamming the other person).
+    if (message.sender_id !== user.id) return res.status(403).json({ error: 'Not your message' });
+    if (message.created_at && Date.now() - new Date(message.created_at).getTime() > 2 * 60 * 1000) return res.status(200).json({ ok: true, skipped: 'old' });
 
     const { data: convo } = await sb
       .from('conversations')

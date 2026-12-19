@@ -2245,7 +2245,7 @@ document.addEventListener('click', async (e) => {
     const { error } = await window.sb.from('post_likes').upsert({ post_id: postId, user_id: myUserId });
     if (error) console.error('Like error:', error);
     else fetch('/api/notify-like', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((await window.sb.auth.getSession()).data.session?.access_token || '') },
       body: JSON.stringify({ post_id: postId, liker_id: myUserId }),
     }).catch(err => console.error('notify-like failed:', err));
   }
@@ -2428,7 +2428,7 @@ async function sendComment() {
 
   if (newComment?.id) {
     fetch('/api/notify-comment', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((await window.sb.auth.getSession()).data.session?.access_token || '') },
       body: JSON.stringify({ post_id: activePostId, comment_id: newComment.id }),
     }).catch(err => console.error('notify-comment failed:', err));
   }

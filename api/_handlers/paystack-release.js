@@ -7,10 +7,11 @@
 //
 // Who may release (checked here, not in the browser):
 //   1. The BUYER of the order ("Confirm received"), for items, Swift and food.
-//   2. A FOOD vendor marking the order delivered.
-//   3. A Swift RUNNER, only by sending the buyer's correct delivery PIN.
+//   2. (removed) A food vendor can NOT release their own order — only the buyer's "Confirm received" pays them.
+//   3. A Swift RUNNER, only by sending the buyer's correct delivery PIN (checked on the server, 5 tries).
 //   4. An admin.
 const { computeCommission, supabaseAdmin, payAmbassadorCommission, setCors, requireUser, isAdminUser, adjustWallet } = require('../_lib');
+const { checkPin } = require('./swift-pin');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -27,6 +28,8 @@ module.exports = async (req, res) => {
     if (!['escrow', 'food'].includes(order_type)) return res.status(400).json({ error: 'Invalid order_type' });
     const table = order_type === 'escrow' ? 'escrow_orders' : 'food_orders';
     const paidStatus = order_type === 'escrow' ? 'paid_escrow' : 'paid';
+    // A food order is "paid" until the vendor marks it delivered, then "delivered" until the buyer confirms — both can be released.
+    const releasable = order_type === 'food' ? ['paid', 'delivered'] : ['paid_escrow'];
 
     const { data: order, error } = await sb.from(table).select('*').eq('id', order_id).maybeSingle();
     if (error) return res.status(500).json({ error: `Database error looking up order: ${error.message}` });
@@ -34,16 +37,19 @@ module.exports = async (req, res) => {
 
     // --- who is allowed to release this order? ---
     let allowed = order.buyer_id === user.id;
-    if (!allowed && order_type === 'food' && order.seller_id === user.id) allowed = true;
     if (!allowed && order_type === 'escrow' && order.kind === 'swift' && order.seller_id === user.id && order.swift_order_id && pin) {
-      const { data: swift } = await sb.from('swift_orders').select('delivery_pin, runner_id').eq('id', order.swift_order_id).maybeSingle();
-      allowed = !!swift && swift.runner_id === user.id && String(swift.delivery_pin) === String(pin);
+      const { data: swift } = await sb.from('swift_orders').select('runner_id').eq('id', order.swift_order_id).maybeSingle();
+      if (swift && swift.runner_id === user.id) {
+        const r = await checkPin(sb, order.swift_order_id, 'delivery', pin);
+        if (!r.ok) return res.status(r.status).json({ error: r.error });
+        allowed = true;
+      }
     }
     if (!allowed) allowed = await isAdminUser(sb, user.id);
     if (!allowed) return res.status(403).json({ error: 'You are not allowed to release this order' });
 
     if (order.status === 'released') return res.status(200).json({ ok: true, already: true });
-    if (order.status !== paidStatus) {
+    if (!releasable.includes(order.status)) {
       return res.status(400).json({ error: `Order is "${order.status}", not ready for release` });
     }
 
@@ -51,14 +57,15 @@ module.exports = async (req, res) => {
     // the seller can never be credited twice for the same order.
     const { data: claimed } = await sb.from(table).update({
       status: 'released', updated_at: new Date().toISOString(),
-    }).eq('id', order_id).eq('status', paidStatus).select('id');
+    }).eq('id', order_id).in('status', releasable).select('id');
     if (!claimed || !claimed.length) return res.status(200).json({ ok: true, already: true });
+    const priorStatus = order.status;
 
     // Credit the FULL amount — commission is deferred to withdrawal time.
     try {
       await adjustWallet(sb, order.seller_id, order.amount_kobo);
     } catch (e) {
-      await sb.from(table).update({ status: paidStatus, updated_at: new Date().toISOString() }).eq('id', order_id);
+      await sb.from(table).update({ status: priorStatus, updated_at: new Date().toISOString() }).eq('id', order_id);
       throw e;
     }
 

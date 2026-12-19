@@ -3,7 +3,7 @@
 // forget). Mirrors notify-message.js: looks the comment up server-side by
 // id rather than trusting client-supplied text, so this can't be used to
 // push arbitrary content to a stranger.
-const { supabaseAdmin, setCors, notifySeller } = require('./_lib');
+const { supabaseAdmin, setCors, notifySeller, requireUser } = require('./_lib');
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -11,15 +11,17 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { post_id, comment_id } = req.body;
+    const sb = supabaseAdmin();
+    const user = await requireUser(req, res, sb);
+    if (!user) return;
+    const { post_id, comment_id } = req.body || {};
     if (!post_id || !comment_id) {
       return res.status(400).json({ error: 'Missing post_id or comment_id' });
     }
 
-    const sb = supabaseAdmin();
-
     const { data: comment } = await sb.from('post_comments').select('author_id, content').eq('id', comment_id).eq('post_id', post_id).single();
     if (!comment) return res.status(404).json({ error: 'Comment not found' });
+    if (comment.author_id !== user.id) return res.status(403).json({ error: 'Not your comment' });
 
     const { data: post } = await sb.from('posts').select('author_id').eq('id', post_id).single();
     if (!post || !post.author_id) return res.status(200).json({ ok: true, skipped: true });

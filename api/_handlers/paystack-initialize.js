@@ -78,6 +78,12 @@ module.exports = async (req, res) => {
       }),
     });
 
+    // Remember what this payment is for. Paystack's popup sometimes drops the metadata above, and a bank transfer can
+    // complete after the browser tab is gone — this record lets the payment notification (webhook) credit it anyway.
+    try {
+      await sb.from('payment_intents').upsert({ reference: data.data.reference, order_type, order_id: String(order_id), user_id: user ? user.id : null, amount_kobo }, { onConflict: 'reference' });
+    } catch (e) { console.warn('payment_intents not saved (run security-full.sql):', e.message); }
+
     return res.status(200).json({
       authorization_url: data.data.authorization_url,
       access_code: data.data.access_code,

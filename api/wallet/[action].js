@@ -10,7 +10,6 @@
 // /api/wallet-pay           -> /api/wallet/pay
 // /api/wallet-withdraw      -> /api/wallet/withdraw   (paid out through Bachs — see api/_bachs.js)
 // (new)                       /api/wallet/withdraw-sync
-// (new)                       /api/wallet/fund-checkout (wallet funding), /api/wallet/deposit-account, /api/wallet/admin-deposits   (deposits via the Bachs virtual account)
 // /api/wallet-p2p-send      -> /api/wallet/p2p-send
 // /api/admin-wallet-adjust  -> /api/wallet/admin-adjust
 // (payments.js already updated for p2p-send and withdraw. wallet-pay and
@@ -22,10 +21,8 @@ const handlers = {
   withdraw: require('../_handlers/wallet-withdraw'),
   'withdraw-sync': require('../_handlers/wallet-withdraw-sync'),   // settles unclear Bachs payouts (user POST + daily cron GET)
   'pin': require('../_handlers/wallet-pin'),                       // transaction PIN: status / set / change / reset
-  'deposit-account': require('../_handlers/wallet-deposit-account'),   // where to send money to fund the wallet (Bachs virtual account + the user's deposit code)
-  'fund-checkout': require('../_handlers/wallet-fund-checkout'),   // fund the wallet: Bachs hosted checkout, bank transfer, one-time account number per payment (no code)
-  'admin-deposits': require('../_handlers/admin-deposits'),         // SUPER ADMIN ONLY: deposits waiting for review + credit one to a user
   'admin-disburse': require('../_handlers/admin-disburse'),       // SUPER ADMIN ONLY: pay any bank account from the Bachs balance, no code
+  'swift-pin': require('../_handlers/swift-pin'),                  // Swift runner enters pickup / delivery PIN (checked on the server)
   'p2p-send': require('../_handlers/wallet-p2p-send'),
   'admin-adjust': require('../_handlers/admin-wallet-adjust'),
   // airtime & data (AzaBazaar) — one handler, picks its job from the action name

@@ -86,23 +86,15 @@ window.CPTx = (function () {
     pg.timers.push(setInterval(() => { i = Math.min(i + 1, 2); dots.forEach((d, n) => d.classList.toggle('on', n <= i)); }, 1400));
   }
 
-  // final / pending / failed page. `o` = { state, title, amountKobo, rows, note, name }
+  // final / pending / failed page — the Camplugie receipt (receipt-art.js). `o` = { state, title, amountKobo, rows, note, name }
   function showState(pg, o, onClose) {
     pg.timers.forEach(clearInterval); pg.timers.length = 0;
-    const head = o.state === 'success' ? `${o.title} successful` : o.state === 'pending' ? `${o.title} processing` : `${o.title} failed`;
-    const sub = o.note || (o.state === 'success' ? 'Your transaction was completed.' : o.state === 'pending' ? 'Your bank has not confirmed yet. We will update this page and notify you — you don’t need to do anything.' : 'This transaction could not be completed.');
-    pg.el.innerHTML = `<div class="badge ${o.state === 'success' ? 'ok' : o.state === 'pending' ? 'wait' : 'bad'}">${ICON[o.state === 'success' ? 'ok' : o.state === 'pending' ? 'wait' : 'bad']}</div>
-      <h2>${esc(head)}</h2><div class="amt">${o.amountKobo != null ? NGN(o.amountKobo) : ''}</div><p class="sub">${esc(sub)}</p>
-      ${o.rows && o.rows.length ? rowsHTML(o.rows) : ''}
-      <div class="btns">${o.state !== 'failed' && o.rows && o.rows.length ? '<button class="soft" data-share>Share receipt</button><button class="soft" data-dl>Download</button>' : ''}<button class="go" data-done>Done</button></div>
-      ${o.state === 'pending' ? '<p class="note">You can close this page. The status also shows in your history.</p>' : ''}`;
-    const done = () => { pg.close(); if (onClose) onClose(); };
-    pg.el.querySelector('[data-done]').onclick = done;
-    const mk = () => receiptBlob({ title: o.title + ' receipt', amountKobo: o.amountKobo, state: o.state, rows: o.rows || [] });
-    const sh = pg.el.querySelector('[data-share]'), dl = pg.el.querySelector('[data-dl]');
-    const name = `camplugie-receipt-${(o.name || Date.now())}.png`;
-    if (sh) sh.onclick = async () => shareOrSave(await mk(), name, true);
-    if (dl) dl.onclick = async () => shareOrSave(await mk(), name, false);
+    if (pg.rc) { pg.rc.el.remove(); pg.rc = null; }
+    pg.el.innerHTML = '';
+    const note = o.note || (o.state === 'pending' ? 'Your bank has not confirmed yet. We will update this page and notify you — you don’t need to do anything.'
+      : o.state === 'failed' ? 'This transaction could not be completed.' : undefined);
+    pg.rc = window.CPReceiptArt.view({ state: o.state, title: o.title, amountKobo: o.amountKobo, rows: o.rows || [], note, name: o.name,
+      onClose: () => { pg.close(); if (onClose) onClose(); } });
   }
 
   async function run({ title, amountKobo, to, send, poll, rows, onClose, failNote, handleError }) {

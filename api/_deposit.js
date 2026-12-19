@@ -121,10 +121,31 @@ async function overLimit(sb, dep) {
 }
 
 // Credits through the database function. Returns 'credited' | 'already'.
+// If the database function itself fails (missing, outdated, or tripping on a constraint) the same credit is done from here, behind the
+// same one-time claim on the deposit row, so a top-up is never left waiting on a database problem. The real error is kept if both fail.
 async function creditDeposit(sb, { chargeId, userId, by, resolvedBy }) {
   const { data, error } = await sb.rpc('bachs_credit_deposit', { p_charge_id: chargeId, p_user_id: userId, p_matched_by: by, p_resolved_by: resolvedBy || null });
-  if (error) throw new Error(`bachs_credit_deposit failed: ${error.message}`);
-  return String(data || 'credited');
+  if (!error) return String(data || 'credited');
+  console.error('bachs_credit_deposit failed, using the fallback:', error.message);
+  try { return await creditDepositFallback(sb, { chargeId, userId, by, resolvedBy }); }
+  catch (e) { throw new Error(`bachs_credit_deposit failed: ${error.message} | fallback: ${e.message}`); }
+}
+async function creditDepositFallback(sb, { chargeId, userId, by, resolvedBy }) {
+  const { adjustWallet } = require('./_lib');
+  const now = new Date().toISOString();
+  // Claim first: only ONE caller can flip the row to credited, so a retry / replay / double tap can never credit twice.
+  const { data: claimed, error: cErr } = await sb.from('bachs_deposits').update({ status: 'credited', user_id: userId, matched_by: by, resolved_by: resolvedBy || null, review_reason: null, credited_at: now, updated_at: now })
+    .eq('charge_id', chargeId).neq('status', 'credited').select('amount_kobo, currency');
+  if (cErr) throw new Error(`could not claim deposit: ${cErr.message}`);
+  if (!claimed || !claimed.length) return 'already';
+  const d = claimed[0], ref = `bachs_dep_${chargeId}`;
+  const undo = async () => { try { await sb.from('bachs_deposits').update({ status: 'review', credited_at: null, updated_at: new Date().toISOString() }).eq('charge_id', chargeId); } catch (_) {} };
+  if (d.currency !== 'NGN' || !(Number(d.amount_kobo) > 0)) { await undo(); throw new Error('bad deposit'); }
+  const { error: txErr } = await sb.from('wallet_transactions').insert({ user_id: userId, type: 'wallet_topup', amount_kobo: d.amount_kobo, note: 'Bank transfer deposit', reference: ref });
+  if (txErr) { await undo(); throw new Error(`ledger: ${txErr.message}`); }
+  try { await adjustWallet(sb, userId, Number(d.amount_kobo)); }
+  catch (e) { await sb.from('wallet_transactions').delete().eq('reference', ref); await undo(); throw new Error(`wallet: ${e.message}`); }
+  return 'credited';
 }
 
 const toReview = async (sb, chargeId, reason, suggested) => {

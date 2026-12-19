@@ -16,6 +16,13 @@ const B = require('./_bachs');
 // already do). Reading only `data` made a wrapped collection.succeeded look like "not a deposit" and it was silently ignored —
 // the wallet was never credited. Accept both shapes.
 const payloadOf = (ev) => { const d = (ev && ev.data) || {}; return d && typeof d.object === 'object' && d.object ? d.object : d; };
+// A funding checkout payment can name its checkout in more than one way (checkout_id, checkout.id, checkout_session_id) and, if
+// Bachs leaves the id out, still carries OUR reference (fund_…) or the metadata we set. Reading only `checkout_id` made such an event
+// look like "not a checkout" and it was silently ignored — a paid student never got credited. Recognise all of them.
+const metaOf = (p) => (p.metadata && typeof p.metadata === 'object' ? p.metadata : null) || (p.checkout && typeof p.checkout === 'object' && p.checkout.metadata) || {};
+const refOf = (p) => String(p.reference || (p.checkout && typeof p.checkout === 'object' && p.checkout.reference) || metaOf(p).reference || '');
+const checkoutIdOf = (p) => String(p.checkout_id || p.checkout_session_id || (p.checkout && typeof p.checkout === 'object' && (p.checkout.id || p.checkout.checkout_id)) || (p.checkout_session && p.checkout_session.id) || (typeof p.checkout === 'string' ? p.checkout : '') || '');
+const isFundingPayment = (p) => !!checkoutIdOf(p) || refOf(p).startsWith('fund_') || metaOf(p).purpose === 'wallet_topup';
 // Words Bachs may use for "the money arrived in full". (collection.succeeded itself already says so; a missing status counts too.)
 const PAID_WORDS = ['SUCCEEDED', 'SUCCESS', 'COMPLETED', 'PAID'];
 
@@ -170,14 +177,18 @@ async function markCheckout(sb, checkoutId, status) {
 // A verified collection.succeeded that carries a checkout_id. Not ours (some other checkout) → 'ignored'.
 async function handleCheckoutPayment(sb, ev, eventId) {
   const p = payloadOf(ev);
-  const meta = (p.metadata && typeof p.metadata === 'object' ? p.metadata : null) || (p.checkout && p.checkout.metadata) || {};
-  const checkoutId = String(p.checkout_id);
-  const reference = String(p.reference || (p.checkout && p.checkout.reference) || meta.reference || '');
+  const meta = metaOf(p);
+  const reference = refOf(p);
+  let checkoutId = checkoutIdOf(p);
 
-  let { data: order } = await sb.from('bachs_checkouts').select('*').eq('checkout_id', checkoutId).maybeSingle();
+  let order = null;
+  if (checkoutId) ({ data: order } = await sb.from('bachs_checkouts').select('*').eq('checkout_id', checkoutId).maybeSingle());
   if (!order && reference) ({ data: order } = await sb.from('bachs_checkouts').select('*').eq('reference', reference).maybeSingle());
+  if (!checkoutId && order) checkoutId = String(order.checkout_id);
+  if (!checkoutId && reference) checkoutId = reference;                       // Bachs sent no checkout id: key the deposit by OUR reference
+  if (!checkoutId && p.charge_id) checkoutId = `charge_${p.charge_id}`;
   const ours = !!order || reference.startsWith('fund_') || meta.purpose === 'wallet_topup';
-  if (!ours) { console.log('collection.succeeded for a checkout that is not a wallet top-up — ignored:', checkoutId, reference); return 'ignored'; }
+  if (!ours || !checkoutId) { console.log('collection.succeeded for a checkout that is not a wallet top-up — ignored:', checkoutId, reference); return 'ignored'; }
   // Bachs's data.status: SUCCEEDED (full amount) | OVERPAID (more arrived: credit what arrived) | ACCEPTED (taken on other terms: a person decides).
   let st = String(p.status || 'SUCCEEDED').toUpperCase();
   if (PAID_WORDS.includes(st)) st = 'SUCCEEDED';
@@ -232,7 +243,7 @@ async function reconcileCheckout(sb, order) {
 // Bachs retry (database trouble, Bachs unreachable). Safe to call again with the same event.
 async function handleCollectionSucceeded(sb, ev, eventId) {
   const p = payloadOf(ev);
-  if (p.checkout_id) return handleCheckoutPayment(sb, ev, eventId);   // wallet funding checkout: one-time account number per payment
+  if (isFundingPayment(p)) return handleCheckoutPayment(sb, ev, eventId);   // wallet funding checkout: one-time account number per payment
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
   const vaEv = bt && bt.virtual_account;
   // Anything that is not a permanent virtual-account deposit is not ours to credit here.
@@ -279,6 +290,6 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 }
 
 module.exports = {
-  payloadOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
+  payloadOf, checkoutIdOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
   creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, payerKey, singleLimitKobo, dailyLimitKobo,
 };

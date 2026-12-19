@@ -4,6 +4,7 @@
 //        one-time account number tied to the exact order (valid ~30 min), so the student never types a code or narration.
 //        Open checkout_url. The wallet is credited by the collection.succeeded webhook (api/_deposit.js) — nothing here moves money.
 //   GET  ?checkout_id=chk_…&sync=1    → { status: open|paid|expired|review, amount_kobo }
+//   GET  ?list=1&sync=1               → { items: [your last 8 top-ups], credited_now_kobo } (asks Bachs about unpaid / recently expired ones)
 //        Used by the wallet page after the student comes back. sync=1 also asks Bachs directly, so a late/missed webhook
 //        cannot leave a paid student waiting (same atomic credit, keyed by checkout, so it can never double-credit).
 // Camplugie absorbs Bachs's fee: the student is credited exactly what they paid.
@@ -27,6 +28,26 @@ module.exports = async (req, res) => {
 
     // ── status (+ optional sync with Bachs) ─────────────────────────────────────────────────────────────────
     if (req.method === 'GET') {
+      const wantSync = String(req.query.sync || '') === '1' && B.configured();
+      // A checkout is worth asking Bachs about while it is open, and for a week after it "expired" (money can still land late).
+      const checkable = (r) => r.status === 'open' || (r.status === 'expired' && Date.now() - new Date(r.created_at).getTime() < 7 * 86400 * 1000);
+      const syncRow = async (r) => {
+        try {
+          const st = await D.reconcileCheckout(sb, r);
+          if (st === 'paid' || st === 'review') return st;
+          return r.status === 'expired' ? 'expired' : st;   // an expired row stays expired unless Bachs says the money arrived
+        } catch (e) { console.error('fund-checkout sync failed:', e.message); return r.status; }
+      };
+
+      // the student's recent top-ups (the wallet page's "Top-ups" list)
+      if (String(req.query.list || '') === '1') {
+        const { data: rows } = await sb.from('bachs_checkouts').select('checkout_id, reference, amount_kobo, status, created_at, paid_at, expires_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(8);
+        const list = rows || [];
+        let creditedNow = 0;
+        if (wantSync) for (const r of list.filter(checkable).slice(0, 4)) { const was = r.status; r.status = await syncRow(r); if (was !== 'paid' && r.status === 'paid') creditedNow += Number(r.amount_kobo); }
+        return res.status(200).json({ items: list, credited_now_kobo: creditedNow });
+      }
+
       const id = String(req.query.checkout_id || '').trim();   // none → the student's latest checkout
       let q = sb.from('bachs_checkouts').select('*').eq('user_id', user.id);
       q = id ? q.eq('checkout_id', id) : q.order('created_at', { ascending: false }).limit(1);
@@ -34,10 +55,8 @@ module.exports = async (req, res) => {
       const row = rows && rows[0];
       if (!row) return res.status(404).json({ error: 'Checkout not found' });
       let status = row.status;
-      if (status === 'open' && String(req.query.sync || '') === '1' && B.configured()) {
-        try { status = await D.reconcileCheckout(sb, row); } catch (e) { console.error('fund-checkout sync failed:', e.message); }
-      }
-      return res.status(200).json({ checkout_id: row.checkout_id, status, amount_kobo: row.amount_kobo, created_at: row.created_at, credited_now: row.status === 'open' && status === 'paid' });
+      if (wantSync && checkable(row)) status = await syncRow(row);
+      return res.status(200).json({ checkout_id: row.checkout_id, status, amount_kobo: row.amount_kobo, created_at: row.created_at, credited_now: row.status !== 'paid' && status === 'paid' });
     }
 
     // ── create ────────────────────────────────────────────────────────────────────────────────────────────────

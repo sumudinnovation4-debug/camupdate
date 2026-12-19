@@ -25,17 +25,17 @@ module.exports = async (req, res, raw) => {
     const isDeposit = type === 'collection.succeeded';
     if (type === 'checkout.completed') {   // belt and braces: a completed funding checkout → ask Bachs and credit it (same single-credit path)
       const dd = D.payloadOf(ev);
-      const cid = String(dd.checkout_id || dd.id || '');
+      const cid = String(D.checkoutIdOf(dd) || dd.id || '');
       if (cid) {
         const sbx = supabaseAdmin();
         const { data: order } = await sbx.from('bachs_checkouts').select('*').eq('checkout_id', cid).maybeSingle();
-        if (order && order.status === 'open') await D.reconcileCheckout(sbx, order);   // a failure → 500 below → Bachs retries
+        if (order && order.status !== 'paid') await D.reconcileCheckout(sbx, order);   // a failure → 500 below → Bachs retries
       }
       return res.status(200).json({ ok: true });
     }
     if (type === 'checkout.expired') {   // a wallet-funding checkout ran out unpaid → close our row (a late payment still credits via collection.succeeded)
       const dd = D.payloadOf(ev);
-      const cid = String(dd.checkout_id || dd.id || '');
+      const cid = String(D.checkoutIdOf(dd) || dd.id || '');
       if (cid) { try { await supabaseAdmin().from('bachs_checkouts').update({ status: 'expired' }).eq('checkout_id', cid).eq('status', 'open'); } catch (_) {} }
       return res.status(200).json({ ok: true });
     }

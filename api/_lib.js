@@ -106,20 +106,14 @@ function computeCommission(amountKobo) {
   return { commission, payout: amountKobo - commission };
 }
 
-// Only Camplugie's own sites may call these endpoints from a browser. The app (website and Android app) talks
-// to the same address it was loaded from, so it never needs CORS; this just stops OTHER websites from using
-// a signed-in person's browser against the API. Add extra origins (comma-separated) in Vercel as ALLOWED_ORIGINS.
 function setCors(res) {
-  const origin = String((res.req && res.req.headers && res.req.headers.origin) || '');
-  const extra = String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const ok = origin && (
-    /^https:\/\/([a-z0-9-]+\.)?camplugie\.com$/.test(origin)
-    || /^http:\/\/localhost(:\d+)?$/.test(origin)
-    || extra.includes(origin)
-  );
-  if (ok) res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  // 'Authorization' added so the admin dashboard — deployed on its own,
+  // separate Vercel domain — can call admin-only endpoints (like
+  // admin-wallet-adjust) that need to send the admin's Supabase access
+  // token. Without this, the browser's CORS preflight rejects the request
+  // before it ever reaches this function.
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 }
 

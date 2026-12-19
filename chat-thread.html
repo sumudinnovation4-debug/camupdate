@@ -1851,7 +1851,7 @@ async function sendMessage(extra = {}) {
   await window.sb.from('conversations').update({ last_message: preview, last_message_at: new Date().toISOString() }).eq('id', convo.id);
 
   fetch('/api/notify-message', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((await window.sb.auth.getSession()).data.session?.access_token || '') },
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ conversation_id: convo.id, message_id: sent.id }),
   }).catch(err => console.error('notify-message failed:', err));
 }

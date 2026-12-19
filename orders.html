@@ -175,7 +175,7 @@ async function loadSellingOrders() {
       <span class="food-order-status">${SELLER_STATUS_LABEL[o.status] || o.status}</span>
       <h3>${CP.esc(o.profiles?.full_name || o.profiles?.username || 'Buyer')}</h3>
       <div class="food-order-items">${(o.items || []).map(i => `${i.qty}× ${CP.esc(i.title)}`).join(', ')} · ${window.CP.fmtNaira(o.amount_kobo / 100)}</div>
-      ${o.dropoff_note ? `<p class="food-order-note">📍 Deliver to: ${CP.esc(o.dropoff_note)}</p>` : ''}
+      ${o.dropoff_note ? `<p class="food-order-note">📍 Deliver to: ${o.dropoff_note}</p>` : ''}
       ${o.status === 'paid' ? `<button class="form-submit" data-deliver="${o.id}">🛵 Mark delivered</button>` : ''}
     </div>
   `).join('');
@@ -186,7 +186,7 @@ async function loadSellingOrders() {
     const { error: updateError } = await window.sb.from('food_orders').update({ status: 'delivered', updated_at: new Date().toISOString() }).eq('id', orderId);
     if (updateError) { alert(updateError.message || 'Could not update order'); e.target.disabled = false; e.target.textContent = '🛵 Mark delivered'; return; }
     fetch('/api/notify-order-status', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((await window.sb.auth.getSession()).data.session?.access_token || '') },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ order_id: orderId, status: 'delivered' }),
     }).catch(err => console.error('notify-order-status failed:', err));
     loadOrders();

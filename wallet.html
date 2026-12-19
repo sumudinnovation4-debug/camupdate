@@ -26,16 +26,6 @@
 .wallet-section-head { margin-bottom:8px; }
 .wallet-section h3 { font-size: 16px; font-weight:700; margin: 0; }
 .payout-card { background: var(--surface2); border-radius: 12px; padding: 10px 12px; font-size:13px; color: var(--text2); }
-.tx-chips { display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; margin:0 -12px; padding-left:12px; padding-right:12px; scrollbar-width:none; }
-.tx-chips::-webkit-scrollbar { display:none; }
-.tx-chip { flex:none; border:1.5px solid var(--border); background:var(--surface); color:var(--text2); border-radius:999px; padding:7px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
-.tx-chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
-.tx-day { font-size:12px; font-weight:800; color:var(--text3); margin:14px 2px 8px; text-transform:uppercase; letter-spacing:.4px; }
-.tx-row.tap { cursor:pointer; -webkit-tap-highlight-color:transparent; } .tx-row.tap:active { opacity:.75; }
-.tx-st { font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; background:var(--surface3); color:var(--text2); }
-.tx-st.pending { background:rgba(245,158,11,.16); color:#b45309; } .tx-st.failed { background:rgba(239,68,68,.14); color:var(--danger); }
-.tx-amt.dim { opacity:.55; text-decoration:line-through; }
-.tx-more { display:block; width:100%; margin:6px 0 4px; padding:12px; border-radius:12px; border:1.5px solid var(--border); background:transparent; color:var(--text2); font:inherit; font-weight:700; cursor:pointer; }
 .tx-row { display:flex; align-items:center; gap:10px; background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .tx-ico { width:34px; height:34px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background: var(--surface3); }
 .tx-ico svg { width:16px; height:16px; }
@@ -103,6 +93,7 @@
     <a class="icon-btn wb-set" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </header>
   <h1 class="wallet-title">Wallet</h1>
+  <div id="fundBanner" style="display:none;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.4"></div>
 
   <div class="wallet-balance-card">
     <div class="wallet-balance-head">
@@ -127,21 +118,41 @@
   </div>
 
   <div class="wallet-section">
+    <div class="wallet-section-head"><h3>Withdrawals</h3></div>
+    <div id="wdList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
+  </div>
+
+  <div class="wallet-section">
     <div class="wallet-section-head"><h3>Transactions</h3></div>
-    <div class="tx-chips" id="txChips"></div>
     <div id="txList"><p style="color:var(--text3);font-size:13px;">Loading…</p></div>
   </div>
 </div>
 
 <!-- Fund wallet -->
 <div class="modal-overlay" id="fundModal">
-  <div class="modal-sheet">
+  <div class="modal-sheet" style="max-height:90vh;overflow-y:auto">
     <button class="modal-close" data-close>×</button>
     <h3>Fund wallet</h3>
-    <div class="form-group"><label class="form-label">Amount (₦)</label>
-      <input class="form-input" id="fundAmount" type="number" min="1" placeholder="0.00"></div>
-    <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
-    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Pay by card or bank transfer via Paystack — it lands in your wallet balance immediately.</p>
+    <div class="form-group"><label class="form-label">How much do you want to add? (₦)</label>
+      <input class="form-input" id="fundBankAmount" type="number" inputmode="numeric" min="100" placeholder="e.g. 5000"></div>
+    <div id="fundChips" style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px">
+      <button type="button" class="tx-copy" data-amt="1000">₦1,000</button><button type="button" class="tx-copy" data-amt="2000">₦2,000</button>
+      <button type="button" class="tx-copy" data-amt="5000">₦5,000</button><button type="button" class="tx-copy" data-amt="10000">₦10,000</button>
+    </div>
+    <button class="form-submit" id="fundBankBtn">Pay by bank transfer</button>
+    <ol style="font-size:13px;color:var(--text2);margin:14px 0 0;padding-left:20px;line-height:1.6">
+      <li>Tap the button — you get an account number made just for this payment.</li>
+      <li>Transfer that exact amount from any bank app. <b>No code or narration needed.</b></li>
+      <li>Your wallet is credited automatically as soon as the transfer lands. No fee for you.</li>
+    </ol>
+    <p style="font-size:12px;color:var(--text3);margin:10px 0 0">The account number works for 30 minutes and only for this payment. Need another amount? Just start again.</p>
+    <details style="margin-top:16px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--text3)">Pay by card instead</summary>
+      <div class="form-group" style="margin-top:10px"><label class="form-label">Amount (₦)</label>
+        <input class="form-input" id="fundAmount" type="number" min="1" placeholder="0.00"></div>
+      <button class="form-submit" id="fundSubmitBtn">Continue to payment</button>
+      <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">Pay by card or bank transfer via Paystack — it lands in your wallet balance immediately.</p>
+    </details>
   </div>
 </div>
 
@@ -212,8 +223,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=11"></script>
-<script src="receipt-art.js?v=1"></script>
-<script src="txscreen.js?v=2"></script>
+<script src="txscreen.js?v=1"></script>
 <script>
 window.CP = window.CP || {};
 // Escapes anything user-controlled before it goes into HTML. Listing titles,
@@ -290,7 +300,62 @@ function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', (e) => closeModal(e.target.closest('.modal-overlay').id)));
 
+// Bank-transfer funding: the server makes a Bachs checkout for THIS student and amount; Bachs's page shows a one-time account
+// number for exactly that payment, so there is no code to type. The wallet is credited by the server when the transfer lands
+// (webhook). When the student comes back (?checkout_id=…) we just watch the checkout until it shows as paid.
+function fundBanner(kind, html) {
+  const el = document.getElementById('fundBanner');
+  el.style.display = 'block';
+  el.style.background = kind === 'ok' ? 'rgba(34,197,94,.14)' : kind === 'bad' ? 'rgba(239,68,68,.12)' : 'var(--accent-soft)';
+  el.style.border = '1px solid ' + (kind === 'ok' ? '#22c55e' : kind === 'bad' ? 'var(--danger)' : 'var(--accent)');
+  el.style.color = 'var(--text)';
+  el.innerHTML = html;
+}
+async function watchFunding(checkoutId) {
+  fundBanner('wait', '⏳ Checking your payment…');
+  for (let i = 0; i < 40; i++) {            // ≈ 3 minutes
+    try {
+      const r = await window.CPPay.fundCheckoutStatus(checkoutId, true);
+      if (r.status === 'paid') { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.amount_kobo)} added.`); refreshWallet(); return; }
+      if (r.status === 'review') { fundBanner('wait', '⏳ Your payment arrived and is being checked by our team. It will reach your wallet shortly.'); return; }
+      if (r.status === 'expired') { fundBanner('bad', 'That payment window closed before any money arrived. If you already sent money, don\'t send again — it will still be credited. Otherwise tap Fund to start again.'); return; }
+    } catch (_) {}
+    if (i === 2) fundBanner('wait', '⏳ Waiting for your bank transfer… if you have already sent it, this updates by itself within a minute.');
+    await new Promise((res) => setTimeout(res, 4500));
+  }
+  fundBanner('wait', 'Still waiting for your transfer. If you already sent it, you don\'t need to do anything — your wallet will update automatically.');
+}
 document.getElementById('openFundBtn').addEventListener('click', () => openModal('fundModal'));
+document.querySelectorAll('#fundChips [data-amt]').forEach((b) => b.addEventListener('click', () => { document.getElementById('fundBankAmount').value = b.dataset.amt; }));
+document.getElementById('fundBankBtn').addEventListener('click', async (e) => {
+  const btn = e.target; btn.disabled = true; btn.textContent = 'Getting your account number…';
+  try {
+    const amount = Number(document.getElementById('fundBankAmount').value);
+    if (!amount || amount < 100) throw new Error('Enter at least ₦100');
+    const r = await window.CPPay.fundCheckout({ amountKobo: window.CPPay.nairaToKobo(amount) });
+    window.location.href = r.checkout_url;
+  } catch (err) {
+    alert(err.message || 'Could not start the payment');
+    btn.disabled = false; btn.textContent = 'Pay by bank transfer';
+  }
+});
+// Back from Bachs's page (it adds ?checkout_id=…): follow that payment, then tidy the address bar.
+(function () {
+  const id = new URLSearchParams(location.search).get('checkout_id');
+  if (id) { history.replaceState(null, '', location.pathname); watchFunding(id); return; }
+  // Opened the wallet some other way (the app, a new tab, a different browser)? If a recent bank-transfer top-up is still
+  // waiting, check it now — the student shouldn't have to come back through Bachs's redirect for the money to show.
+  setTimeout(async () => {
+    try {
+      const { data: { session } } = await window.sb.auth.getSession();
+      if (!session) return;
+      const r = await window.CPPay.fundCheckoutStatus('', true);
+      const fresh = Date.now() - new Date(r.created_at).getTime() < 3 * 3600 * 1000;
+      if (r.credited_now) { fundBanner('ok', `✅ <b>Wallet funded</b> — ${window.CPPay.fmtNaira(r.amount_kobo)} added.`); refreshWallet(); }
+      else if (r.status === 'open' && fresh) watchFunding(r.checkout_id);
+    } catch (_) {}
+  }, 1200);
+})();
 document.getElementById('openSendBtn').addEventListener('click', () => openModal('sendModal'));
 document.getElementById('openWithdrawBtn').addEventListener('click', () => { wdReset(); openModal('withdrawModal'); });
 document.getElementById('openPinBtn').addEventListener('click', () => window.CPPay.pin.manage());
@@ -315,193 +380,104 @@ document.getElementById('walletEyeBtn').addEventListener('click', () => {
   try { localStorage.setItem('cp-hide-balance', _balHidden ? '1' : '0'); } catch (_) {}
   applyBalanceVisibility();
 });
-// =====================================================================================================
-// ONE list for everything — funding, withdrawals, transfers, purchases, earnings, refunds — newest first,
-// with filter chips. Tap any row for its receipt.
-// =====================================================================================================
-const TX_FILTERS = [['all', 'All'], ['in', 'Money in'], ['out', 'Money out'], ['funding', 'Funding'], ['withdrawals', 'Withdrawals'],
-  ['transfers', 'Transfers'], ['purchases', 'Purchases'], ['earnings', 'Earnings'], ['refunds', 'Refunds']];
-const TX_KIND = { wallet_topup: 'funding', withdrawal: 'withdrawals', p2p_in: 'transfers', p2p_out: 'transfers', wallet_purchase: 'purchases',
-  vtu_purchase: 'purchases', escrow_release: 'earnings', ambassador_commission: 'earnings', refund: 'refunds' };
-const ST_TEXT = { success: 'Successful', pending: 'Processing', failed: 'Failed' };
-let _items = [], _txFilter = 'all', _txShown = 25, _txLimit = 200, _txBusy = false;
-
-const ARROW_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
-const ARROW_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
-
-function refOf(note) { const m = String(note || '').match(/\[ref:([^\]]+)\]/); return m ? m[1] : ''; }
-const bankText = (w) => [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ');
-const normStatus = (s) => { s = String(s || '').toLowerCase(); return ['success', 'successful', 'delivered', 'completed', 'released', 'paid_escrow', 'paid'].includes(s) ? 'success' : ['failed', 'refunded', 'cancelled', 'canceled', 'reversed'].includes(s) ? 'failed' : 'pending'; };
-
-// Turns everything we know into one flat, uniform list of { at, kind, title, sub, amount, status, ref, rows, … }
-function buildItems(ledger, wds, extras) {
-  const NGN = window.CPTx.NGN, byRef = {}, used = new Set(), out = [];
-  (wds || []).forEach((w) => { byRef[w.reference] = w; });
-  (ledger || []).forEach((t) => {
-    const ref = refOf(t.note), when = t.created_at, amount = Number(t.amount_kobo) || 0, kind = TX_KIND[t.type] || (amount >= 0 ? 'earnings' : 'purchases');
-    if (t.type === 'withdrawal') {
-      const w = byRef[ref]; if (w) used.add(w.reference);
-      const st = w ? w.status : 'success';
-      out.push({ at: when, kind: 'withdrawals', title: 'Withdrawal', sub: w ? bankText(w) : cleanNote(t.note), amount, status: st, ref: ref || t.id, wd: w || null, ledger: t });
-      return;
-    }
-    out.push({ at: when, kind, title: labelFor(t.type), sub: cleanNote(t.note), amount, status: 'success', ref: t.reference || t.paystack_reference || ref || String(t.id || ''), ledger: t });
-  });
-  (wds || []).forEach((w) => {            // a withdrawal whose ledger line is missing must still show up
-    if (used.has(w.reference)) return;
-    out.push({ at: w.created_at, kind: 'withdrawals', title: 'Withdrawal', sub: bankText(w), amount: -Number(w.withdrawal_amount), status: w.status, ref: w.reference, wd: w });
-  });
-  (extras || []).forEach((e) => out.push(e));
-  out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  return out;
-}
-
-function receiptFor(it) {
-  const NGN = window.CPTx.NGN, when = fmtWhen(it.at);
-  if (it.wd) {
-    const w = it.wd, st = w.status;
-    return { state: st === 'success' ? 'success' : st === 'pending' ? 'pending' : 'failed', title: 'Withdrawal', amountKobo: w.withdrawal_amount, name: w.reference,
-      note: st === 'failed' ? 'This withdrawal could not be completed and the money was returned to your wallet.' : undefined,
-      rows: [['To', bankText(w)], ['Account name', w.account_name], ['Amount', NGN(w.withdrawal_amount)], ['Fee', NGN(w.withdrawal_fee)], ['Amount received', NGN(w.net_amount)],
-        ['Reference', w.reference], ['Date', when], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed · refunded' }[st] || st]] };
-  }
-  return { state: it.status === 'success' ? 'success' : it.status === 'pending' ? 'pending' : 'failed', title: it.title, amountKobo: Math.abs(it.amount), name: it.ref,
-    rows: [['Type', it.title], ['Direction', it.amount >= 0 ? 'Money in' : 'Money out'], ['Amount', NGN(Math.abs(it.amount))], ['Details', it.sub], ['Paid with', it.paidWith], ['Reference', it.ref], ['Date', when], ['Status', it.chip || ST_TEXT[it.status]]] };
-}
-
-function dayLabel(iso) {
-  const d = new Date(iso), n = new Date(), s = (x) => x.toDateString();
-  if (s(d) === s(n)) return 'Today';
-  const y = new Date(n); y.setDate(n.getDate() - 1); if (s(d) === s(y)) return 'Yesterday';
-  return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-function passes(it) {
-  switch (_txFilter) {
-    case 'all': return true;
-    case 'in': return it.amount > 0;
-    case 'out': return it.amount < 0;
-    default: return it.kind === _txFilter;
-  }
-}
-function renderTx() {
-  const list = document.getElementById('txList'), chips = document.getElementById('txChips');
-  chips.innerHTML = TX_FILTERS.map(([k, l]) => `<button type="button" class="tx-chip${k === _txFilter ? ' on' : ''}" data-f="${k}">${l}</button>`).join('');
-  const rows = _items.filter(passes);
-  if (!rows.length) { list.innerHTML = `<p style="color:var(--text3);font-size:13px;margin:14px 2px;">${_items.length ? 'Nothing here for this filter.' : 'No transactions yet.'}</p>`; return; }
-  let lastDay = '', html = '';
-  rows.slice(0, _txShown).forEach((it) => {
-    const idx = _items.indexOf(it), day = dayLabel(it.at), pos = it.amount >= 0;
-    if (day !== lastDay) { html += `<div class="tx-day">${CP.esc(day)}</div>`; lastDay = day; }
-    const time = new Date(it.at).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' });
-    const chip = it.chip ? `<span class="tx-st ${it.status}">${CP.esc(it.chip)}</span>` : (it.status !== 'success' ? `<span class="tx-st ${it.status}">${ST_TEXT[it.status]}</span>` : '');
-    html += `<div class="tx-row tap" role="button" tabindex="0" data-i="${idx}">
-      <div class="tx-ico ${pos ? 'pos' : 'neg'}">${pos ? ARROW_IN : ARROW_OUT}</div>
-      <div class="tx-main"><b>${CP.esc(it.title)}</b><span class="tx-note">${CP.esc(time)}${it.sub ? ' · ' + CP.esc(it.sub) : ''}</span></div>
-      <div class="tx-side"><span class="tx-amt ${pos ? 'pos' : 'neg'}${it.status === 'failed' ? ' dim' : ''}">${pos ? '+' : ''}${window.CPPay.fmtNaira(it.amount)}</span>${chip}</div></div>`;
-  });
-  if (rows.length > _txShown || _ledgerMayHaveMore) html += `<button type="button" class="tx-more" id="txMore">Show more</button>`;
-  list.innerHTML = html;
-}
-let _ledgerMayHaveMore = false;
-
-document.getElementById('txChips').addEventListener('click', (e) => {
-  const b = e.target.closest('.tx-chip'); if (!b) return;
-  _txFilter = b.dataset.f; _txShown = 25; renderTx();
-});
+// Copy a transaction reference
 document.getElementById('txList').addEventListener('click', async (e) => {
-  if (e.target.closest('#txMore')) {
-    _txShown += 25;
-    if (_ledgerMayHaveMore && _txShown > _items.filter(passes).length) { _txLimit += 200; await loadTransactions(); } else renderTx();
-    return;
-  }
-  const row = e.target.closest('.tx-row.tap'); if (!row) return;
-  const it = _items[Number(row.dataset.i)]; if (it) window.CPReceiptArt.view(receiptFor(it));
+  const rb = e.target.closest('.rc-btn');
+  if (rb) { showTxReceipt(window._txs && window._txs[Number(rb.dataset.tx)]); return; }
+  const btn = e.target.closest('.tx-copy');
+  if (!btn) return;
+  const ref = btn.dataset.ref;
+  try { await navigator.clipboard.writeText(ref); }
+  catch (_) { const ta = document.createElement('textarea'); ta.value = ref; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove(); }
+  const old = btn.innerHTML; btn.classList.add('done'); btn.textContent = 'Copied ✓';
+  setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = old; }, 1400);
 });
-document.getElementById('txList').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tap')) { e.preventDefault(); e.target.click(); } });
 
-// Card / bank-transfer payments never touch the wallet ledger, so pull them in too — everything in one place.
-async function loadExtras() {
-  const out = [], NGN = window.CPTx.NGN;
-  const safe = async (fn) => { try { await fn(); } catch (e) { console.warn('history source skipped:', e.message); } };
-  await Promise.all([
-    safe(async () => {
-      const r = await window.CPPay.vtuHistory();
-      (r.orders || []).filter((o) => o.payment_method !== 'wallet' && String(o.status).toLowerCase() !== 'awaiting_payment').forEach((o) => out.push({
-        at: o.created_at, kind: 'purchases', title: o.kind === 'data' ? 'Data bundle' : 'Airtime', sub: [o.network, o.phone].filter(Boolean).join(' · '),
-        amount: -((Number(o.amount_kobo) || 0) + (Number(o.service_fee_kobo) || 0)), status: normStatus(o.status), ref: o.txn_ref || o.id, paidWith: 'Card / bank transfer',
-        chip: o.refunded ? 'Refunded' : undefined }));
-    }),
-    safe(async () => {
-      const r = await window.CPPay.billHistory();
-      (r.transactions || []).filter((o) => o.payment_method !== 'wallet').forEach((o) => out.push({
-        at: o.created_at, kind: 'purchases', title: o.service_type === 'electricity' ? 'Electricity' : 'Cable TV', sub: [o.provider_name, o.iuc_or_meter].filter(Boolean).join(' · '),
-        amount: -Math.round(Number(o.total_amount) * 100), status: normStatus(o.status), ref: o.txn_ref || o.id, paidWith: 'Card / bank transfer', chip: o.refunded ? 'Refunded' : undefined }));
-    }),
-    safe(async () => {
-      const { data } = await window.sb.from('escrow_orders').select('id, kind, amount_kobo, status, payment_method, created_at, paystack_reference').eq('buyer_id', myUserId).in('status', ['paid_escrow', 'released', 'refunded']).order('created_at', { ascending: false }).limit(60);
-      (data || []).filter((o) => o.payment_method !== 'wallet').forEach((o) => out.push({
-        at: o.created_at, kind: 'purchases', title: o.kind === 'swift' ? 'Swift delivery' : 'Marketplace purchase', sub: o.status === 'paid_escrow' ? 'Held until confirmed' : '',
-        amount: -Number(o.amount_kobo), status: o.status === 'refunded' ? 'failed' : 'success', chip: o.status === 'refunded' ? 'Refunded' : undefined, ref: o.paystack_reference || o.id, paidWith: 'Card / bank transfer' }));
-    }),
-    safe(async () => {
-      const { data } = await window.sb.from('food_orders').select('id, amount_kobo, status, payment_method, created_at, paystack_reference').eq('buyer_id', myUserId).in('status', ['paid', 'delivered', 'released', 'refunded']).order('created_at', { ascending: false }).limit(60);
-      (data || []).filter((o) => o.payment_method !== 'wallet').forEach((o) => out.push({
-        at: o.created_at, kind: 'purchases', title: 'Food order', sub: o.status === 'paid' || o.status === 'delivered' ? 'Held until confirmed' : '',
-        amount: -Number(o.amount_kobo), status: o.status === 'refunded' ? 'failed' : 'success', chip: o.status === 'refunded' ? 'Refunded' : undefined, ref: o.paystack_reference || o.id, paidWith: 'Card / bank transfer' }));
-    }),
-  ]);
-  return out;
+// ----- receipts from history -----
+function showTxReceipt(t) {
+  if (!t) return;
+  const NGN = window.CPTx.NGN, note = cleanNote(t.note), m = String(t.note || '').match(/\[ref:([^\]]+)\]/);
+  window.CPTx.view({
+    state: 'success', title: labelFor(t.type), amountKobo: Math.abs(t.amount_kobo), name: (m && m[1]) || t.id,
+    rows: [['Type', labelFor(t.type)], ['Direction', t.amount_kobo >= 0 ? 'Money in' : 'Money out'], ['Amount', NGN(Math.abs(t.amount_kobo))], ['Details', note], ['Reference', (m && m[1]) || t.reference || t.paystack_reference || String(t.id || '')], ['Date', fmtWhen(t.created_at)], ['Status', 'Successful']],
+  });
 }
+document.getElementById('wdList').addEventListener('click', (e) => {
+  const rb = e.target.closest('.rc-btn'); if (!rb) return;
+  const w = window._wds && window._wds[Number(rb.dataset.wd)]; if (!w) return;
+  const NGN = window.CPTx.NGN;
+  window.CPTx.view({
+    state: w.status === 'success' ? 'success' : w.status === 'pending' ? 'pending' : 'failed', title: 'Withdrawal', amountKobo: w.withdrawal_amount, name: w.reference,
+    note: w.status === 'failed' ? 'This withdrawal could not be completed and the money was returned to your wallet.' : undefined,
+    rows: [['To', [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ')], ['Account name', w.account_name], ['Amount', NGN(w.withdrawal_amount)], ['Fee', NGN(w.withdrawal_fee)], ['Amount received', NGN(w.net_amount)], ['Reference', w.reference], ['Date', fmtWhen(w.created_at)], ['Status', { success: 'Successful', pending: 'Processing', failed: 'Failed · refunded' }[w.status] || w.status]],
+  });
+});
 
-let _txAgain = false, _extrasCache = null;
-async function loadTransactions() {
-  if (_txBusy) { _txAgain = true; return; }   // a refresh asked for while one is running is not lost — it runs right after
-  _txBusy = true;
-  const list = document.getElementById('txList');
+async function loadWithdrawals() {
+  const box = document.getElementById('wdList'); if (!box) return;
+  const f = (k) => window.CP.fmtNaira(k / 100);
   try {
-    const [ledger, wdRes, extras] = await Promise.all([
-      window.CPPay.getTransactions(myUserId, _txLimit),
-      window.sb.from('wallet_withdrawals').select('*').eq('user_id', myUserId).order('created_at', { ascending: false }).limit(100).then((r) => r.error ? { data: [] } : r),
-      (_extrasCache && Date.now() - _extrasCache.at < 60000) ? _extrasCache.data : loadExtras().then((d) => { _extrasCache = { at: Date.now(), data: d }; return d; }),
-    ]);
-    _ledgerMayHaveMore = ledger.length >= _txLimit;
-    _items = buildItems(ledger, wdRes.data || [], extras);
-    renderTx();
-    // Anything still "Processing"? Ask the server to settle it with the bank, then refresh once.
-    if (!window._wdSynced && (wdRes.data || []).some((w) => w.status === 'pending')) {
+    const { data, error } = await window.sb.from('wallet_withdrawals').select('*').eq('user_id', myUserId).order('created_at', { ascending: false }).limit(30);
+    if (error) throw error;
+    if (!data.length) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">No withdrawals yet.</p>'; return; }
+    const label = { success: 'Sent', pending: 'Processing', failed: 'Failed · refunded' };
+    window._wds = data;
+    box.innerHTML = data.map((w, i) => {
+      const bank = [w.bank_name, w.account_number_last4 ? '•••• ' + w.account_number_last4 : ''].filter(Boolean).join(' ') || 'Bank account';
+      const d = new Date(w.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return `<div class="wd-item"><div class="wd-top"><b>${CP.esc(bank)}</b><span class="wd-st ${CP.esc(w.status)}">${CP.esc(label[w.status] || w.status)}</span></div>
+        <div class="wd-grid"><span>Amount</span><b>${f(w.withdrawal_amount)}</b><span>Fee</span><b>${f(w.withdrawal_fee)}</b><span>Net received</span><b>${f(w.net_amount)}</b></div>
+        <div class="wd-date">${CP.esc(d)} <button class="tx-copy rc-btn" data-wd="${i}" style="margin-left:8px">Receipt</button></div></div>`;
+    }).join('');
+    // Anything still "Processing"? Ask the server to settle it (it checks with the bank), then refresh once.
+    if (!window._wdSynced && data.some(w => w.status === 'pending')) {
       window._wdSynced = true;
-      window.CPPay.syncWithdrawals().then((r) => { if (r && r.results && r.results.some((x) => x.status !== 'pending')) refreshWallet(); }).catch(() => {});
+      window.CPPay.syncWithdrawals().then(r => { if (r && r.results && r.results.some(x => x.status !== 'pending')) { loadWithdrawals(); refreshWallet(); } }).catch(() => {});
     }
-  } catch (err) {
-    console.error('Wallet activity load error:', err);
-    list.innerHTML = `<p style="color:var(--danger);font-size:13px;">Couldn't load your transactions: ${CP.esc(err.message)}</p>`;
-  } finally { _txBusy = false; if (_txAgain) { _txAgain = false; loadTransactions(); } }
+  } catch (err) { box.innerHTML = '<p style="color:var(--text3);font-size:13px;">Withdrawal history will appear here.</p>'; console.warn('withdrawals load:', err.message); }
 }
 
 async function refreshWallet() {
+  loadWithdrawals();
   const balanceEl = document.getElementById('walletBalance');
+  const list = document.getElementById('txList');
+
   try {
     const balance = await window.CPPay.getWalletBalance(myUserId);
     window._walletBalanceText = window.CPPay.fmtNaira(balance); applyBalanceVisibility();
-    window._lastBalance = balance;
   } catch (err) {
     console.error('Wallet balance load error:', err);
     balanceEl.textContent = '⚠️ Error';
     balanceEl.title = err.message || 'Could not load balance';
   }
-  await loadTransactions();
-}
 
-// After paying (card OR bank transfer) the credit can land a few seconds later, via Paystack's own notification.
-// Keep checking for about a minute so the balance and the list update by themselves.
-function watchForCredit() {
-  [3000, 8000, 15000, 25000, 40000, 60000].forEach((ms) => setTimeout(async () => {
-    try { const b = await window.CPPay.getWalletBalance(myUserId); if (b !== window._lastBalance) refreshWallet(); } catch (_) {}
-  }, ms));
+  try {
+    const txs = await window.CPPay.getTransactions(myUserId);
+    if (!txs.length) { list.innerHTML = `<p style="color:var(--text3);font-size:13px;">No activity yet.</p>`; return; }
+    const ARROW_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+    const ARROW_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    window._txs = txs;
+    list.innerHTML = txs.map((t, i) => {
+      const pos = t.amount_kobo >= 0;
+      const ref = t.reference || t.paystack_reference || t.id || '';
+      const when = new Date(t.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' });
+      return `
+      <div class="tx-row">
+        <div class="tx-ico ${pos ? 'pos' : 'neg'}">${pos ? ARROW_IN : ARROW_OUT}</div>
+        <div class="tx-main"><b>${labelFor(t.type)}</b><span class="tx-note">${when}${cleanNote(t.note) ? ' · ' + CP.esc(cleanNote(t.note)) : ''}</span></div>
+        <div class="tx-side">
+          <span class="tx-amt ${pos ? 'pos' : 'neg'}">${pos ? '+' : ''}${window.CPPay.fmtNaira(t.amount_kobo)}</span>
+          ${ref ? `<button class="tx-copy" data-ref="${CP.esc(String(ref))}">${COPY} Copy reference</button>` : ''}
+          <button class="tx-copy rc-btn" data-tx="${i}">Receipt</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    console.error('Wallet activity load error:', err);
+    list.innerHTML = `<p style="color:var(--danger);font-size:13px;">Couldn't load wallet activity: ${CP.esc(err.message)}</p>`;
+  }
 }
-// Coming back to the app (after a bank-transfer app, say) always shows the latest.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && myUserId) refreshWallet(); });
-
 // Withdrawal rows carry an internal "[ref:wd_…]" tag the server uses for matching — hide it.
 function cleanNote(n) { return String(n || '').replace(/\s*\[ref:[^\]]*\]/g, '').trim(); }
 function labelFor(type) {
@@ -578,17 +554,13 @@ document.getElementById('fundSubmitBtn').addEventListener('click', async (e) => 
     const userId = await ensureUserId();
     if (!userId) throw new Error('Missing your user ID — please reload the page and try again');
     const { data: { session } } = await window.sb.auth.getSession();
-    window._lastBalance = (window._lastBalance == null) ? await window.CPPay.getWalletBalance(userId) : window._lastBalance;
-    const paid = await window.CPPay.fundWallet({ userId, email: session.user.email, amountKobo: window.CPPay.nairaToKobo(amount) });
+    await window.CPPay.fundWallet({ userId, email: session.user.email, amountKobo: window.CPPay.nairaToKobo(amount) });
     closeModal('fundModal');
     document.getElementById('fundAmount').value = '';
-    await refreshWallet();
-    if (paid && paid.pending) alert('We have your payment and are confirming it with your bank. Your balance will update by itself in a moment.');
-    else alert('Wallet funded!');
-    watchForCredit();
+    alert('Wallet funded!');
+    refreshWallet();
   } catch (err) {
     if (err.message !== 'Payment window closed') alert(err.message || 'Funding failed');
-    else { refreshWallet(); watchForCredit(); }   // closed the window after a bank transfer? the credit may still arrive
   } finally {
     btn.disabled = false; btn.textContent = 'Continue to payment';
   }

@@ -1818,7 +1818,7 @@ function openDeliveryMap(order, opts = {}) {
       <div class="dmap-stop${activeLeg === 'pickup' ? ' active' : ''}" data-leg="pickup">
         <div class="dmap-stop-dot pickup">●</div>
         <div class="dmap-stop-text">
-          <b>${escHtml(order.pickup_place || 'Seller — pickup')}</b>
+          <b>${order.pickup_place || 'Seller — pickup'}</b>
           <span>${role === 'runner' ? 'Collect the item from the seller here' : 'Where your item is picked up from'}</span>
         </div>
         <button class="dmap-stop-nav-btn" data-lat="${pickup[0]}" data-lng="${pickup[1]}">↗ Navigate</button>
@@ -1827,7 +1827,7 @@ function openDeliveryMap(order, opts = {}) {
       <div class="dmap-stop${activeLeg === 'dropoff' ? ' active' : ''}" data-leg="dropoff">
         <div class="dmap-stop-dot dropoff">■</div>
         <div class="dmap-stop-text">
-          <b>${escHtml(order.dropoff_place || 'Buyer — drop-off')}</b>
+          <b>${order.dropoff_place || 'Buyer — drop-off'}</b>
           <span>${role === 'runner' ? 'Hand the item to the buyer here' : 'Where it gets delivered to you'}</span>
         </div>
         <button class="dmap-stop-nav-btn" data-lat="${dropoff[0]}" data-lng="${dropoff[1]}">↗ Navigate</button>
@@ -2231,6 +2231,8 @@ function bindRequestForm(userId, universityId) {
       pickup_place, dropoff_place,
       pickup_lat, pickup_lng, dropoff_lat, dropoff_lng,
       note: note || null,
+      pickup_pin: genPin(),
+      delivery_pin: genPin(),
       created_at: new Date().toISOString(),
     });
 
@@ -2342,14 +2344,9 @@ async function loadActiveOrder(userId) {
     }
   }
 
-  // PINs live in a table only the buyer can read.
-  try {
-    const { data: pins } = await window.sb.from('swift_order_pins').select('pickup_pin, delivery_pin').eq('order_id', data.id).maybeSingle();
-    if (pins) { data.pickup_pin = pins.pickup_pin; data.delivery_pin = pins.delivery_pin; }
-  } catch (_) { /* older orders still carry the PIN on the order row */ }
   card.innerHTML = `
     <div class="swift-status-pill">🛵 ${STATUS_LABEL[data.status] || data.status}</div>
-    <h3>${escHtml(data.pickup_place || data.dropoff_place || 'Your delivery')}</h3>
+    <h3>${data.pickup_place || data.dropoff_place || 'Your delivery'}</h3>
     <p>${CP.esc(data.note || 'Track your delivery status here.')}</p>
     ${pinRow(data)}
     <div class="swift-map" id="buyerMap"></div>
@@ -2476,31 +2473,15 @@ async function renderRunnerDashboard(runner) {
 
 // Shared by the inline PIN form and the full-screen map's PIN box, so both
 // paths behave identically. Returns true on success (caller can close the map).
-// PINs are checked on the server (the runner's phone never receives them).
-async function swiftCheckPin(orderId, step, pin) {
-  const { data: { session } } = await window.sb.auth.getSession();
-  let r, j = {};
-  try {
-    r = await fetch('/api/wallet/swift-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session?.access_token || '') },
-      body: JSON.stringify({ order_id: orderId, step, pin: String(pin || '').trim() }),
-    });
-    j = await r.json().catch(() => ({}));
-  } catch (_) { alert('No connection — please try again.'); return false; }
-  if (!r.ok) { alert(j.error || 'Could not check the PIN.'); return false; }
-  return true;
-}
-
 async function confirmPickup(data, runner, entered) {
-  if (!(await swiftCheckPin(data.id, 'pickup', entered))) return false;
+  if (String(entered) !== String(data.pickup_pin)) { alert('Wrong pickup PIN.'); return false; }
   await window.sb.from('swift_orders').update({ status: 'picked_up', updated_at: new Date().toISOString() }).eq('id', data.id);
   loadRunnerActiveOrder(runner);
   return true;
 }
 
 async function confirmDelivery(data, runner, entered) {
-  if (!(await swiftCheckPin(data.id, 'delivery', entered))) return false;
+  if (String(entered) !== String(data.delivery_pin)) { alert('Wrong delivery PIN.'); return false; }
   await window.sb.from('swift_orders').update({ status: 'delivered', updated_at: new Date().toISOString() }).eq('id', data.id);
   // Correct PIN = proof of delivery -> auto-release escrow to the runner (no commission), no buyer tap needed.
   const { data: escrow } = await window.sb.from('escrow_orders').select('*').eq('swift_order_id', data.id).maybeSingle();
@@ -2532,7 +2513,7 @@ async function loadRunnerActiveOrder(runner) {
     if (!escrow || escrow.status === 'awaiting_payment') {
       card.innerHTML = `
         <div class="swift-status-pill">⏳ Waiting on buyer</div>
-        <h3>${escHtml(data.pickup_place || 'Pickup location')}</h3>
+        <h3>${data.pickup_place || 'Pickup location'}</h3>
         <p>The buyer hasn't funded escrow yet — you'll be able to enter the pickup PIN as soon as they pay.</p>
         ${disputeButton(data.id, myUserId, data.buyer_id)}
       `;
@@ -2540,7 +2521,7 @@ async function loadRunnerActiveOrder(runner) {
     }
     card.innerHTML = `
       <div class="swift-status-pill">📍 Heading to pickup</div>
-      <h3>${escHtml(data.pickup_place || 'Pickup location')}</h3>
+      <h3>${data.pickup_place || 'Pickup location'}</h3>
       <p>Ask for the pickup PIN and enter it here to confirm you've collected the item.</p>
       <div class="pin-entry-row">
         <input type="text" id="pickupPinInput" placeholder="4-digit PIN" maxlength="4" inputmode="numeric">
@@ -2563,7 +2544,7 @@ async function loadRunnerActiveOrder(runner) {
   if (data.status === 'picked_up') {
     card.innerHTML = `
       <div class="swift-status-pill">📦 Out for delivery</div>
-      <h3>${escHtml(data.dropoff_place || 'Drop-off location')}</h3>
+      <h3>${data.dropoff_place || 'Drop-off location'}</h3>
       <p>Enter the delivery PIN from the buyer once you've handed it over.</p>
       <div class="pin-entry-row">
         <input type="text" id="deliveryPinInput" placeholder="4-digit PIN" maxlength="4" inputmode="numeric">
@@ -2624,7 +2605,7 @@ async function loadIncomingOrders(runner) {
 
   list.innerHTML = data.map(o => `
     <div class="order-req-card" data-id="${o.id}">
-      <div class="order-req-top"><span>${escHtml(o.pickup_place || 'Pickup on campus')}</span><span>${o.fee ? window.CP.fmtNaira(o.fee) : ''}</span></div>
+      <div class="order-req-top"><span>${o.pickup_place || 'Pickup on campus'}</span><span>${o.fee ? window.CP.fmtNaira(o.fee) : ''}</span></div>
       ${o.fee ? `<div class="order-req-sub" style="color:var(--money);font-weight:700">Price set by requester \u00B7 you earn ${window.CP.fmtNaira(o.fee)}</div>` : ''}
       <div class="order-req-sub">${CP.esc(o.note || o.errand_type || 'Delivery request')} · ${window.CP.timeAgo(o.created_at)}</div>
       <div class="order-req-actions">

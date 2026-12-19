@@ -1541,14 +1541,13 @@ loginForm.addEventListener('submit', async (e) => {
     const synthetic = await window.sb.auth.signInWithPassword({ email: phoneToSyntheticEmail(phone), password });
     if (!synthetic.error) { window.location.href = cpReturnTo(); return; }
 
-    // The server checks the password itself and returns a session — the account's email is never sent to the browser.
     const lookupRes = await fetch('/api/lookup-email-by-phone', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, password }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }),
     });
-    const lookupData = await lookupRes.json().catch(() => ({}));
-    if (!lookupRes.ok) { showError(lookupData.error || 'Wrong phone number or password.'); return; }
+    const lookupData = await lookupRes.json();
+    if (!lookupRes.ok) { showError(lookupData.error || 'No account found for that phone number'); return; }
 
-    const { error } = await window.sb.auth.setSession({ access_token: lookupData.access_token, refresh_token: lookupData.refresh_token });
+    const { error } = await window.sb.auth.signInWithPassword({ email: lookupData.email, password });
     if (error) { showError(error); return; }
     window.location.href = cpReturnTo();
   } catch (thrown) {

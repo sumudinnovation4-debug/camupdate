@@ -58,15 +58,8 @@ async function handler(req, res) {
       if (!reference || d.status !== 'success') return res.status(200).json({ ok: true, ignored: true });
       let meta = d.metadata;
       if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (_) { meta = null; } }
-      let order_type = meta && meta.order_type;
-      let order_id = meta && meta.order_id;
-      if (!['escrow', 'food', 'wallet_topup', 'vtu', 'bill'].includes(order_type) || !order_id) {
-        // The popup dropped our metadata — use the record we saved when the payment was started.
-        try {
-          const { data: intent } = await sb.from('payment_intents').select('order_type, order_id').eq('reference', reference).maybeSingle();
-          if (intent) { order_type = intent.order_type; order_id = intent.order_id; }
-        } catch (_) { /* table not created yet */ }
-      }
+      const order_type = meta && meta.order_type;
+      const order_id = meta && meta.order_id;
       if (!['escrow', 'food', 'wallet_topup', 'vtu', 'bill'].includes(order_type) || !order_id) {
         // Not one of ours (or the popup dropped our metadata). The browser's /verify call
         // still handles it; there is nothing safe to guess here.

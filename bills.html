@@ -210,8 +210,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=10"></script>
-<script src="receipt-art.js?v=1"></script>
-<script src="receipt.js?v=4"></script>
+<script src="receipt.js?v=3"></script>
 <script>
 const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
@@ -391,7 +390,7 @@ function showResult(o) {
   const k = o.status === 'SUCCESS' ? 'ok' : (o.status === 'FAILED' || o.status === 'REFUNDED') ? 'bad' : 'wait';
   $('barTitle').textContent = 'Receipt';
   $('app').innerHTML = RES[k](o) + receiptHTML(o);
-  window.CPReceipt && CPReceipt.add($('app'), { title: 'Bill payment' });
+  window.CPReceipt && CPReceipt.add($('app'));
   window.scrollTo(0, 0);
   $('doneBtn').onclick = () => { location.href = isGuest() ? 'index.html' : 'home.html'; };
   $('againBtn').onclick = () => { S.step = 'form'; Object.assign(S, { acct: '', amt: '', phone: '', plan: null, order: null, guestToken: null, busy: false }); resetVerify(); loadHistory(); draw(); };

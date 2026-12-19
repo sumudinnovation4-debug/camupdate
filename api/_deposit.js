@@ -130,6 +130,20 @@ async function creditDeposit(sb, { chargeId, userId, by, resolvedBy }) {
   try { return await creditDepositFallback(sb, { chargeId, userId, by, resolvedBy }); }
   catch (e) { throw new Error(`bachs_credit_deposit failed: ${error.message} | fallback: ${e.message}`); }
 }
+// The wallet ledger row for a bank-transfer top-up. Normally carries our `reference`; if the database has no `reference` column yet
+// (run sql/wallet-reference.sql) the row is written without it, tagged in the note instead, so a top-up is never blocked by the schema.
+async function insertTopupLedger(sb, { userId, amountKobo, key }) {
+  const ref = `bachs_dep_${key}`;
+  let { error } = await sb.from('wallet_transactions').insert({ user_id: userId, type: 'wallet_topup', amount_kobo: amountKobo, note: 'Bank transfer deposit', reference: ref });
+  let tagged = false;
+  if (error && /reference/i.test(error.message || '')) {
+    tagged = true;
+    ({ error } = await sb.from('wallet_transactions').insert({ user_id: userId, type: 'wallet_topup', amount_kobo: amountKobo, note: `Bank transfer deposit [ref:dep_${key}]` }));
+  }
+  const undo = async () => { try { if (tagged) await sb.from('wallet_transactions').delete().eq('user_id', userId).eq('type', 'wallet_topup').like('note', `%[ref:dep_${key}]%`); else await sb.from('wallet_transactions').delete().eq('reference', ref); } catch (_) {} };
+  return { error, undo };
+}
+
 async function creditDepositFallback(sb, { chargeId, userId, by, resolvedBy }) {
   const { adjustWallet } = require('./_lib');
   const now = new Date().toISOString();
@@ -138,13 +152,13 @@ async function creditDepositFallback(sb, { chargeId, userId, by, resolvedBy }) {
     .eq('charge_id', chargeId).neq('status', 'credited').select('amount_kobo, currency');
   if (cErr) throw new Error(`could not claim deposit: ${cErr.message}`);
   if (!claimed || !claimed.length) return 'already';
-  const d = claimed[0], ref = `bachs_dep_${chargeId}`;
+  const d = claimed[0];
   const undo = async () => { try { await sb.from('bachs_deposits').update({ status: 'review', credited_at: null, updated_at: new Date().toISOString() }).eq('charge_id', chargeId); } catch (_) {} };
   if (d.currency !== 'NGN' || !(Number(d.amount_kobo) > 0)) { await undo(); throw new Error('bad deposit'); }
-  const { error: txErr } = await sb.from('wallet_transactions').insert({ user_id: userId, type: 'wallet_topup', amount_kobo: d.amount_kobo, note: 'Bank transfer deposit', reference: ref });
-  if (txErr) { await undo(); throw new Error(`ledger: ${txErr.message}`); }
+  const led = await insertTopupLedger(sb, { userId, amountKobo: d.amount_kobo, key: chargeId });
+  if (led.error) { await undo(); throw new Error(`ledger: ${led.error.message}`); }
   try { await adjustWallet(sb, userId, Number(d.amount_kobo)); }
-  catch (e) { await sb.from('wallet_transactions').delete().eq('reference', ref); await undo(); throw new Error(`wallet: ${e.message}`); }
+  catch (e) { await led.undo(); await undo(); throw new Error(`wallet: ${e.message}`); }
   return 'credited';
 }
 
@@ -259,13 +273,10 @@ async function releaseHeldCheckout(sb, order) {
   const { data: claimed } = await sb.from('bachs_checkouts').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('checkout_id', order.checkout_id).eq('status', 'review').select('checkout_id');
   if (!claimed || !claimed.length) return 'review';
   const { adjustWallet } = require('./_lib');
-  const ref = `bachs_dep_${key}`;
-  const { data: dup } = await sb.from('wallet_transactions').select('id').eq('reference', ref).maybeSingle();
-  if (dup) return 'paid';
-  const { error: txErr } = await sb.from('wallet_transactions').insert({ user_id: order.user_id, type: 'wallet_topup', amount_kobo: order.amount_kobo, note: 'Bank transfer deposit', reference: ref });
-  if (txErr) { await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`ledger: ${txErr.message}`); }
+  const led = await insertTopupLedger(sb, { userId: order.user_id, amountKobo: order.amount_kobo, key });
+  if (led.error) { await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`ledger: ${led.error.message}`); }
   try { await adjustWallet(sb, order.user_id, Number(order.amount_kobo)); }
-  catch (e) { await sb.from('wallet_transactions').delete().eq('reference', ref); await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`wallet: ${e.message}`); }
+  catch (e) { await led.undo(); await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`wallet: ${e.message}`); }
   return 'paid';
 }
 // Releases EVERY checkout top-up an earlier version parked for a person (optionally only one student's), whatever the reason.

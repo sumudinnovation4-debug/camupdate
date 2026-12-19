@@ -234,19 +234,42 @@ async function handleCheckoutPayment(sb, ev, eventId) {
 async function releaseHeldCheckout(sb, order) {
   const key = checkoutKey(order.checkout_id);
   const { data: row } = await sb.from('bachs_deposits').select('*').eq('charge_id', key).maybeSingle();
-  if (!row || row.status !== 'review' || row.review_reason === 'no_match') return 'review';
-  if (row.user_id && row.user_id !== order.user_id) return 'review';
-  await creditDeposit(sb, { chargeId: key, userId: order.user_id, by: 'checkout' });
-  await markCheckout(sb, order.checkout_id, 'paid');
+  if (row && row.status === 'credited') { await markCheckout(sb, order.checkout_id, 'paid'); return 'paid'; }
+  if (row && (row.status !== 'review' || row.review_reason === 'no_match')) return 'review';
+  if (row && row.user_id && row.user_id !== order.user_id) return 'review';
+  if (row) { await creditDeposit(sb, { chargeId: key, userId: order.user_id, by: 'checkout' }); await markCheckout(sb, order.checkout_id, 'paid'); return 'paid'; }
+  // No deposit record at all but our checkout row says the payment arrived and was held: credit it straight from the checkout row.
+  const { data: claimed } = await sb.from('bachs_checkouts').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('checkout_id', order.checkout_id).eq('status', 'review').select('checkout_id');
+  if (!claimed || !claimed.length) return 'review';
+  const { adjustWallet } = require('./_lib');
+  const ref = `bachs_dep_${key}`;
+  const { data: dup } = await sb.from('wallet_transactions').select('id').eq('reference', ref).maybeSingle();
+  if (dup) return 'paid';
+  const { error: txErr } = await sb.from('wallet_transactions').insert({ user_id: order.user_id, type: 'wallet_topup', amount_kobo: order.amount_kobo, note: 'Bank transfer deposit', reference: ref });
+  if (txErr) { await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`ledger: ${txErr.message}`); }
+  try { await adjustWallet(sb, order.user_id, Number(order.amount_kobo)); }
+  catch (e) { await sb.from('wallet_transactions').delete().eq('reference', ref); await sb.from('bachs_checkouts').update({ status: 'review', paid_at: null }).eq('checkout_id', order.checkout_id); throw new Error(`wallet: ${e.message}`); }
   return 'paid';
 }
-// Releases EVERY checkout top-up that an earlier version parked in the review queue (optionally only one student's). Returns how many.
+// Releases EVERY checkout top-up an earlier version parked for a person (optionally only one student's), whatever the reason.
+// Two passes: (1) our checkout rows marked "review", (2) the held deposit records themselves (what Control Centre → Deposits lists)
+// that belong to a checkout and already carry a student. Returns { n, errors }.
 async function releaseAllHeldCheckouts(sb, userId) {
+  let n = 0; const errors = [];
+  const guard = async (label, fn) => { try { if ((await fn()) === 'paid') n++; } catch (e) { console.error('release failed:', label, e.message); errors.push(String(e.message).slice(0, 300)); } };
   let q = sb.from('bachs_checkouts').select('*').eq('status', 'review');
   if (userId) q = q.eq('user_id', userId);
   const { data: rows } = await q.limit(200);
-  let n = 0; const errors = [];
-  for (const o of rows || []) { try { if ((await releaseHeldCheckout(sb, o)) === 'paid') n++; } catch (e) { console.error('release failed:', o.checkout_id, e.message); errors.push(String(e.message).slice(0, 300)); } }
+  for (const o of rows || []) await guard(o.checkout_id, () => releaseHeldCheckout(sb, o));
+
+  let dq = sb.from('bachs_deposits').select('charge_id, user_id, checkout_id, review_reason').eq('status', 'review').not('checkout_id', 'is', null).not('user_id', 'is', null);
+  if (userId) dq = dq.eq('user_id', userId);
+  const { data: held } = await dq.limit(200);
+  for (const d of held || []) await guard(d.charge_id, async () => {
+    const out = await creditDeposit(sb, { chargeId: d.charge_id, userId: d.user_id, by: 'checkout' });
+    await markCheckout(sb, d.checkout_id, 'paid');
+    return out === 'credited' || out === 'already' ? 'paid' : out;
+  });
   return { n, errors };
 }
 

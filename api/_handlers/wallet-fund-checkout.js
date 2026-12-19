@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const wantSync = String(req.query.sync || '') === '1' && B.configured();
       // A checkout is worth asking Bachs about while it is open, and for a week after it "expired" (money can still land late).
-      const checkable = (r) => r.status === 'open' || (r.status === 'expired' && Date.now() - new Date(r.created_at).getTime() < 7 * 86400 * 1000);
+      const checkable = (r) => r.status === 'open' || r.status === 'review' || (r.status === 'expired' && Date.now() - new Date(r.created_at).getTime() < 7 * 86400 * 1000);
       const syncRow = async (r) => {
         try {
           const st = await D.reconcileCheckout(sb, r);

@@ -205,8 +205,20 @@ async function handleCheckoutPayment(sb, ev, eventId) {
   const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
   return settleCheckoutDeposit(sb, {
     checkoutId, reference, userId, amountKobo: amount, settlementKobo: koboFromDecimal(p.settlement_amount), feeKobo: koboFromDecimal(p.processing_fee),
-    providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt, forceReview: st === 'ACCEPTED' ? 'accepted_other_terms' : null,
+    providerChargeId: p.charge_id ? String(p.charge_id) : null, eventId, bt, forceReview: st === 'ACCEPTED' && !(order && amount >= Number(order.amount_kobo)) ? 'accepted_other_terms' : null,   // ACCEPTED but the full requested amount arrived on OUR own checkout → credit; anything else → a person decides
   });
+}
+
+// A top-up an earlier version parked in the review queue as 'accepted_other_terms' although the full requested amount arrived on the
+// student's own checkout: release it (same atomic credit, so it can only happen once). Anything else stays for a person.
+async function releaseHeldCheckout(sb, order) {
+  const key = checkoutKey(order.checkout_id);
+  const { data: row } = await sb.from('bachs_deposits').select('*').eq('charge_id', key).maybeSingle();
+  if (!row || row.status !== 'review' || row.review_reason !== 'accepted_other_terms') return 'review';
+  if (Number(row.amount_kobo) < Number(order.amount_kobo) || (row.user_id && row.user_id !== order.user_id)) return 'review';
+  await creditDeposit(sb, { chargeId: key, userId: order.user_id, by: 'checkout' });
+  await markCheckout(sb, order.checkout_id, 'paid');
+  return 'paid';
 }
 
 // "I'm back" sync / safety net: ask Bachs about a checkout we think is still open. Returns its status as our row words it.
@@ -214,6 +226,7 @@ async function handleCheckoutPayment(sb, ev, eventId) {
 // the exact shape: a `completed` checkout is a collected payment; the amount comes from the charge when it is there, otherwise
 // from what we asked for (a fixed-price checkout only completes when that amount arrived).
 async function reconcileCheckout(sb, order) {
+  if (order.status === 'review') return releaseHeldCheckout(sb, order);
   const raw = (await B.getCheckout(order.checkout_id)) || {};
   const c = !raw.status && raw.data && typeof raw.data === 'object' ? raw.data : raw;   // tolerate a { data: {…} } wrapper
   const st = String(c.status || '').toLowerCase();
@@ -291,5 +304,5 @@ async function handleCollectionSucceeded(sb, ev, eventId) {
 
 module.exports = {
   payloadOf, checkoutIdOf, koboFromDecimal, ensureVirtualAccount, getOrCreateDepositCode, codesIn, matchDeposit, overLimit,
-  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, payerKey, singleLimitKobo, dailyLimitKobo,
+  creditDeposit, handleCollectionSucceeded, handleCheckoutPayment, reconcileCheckout, settleCheckoutDeposit, releaseHeldCheckout, payerKey, singleLimitKobo, dailyLimitKobo,
 };

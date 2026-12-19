@@ -495,6 +495,7 @@ async function topupTap(it, row) {
   if (!r) { fundBanner('bad', 'Could not check right now. Please try again in a moment.'); return; }
   if (r.credited_now_kobo > 0) return;
   const mine = (r.items || []).find((x) => x.checkout_id === it.topup.checkout_id);
+  if (mine && mine.status === 'review') { fundBanner('wait', '⏳ Your transfer <b>arrived</b>. It is held for a quick approval by our team and will reach your wallet as soon as it is released. Reference: <b>' + CP.esc(it.topup.reference) + '</b>'); return; }
   if (r.live === false) fundBanner('bad', '⚠️ Payments are in <b>test mode</b> right now, so a "successful" payment is a simulation and no real money reaches your wallet. Switch the Bachs key to the live key (sk_live_…) in Vercel.');
   else if (mine && mine.status === 'expired') fundBanner('bad', 'No money has arrived for this top-up and its 30-minute window closed. If you did send it, don\'t send again — it will be credited as soon as the bank partner confirms it. Reference: <b>' + CP.esc(it.topup.reference) + '</b>');
   else fundBanner('wait', 'The bank partner hasn\'t confirmed this transfer yet. If you already sent it, it can take a few minutes — this list updates by itself. Reference: <b>' + CP.esc(it.topup.reference) + '</b>');

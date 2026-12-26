@@ -46,13 +46,17 @@
 <script src="config.js?v=2"></script>
 <script src="payments.js?v=14"></script>
 <script>
+// config.js does not define these, so this page has to (without them the script died and stayed on "Loading…").
+const SUPABASE_URL = 'https://zgzamthhfykhjaldosvb.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4';
+window.addEventListener('error', (e) => { const a = document.getElementById('app'); if (a && a.textContent.trim() === 'Loading…') a.textContent = 'Page error: ' + e.message; });
 window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window.CPSession && window.CPSession.harden(window.sb);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const naira = (k) => '₦' + (Number(k) / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 const NETS = [['mtn', 'MTN'], ['airtel', 'Airtel'], ['glo', 'Glo'], ['9mobile', '9mobile']];
-const S = { net: 'mtn', plans: [], busy: false, pending: null };
+const S = { net: 'mtn', plans: [], mele: null, busy: false, pending: null };
 
 function toast(m) { const t = document.createElement('div'); t.textContent = m; t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:13px;z-index:60;max-width:88%;text-align:center'; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 
@@ -71,6 +75,17 @@ function askConfirm(msg) {
   });
 }
 
+// Which Mele Data plan id each plan is really using, checked against Mele's live list.
+function codeCard() {
+  const m = S.mele; if (!m) return '';
+  if (!m.live) return `<div class="ap-card"><h3>Mele plan codes: NOT CHECKED</h3><p>${esc(m.error || 'Mele did not answer.')} The codes saved in the app are being used unverified.</p></div>`;
+  const bad = m.checks.filter((c) => c.status !== 'match');
+  const line = (c) => `${esc(c.plan)} (${esc(c.type)}): ` + (c.status === 'remapped' ? `app had ${esc(c.table_id)}, now using Mele's ${esc(c.live_id)}` : `no matching Mele plan for code ${esc(c.table_id)}, not being sold`);
+  const all = m.checks.map((c) => `${esc(c.plan)} (${esc(c.type)}): ${esc(c.live_id || '—')}`).join('<br>');
+  return `<div class="ap-card"><h3>Mele plan codes: ${bad.length ? bad.length + ' did not match' : 'all match ✅'}</h3>
+    ${bad.length ? `<p>${bad.map(line).join('<br>')}</p>` : ''}<details><summary>Show every code</summary><p>${all}</p></details></div>`;
+}
+
 function draw() {
   const tabs = NETS.map(([k, l]) => `<button type="button" data-net="${k}" class="${S.net === k ? 'on' : ''}">${l}</button>`).join('');
   const bulk = `<div class="ap-card"><h3>Quick change for ${esc(NETS.find((n) => n[0] === S.net)[1])}</h3>
@@ -86,12 +101,12 @@ function draw() {
       <div class="ap-row"><input class="ap-in" type="number" inputmode="decimal" min="50" step="any" value="${(p.sell_kobo / 100).toString()}" aria-label="Your price in naira"><button class="ap-btn save" type="button">Save</button>${p.status !== 'system' ? '<button class="ap-btn ghost reset" type="button">Reset</button>' : ''}</div>
     </div>`;
   }).join('') : '<div class="ap-empty">No plans loaded for this network.</div>';
-  $('app').innerHTML = `<div class="ap-tabs">${tabs}</div>${bulk}<div id="plansBox">${list}</div>`;
+  $('app').innerHTML = `<div class="ap-tabs">${tabs}</div>${codeCard()}${bulk}<div id="plansBox">${list}</div>`;
 }
 
 async function load() {
   $('app').innerHTML = '<div class="ap-empty">Loading…</div>';
-  try { const r = await api({ op: 'list' }); S.plans = r.plans || []; draw(); }
+  try { const r = await api({ op: 'list' }); S.plans = r.plans || []; S.mele = r.mele || null; draw(); }
   catch (e) { $('app').innerHTML = `<div class="ap-empty">${esc(e.message || 'Could not load')}<br><br><button class="ap-btn" id="retry" type="button">Try again</button></div>`; $('retry').onclick = load; }
 }
 

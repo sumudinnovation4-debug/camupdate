@@ -76,8 +76,9 @@ async function getDataPlans(networkKey) {
   if (!r.ok) throw new Error(friendlyHttp(r, 'Could not load data plans'));
   let list = extractList(r.data).filter((p) => p && typeof p === 'object');
   if (list.some((p) => p.network || p.network_name || p.provider)) {
-    const only = list.filter((p) => net.match.test(String(p.network || p.network_name || p.provider || '')));
-    if (only.length) list = only;
+    const ids = { 1: 'MTN', 2: 'GLO', 3: '9MOBILE', 4: 'AIRTEL' };   // Mele's numeric network ids
+    // Never fall back to the whole list: that would let one network's plan ids be used for another.
+    list = list.filter((p) => { const n = p.network || p.network_name || p.provider || ''; return net.match.test(String(ids[n] || n)); });
   }
   const plans = list.map((p) => {
     const size = String(first(p, ['data_size', 'size', 'bundle', 'volume', 'data', 'databundle']));

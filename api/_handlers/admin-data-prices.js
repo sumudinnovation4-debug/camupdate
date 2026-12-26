@@ -7,10 +7,19 @@
 // Price changes take effect immediately for new orders. Orders already created keep the price they were created with.
 const { supabaseAdmin, setCors, requireUser } = require('../_lib');
 const { loadOverrides, effective } = require('../_prices');
+const mele = require('../_meledata');
+const { buildCatalog } = require('../_catalog');
 
 const NETWORKS = ['mtn', 'airtel', 'glo', '9mobile'];
 const MIN_KOBO = 5000;                      // ₦50
 const toKobo = (n) => Math.round(Number(n) * 100);
+
+async function codeReport(network) {
+  try {
+    const { checks } = buildCatalog(network, await mele.getDataPlans(network));
+    return { live: true, checks };
+  } catch (e) { return { live: false, error: e.message, checks: [] }; }
+}
 
 // The plan list exactly as the customer pipeline builds it, WITHOUT our overrides (we call the original handler directly).
 async function systemPlans(network) {
@@ -49,7 +58,7 @@ module.exports = async (req, res) => {
         return { code: p.code, name: p.name, size: p.size, validity: p.validity, small: !!p.small,
           system_kobo: Number(p.price_kobo), sell_kobo: e.price, status: e.source };   // system | override | paused
       });
-      return res.status(200).json({ network, plans: out });
+      return res.status(200).json({ network, plans: out, mele: await codeReport(network) });
     }
 
     if (op === 'set') {

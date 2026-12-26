@@ -53,26 +53,54 @@ const baseFeeKobo = () => { const n = Number(process.env.VTU_DATA_BASE_FEE_NAIRA
 const sourceForMB = () => 'SME';
 const smallLaneOK = () => true;
 
+// ---- matching our table to Mele's live list ------------------------------------------------
+// A plan id is only trusted if the live plan under it has the same size, validity and type. Otherwise we look for the
+// live plan that does match, and if there is none the plan is not sold (never send a wrong bundle).
+const liveMB = (p) => { const m = String(p.search || p.name || '').match(/(\d+(?:\.\d+)?)\s*(TB|GB|MB)\b/i); return m ? toMB(m[1] + m[2]) : 0; };
+const liveType = (p) => {
+  const t = `${p.type || ''} ${p.name || ''}`.toLowerCase();
+  if (/sme\s*2|data\s*share|hot|social|always/.test(t)) return 'OTHER';
+  if (/corp|\bc\.?\s?g\b/.test(t)) return 'CG';
+  if (/\bsme\b/.test(t)) return 'SME';
+  if (/gift/.test(t)) return 'OTHER';
+  return null;
+};
+const sameSize = (a, b) => a > 0 && Math.abs(a - b) / b < 0.03;      // 1GB listed as 1024MB is still 1GB
+function matchLive(live, id, size, days, type) {
+  const fits = (p, strict) => {
+    const d = daysOf(p.search || ''), t = liveType(p), mb = liveMB(p);
+    if (strict) return sameSize(mb, toMB(size)) && d === days && t === type;
+    return (!mb || sameSize(mb, toMB(size))) && (d === null || d === days) && (!t || t === type);
+  };
+  const own = live.get(String(id));
+  if (own && fits(own, false)) return own;
+  const others = [...live.values()].filter((p) => p.available !== false && fits(p, true));
+  return others.sort((a, b) => a.cost_kobo - b.cost_kobo)[0] || null;
+}
+
 // providerPlans (from Mele, may be empty if Mele didn't answer): [{ code, name, type, cost_kobo, available }]
 //   → the plans we show for `network`, smallest → biggest inside each tab.
 function buildCatalog(network, providerPlans) {
   const live = new Map((providerPlans || []).map((p) => [String(p.code), p]));
   const fee = baseFeeKobo();
-  const bySizeDays = new Map(); const unavailable = [];
+  const bySizeDays = new Map(); const unavailable = []; const checks = [];
   for (const [size, days, price, type, id] of ROWS[network] || []) {
-    const lp = live.get(String(id));
-    if (lp && lp.available === false) { unavailable.push(`${size} ${dayLabel(days)}`); continue; }     // Mele says it is switched off right now
+    // Mele answered → use only an id that really is this bundle. Mele silent → fall back to the table.
+    const lp = live.size ? matchLive(live, id, size, days, type) : null;
+    const code = lp ? String(lp.code) : String(id);
+    if (live.size) checks.push({ plan: `${size} ${dayLabel(days)}`, type, table_id: String(id), live_id: lp ? code : null, status: !lp ? 'missing' : code === String(id) ? 'match' : 'remapped' });
+    if (live.size && (!lp || lp.available === false)) { unavailable.push(`${size} ${dayLabel(days)}`); continue; }
     const cost = lp && lp.cost_kobo > 0 ? lp.cost_kobo : price * 100;
     const key = `${network}-${size}-d${days}`;
     let e = bySizeDays.get(key);
     if (!e) { e = { key, size, mb: toMB(size), days, category: categoryOf(days), validity: dayLabel(days), name: `${size} - ${dayLabel(days)}`, code_sme: null, code_cg: null, cost_kobo: null, sell_kobo: null, source: 'SME', provider_name: 'meledata' }; bySizeDays.set(key, e); }
-    if (type === 'SME') e.code_sme = String(id); else { e.code_cg = String(id); e.cg_cost = cost; }
+    if (type === 'SME') e.code_sme = code; else { e.code_cg = code; e.cg_cost = cost; }
     if (type === 'SME' || e.cost_kobo == null) { e.cost_kobo = cost; e.sell_kobo = cost + fee; }      // SME is the primary: it sets the price; CG-only plans use the CG price
   }
   // A CG backup that would cost us MORE than the customer paid is dropped (SME is then the only source for that plan).
   for (const e of bySizeDays.values()) { if (e.code_sme && e.code_cg && e.cg_cost > e.sell_kobo) e.code_cg = null; delete e.cg_cost; }
   const order = { Daily: 0, Weekly: 1, Monthly: 2 };
   const plans = [...bySizeDays.values()].sort((a, b) => order[a.category] - order[b.category] || a.days - b.days || a.mb - b.mb);
-  return { plans, unavailable };
+  return { plans, unavailable, checks };
 }
 module.exports = { ROWS, NETWORK_TITLE, buildCatalog, toMB, daysOf, sourceForMB, smallLaneOK, baseFeeKobo };

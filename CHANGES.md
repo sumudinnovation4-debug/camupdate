@@ -1,3 +1,17 @@
+# Super-admin data price editor
+- **Page:** `admin-prices.html` (open it signed in as a SUPER admin — anyone else gets "Super admin only"). Pick a network, type the price you want for any plan and tap Save; **Reset** puts it back to the system price. **Quick change** takes ₦N off every standard plan on a network in one tap (small/gifting plans are never touched).
+- **Takes effect immediately** for everyone (guests and accounts; wallet, card and bank transfer). The plan list and the order the server creates both use your price. Orders already created keep their price.
+- **Safety rails:** a price below the system price (which includes your margin) or >50% above it asks you to confirm; minimum ₦50; if the provider's price goes UP after you set yours, your price **pauses itself** (customers get the system price, the plan shows PAUSED) so you can never silently sell at a loss; every change is logged in `data_price_log`.
+- **How it is wired (no edits to `api/_handlers/vtu.js`):** `api/_prices.js` wraps the `vtu-plans` and `vtu-create` actions in `api/wallet/[action].js`. If it ever causes trouble, put those two lines back to `vtuHandler` and the editor is off. New action `admin-data-prices` (no new Vercel function). **Needs `sql/data-prices.sql` run once.**
+- `payments.js` (v14) gets `adminDataPrices`; `sw.js` v34.
+
+# Security round 1 (see SECURITY-AUDIT.md)
+- `api/_bachs-orders.js`: an unnamed bank-transfer payment is no longer matched to "the only open order of that amount" (could pay another customer's order). Opt back in with env `BACHS_ALLOW_AMOUNT_GUESS=1`.
+- `api/_charge.js`, `api/_bills.js`: database / project details are no longer sent to the browser in error messages (logged on the server instead).
+- `api/wallet/[action].js`: only real action names accepted, plain 404 (no list of internal actions).
+- `api/_handlers/wallet-order-checkout.js`: guest token compared in constant time.
+- SQL (separate files, not in this zip): `security-audit-check.sql` (read-only) and `security-hardening.sql` (run section by section).
+
 # Bank transfer: page no longer sticks on "Processing" / goes blank after paying
 - **Cause:** the Bachs page opened in a pop-up window, which phones block. The fallback sent the whole page to Bachs, and when Bachs sent the customer back, `topup.html` / `bills.html` loaded as a brand-new page that knew nothing about the order — so it showed a blank form (or an endless "Processing" in the old tab), even though the order was paid and delivered in the background.
 - **Fix:** no more pop-up. Before leaving, the page saves the order on the phone (`payments.js`, `payOrderWithBachs`) and goes to Bachs in the same tab. Bachs now returns to `…?bachs=done` (`api/_handlers/wallet-order-checkout.js`; `?bachs=cancel` if they back out). On load, `topup.html` and `bills.html` run `resumeBachs()`: show "Processing", ask the server until the money is confirmed (up to about 2 minutes), wait for delivery, then show the normal receipt (Order Successful / Payment Successful / failed with refund note) — the same screens as wallet and card.

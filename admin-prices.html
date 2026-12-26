@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="theme.js?v=1"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Camplugie — Data prices (super admin)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.ap-bar { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; padding:calc(var(--safe-top, 0px) + 10px) 12px 10px; background:var(--glass, var(--surface)); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); }
+.ap-bar h1 { flex:1; margin:0; font-size:18px; font-weight:800; }
+.ap-bar button { border:0; background:var(--surface2, var(--surface)); color:var(--text); width:38px; height:38px; border-radius:12px; font-size:18px; cursor:pointer; }
+.ap { max-width:560px; margin:0 auto; padding:14px 14px 90px; }
+.ap-tabs { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+.ap-tabs button { flex:1; min-width:74px; border:1.5px solid var(--border); background:var(--surface); color:var(--text); font:inherit; font-weight:800; padding:11px 8px; border-radius:14px; cursor:pointer; }
+.ap-tabs button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+.ap-card { margin-top:14px; padding:14px; border:1px solid var(--border); background:var(--surface); border-radius:18px; }
+.ap-card h3 { margin:0 0 4px; font-size:14.5px; }
+.ap-card p { margin:0 0 10px; font-size:12.5px; color:var(--text3); line-height:1.45; }
+.ap-row { display:flex; gap:8px; align-items:center; }
+.ap-in { flex:1; min-width:0; box-sizing:border-box; border:1.5px solid var(--border); background:var(--surface2, var(--surface)); color:var(--text); font:inherit; font-size:16px; font-weight:800; padding:11px 12px; border-radius:12px; }
+.ap-btn { border:0; background:var(--brand); color:#fff; font:inherit; font-weight:800; padding:11px 16px; border-radius:12px; cursor:pointer; white-space:nowrap; }
+.ap-btn.ghost { background:var(--surface2, var(--surface)); color:var(--text); border:1px solid var(--border); }
+.ap-btn:disabled { opacity:.5; }
+.ap-plan { margin-top:10px; padding:12px; border:1px solid var(--border); background:var(--surface); border-radius:16px; }
+.ap-plan.paused { border-color:#d97706; }
+.ap-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px; }
+.ap-top b { font-size:15px; } .ap-top small { color:var(--text3); font-weight:600; }
+.ap-sys { font-size:12px; color:var(--text3); font-weight:700; margin:0 0 8px; }
+.ap-tag { display:inline-block; font-size:10.5px; font-weight:900; padding:3px 8px; border-radius:999px; margin-left:6px; vertical-align:middle; }
+.ap-tag.c { background:var(--accent-soft, #fde9c8); color:var(--accent, #b45309); } .ap-tag.p { background:#fee2e2; color:#b91c1c; }
+.ap-note { font-size:12px; color:#b45309; font-weight:700; margin:0 0 8px; }
+.ap-confirm { position:fixed; left:12px; right:12px; bottom:calc(var(--safe-bottom, 0px) + 12px); z-index:40; padding:14px; border-radius:18px; background:var(--surface); border:1.5px solid #d97706; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+.ap-confirm p { margin:0 0 10px; font-size:13.5px; font-weight:700; line-height:1.45; }
+.ap-empty { text-align:center; padding:30px 10px; color:var(--text3); font-weight:700; }
+.hide { display:none !important; }
+</style>
+</head>
+<body>
+<header class="ap-bar"><button id="back" type="button" aria-label="Back">←</button><h1>Data prices</h1><button id="reload" type="button" aria-label="Refresh">⟳</button></header>
+<main class="ap" id="app"><div class="ap-empty">Loading…</div></main>
+<div class="ap-confirm hide" id="confirmBar"><p id="confirmMsg"></p><div class="ap-row"><button class="ap-btn" id="confirmYes" type="button">Yes, save it</button><button class="ap-btn ghost" id="confirmNo" type="button">Cancel</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js?v=2"></script>
+<script src="payments.js?v=14"></script>
+<script>
+window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.CPSession && window.CPSession.harden(window.sb);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const naira = (k) => '₦' + (Number(k) / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+const NETS = [['mtn', 'MTN'], ['airtel', 'Airtel'], ['glo', 'Glo'], ['9mobile', '9mobile']];
+const S = { net: 'mtn', plans: [], busy: false, pending: null };
+
+function toast(m) { const t = document.createElement('div'); t.textContent = m; t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:13px;z-index:60;max-width:88%;text-align:center'; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+async function api(body, confirm) {
+  try { return await CPPay.adminDataPrices({ network: S.net, ...body, ...(confirm ? { confirm: true } : {}) }); }
+  catch (e) {
+    if (e.code === 'CONFIRM') { await askConfirm(e.message); return api(body, true); }   // ask, then resend with confirm
+    throw e;
+  }
+}
+function askConfirm(msg) {
+  return new Promise((resolve, reject) => {
+    $('confirmMsg').textContent = msg; $('confirmBar').classList.remove('hide');
+    const done = (ok) => { $('confirmBar').classList.add('hide'); ok ? resolve() : reject(new Error('Cancelled')); };
+    $('confirmYes').onclick = () => done(true); $('confirmNo').onclick = () => done(false);
+  });
+}
+
+function draw() {
+  const tabs = NETS.map(([k, l]) => `<button type="button" data-net="${k}" class="${S.net === k ? 'on' : ''}">${l}</button>`).join('');
+  const bulk = `<div class="ap-card"><h3>Quick change for ${esc(NETS.find((n) => n[0] === S.net)[1])}</h3>
+    <p>Provider prices moved? Take a fixed amount off every standard plan in one go. Small (gifting) plans are never touched.</p>
+    <div class="ap-row"><input class="ap-in" id="bulkOff" type="number" inputmode="decimal" min="1" placeholder="₦ to take off"><button class="ap-btn" id="bulkBtn" type="button">Apply</button></div>
+    <div class="ap-row" style="margin-top:8px"><button class="ap-btn ghost" id="clearAll" type="button" style="flex:1">Reset all to system prices</button></div></div>`;
+  const list = S.plans.length ? S.plans.map((p) => {
+    const tag = p.status === 'override' ? '<span class="ap-tag c">YOUR PRICE</span>' : p.status === 'paused' ? '<span class="ap-tag p">PAUSED</span>' : '';
+    return `<div class="ap-plan ${p.status === 'paused' ? 'paused' : ''}" data-code="${esc(p.code)}">
+      <div class="ap-top"><b>${esc(p.size || p.name)}${tag}</b><small>${esc(p.validity || '')}</small></div>
+      <p class="ap-sys">System price ${naira(p.system_kobo)} · customers pay ${naira(p.sell_kobo)}</p>
+      ${p.status === 'paused' ? '<p class="ap-note">The provider price went up after you set yours, so customers are paying the system price. Set your price again to resume.</p>' : ''}
+      <div class="ap-row"><input class="ap-in" type="number" inputmode="decimal" min="50" step="any" value="${(p.sell_kobo / 100).toString()}" aria-label="Your price in naira"><button class="ap-btn save" type="button">Save</button>${p.status !== 'system' ? '<button class="ap-btn ghost reset" type="button">Reset</button>' : ''}</div>
+    </div>`;
+  }).join('') : '<div class="ap-empty">No plans loaded for this network.</div>';
+  $('app').innerHTML = `<div class="ap-tabs">${tabs}</div>${bulk}<div id="plansBox">${list}</div>`;
+}
+
+async function load() {
+  $('app').innerHTML = '<div class="ap-empty">Loading…</div>';
+  try { const r = await api({ op: 'list' }); S.plans = r.plans || []; draw(); }
+  catch (e) { $('app').innerHTML = `<div class="ap-empty">${esc(e.message || 'Could not load')}<br><br><button class="ap-btn" id="retry" type="button">Try again</button></div>`; $('retry').onclick = load; }
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button'); if (!t || S.busy) return;
+  if (t.dataset.net) { S.net = t.dataset.net; return load(); }
+  const run = async (fn, okMsg) => { S.busy = true; t.disabled = true; try { await fn(); toast(okMsg); await load(); } catch (er) { if (er.message !== 'Cancelled') toast(er.message || 'Failed'); } S.busy = false; t.disabled = false; };
+  const card = t.closest('.ap-plan');
+  if (t.classList.contains('save') && card) { const v = card.querySelector('input').value; return run(() => api({ op: 'set', plan_code: card.dataset.code, price_naira: v }), 'Price saved'); }
+  if (t.classList.contains('reset') && card) return run(() => api({ op: 'clear', plan_code: card.dataset.code }), 'Back to system price');
+  if (t.id === 'bulkBtn') { const v = $('bulkOff').value; return run(() => api({ op: 'bulk-off', off_naira: v }), 'Prices updated'); }
+  if (t.id === 'clearAll') return run(async () => { await askConfirm('Put EVERY plan on this network back to the system price?'); await api({ op: 'clear-all' }); }, 'All reset');
+});
+$('back').onclick = () => (history.length > 1 ? history.back() : (location.href = 'index.html'));
+$('reload').onclick = load;
+
+(async function init() {
+  let session = null;
+  try { const { data } = await window.sb.auth.getSession(); session = data && data.session; } catch (_) {}
+  if (!session) { $('app').innerHTML = '<div class="ap-empty">Please sign in with your super-admin account first.<br><br><a class="ap-btn" href="auth.html" style="display:inline-block;text-decoration:none">Sign in</a></div>'; return; }
+  load();
+})();
+</script>
+</body>
+</html>

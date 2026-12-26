@@ -44,7 +44,7 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
       user_id: userId, type: 'wallet_topup', amount_kobo: amountPaid,
       note: 'Wallet funded via card/bank transfer', reference,
     }).select('id, created_at').single();
-    if (insErr) return { status: 500, body: { error: `Could not record top-up: ${insErr.message}` } };
+    if (insErr) console.error('wallet top-up ledger insert failed:', insErr.message); return { status: 500, body: { error: 'Could not record the top-up. Please contact support.' } };
     const { data: rows } = await sb.from('wallet_transactions').select('id, created_at').eq('reference', reference);
     const winner = (rows || []).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))[0];
     if (winner && winner.id !== mine.id) {
@@ -63,7 +63,7 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
   // ---- Airtime / data (AzaBazaar) ------------------------------------------------------
   if (order_type === 'vtu') {
     const { data: v, error: vErr } = await sb.from('vtu_orders').select('*').eq('id', order_id).maybeSingle();
-    if (vErr) return { status: 500, body: { error: `Database error looking up order: ${vErr.message}` } };
+    if (vErr) { console.error('vtu order lookup failed:', vErr.message); return { status: 500, body: { error: 'Something went wrong. Please try again.' } }; }
     if (!v) return { status: 404, body: { error: 'Order not found' } };
     if (actor && v.user_id !== actor.id) return { status: 403, body: { error: 'This order does not belong to you' } };
     if (v.status !== 'awaiting_payment') return { status: 200, body: { ok: true, already: true, status: v.status } };
@@ -82,7 +82,7 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
   // ---- Cable TV / electricity bill (Peyflex) — accounts AND guests ------------------------
   if (order_type === 'bill') {
     const { data: b, error: bErr } = await sb.from('bills_transactions').select('*').eq('id', order_id).maybeSingle();
-    if (bErr) return { status: 500, body: { error: `Database error looking up bill: ${bErr.message}` } };
+    if (bErr) { console.error('bill lookup failed:', bErr.message); return { status: 500, body: { error: 'Something went wrong. Please try again.' } }; }
     if (!b) return { status: 404, body: { error: 'Order not found' } };
     if (actor && b.user_id !== actor.id) return { status: 403, body: { error: 'This order does not belong to you' } };
     if (b.status !== 'AWAITING_PAYMENT') return { status: 200, body: { ok: true, already: true, status: b.status } };
@@ -100,8 +100,8 @@ async function applyCharge(sb, { reference, amountPaid, order_type, order_id, ac
   const paidStatus = order_type === 'escrow' ? 'paid_escrow' : 'paid';
 
   const { data: order, error } = await sb.from(table).select('*').eq('id', order_id).maybeSingle();
-  if (error) return { status: 500, body: { error: `Database error looking up order: ${error.message}` } };
-  if (!order) return { status: 404, body: { error: `Order not found (id ${order_id}) — this usually means the API function's SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY point to a different Supabase project than the one the app writes to.` } };
+  if (error) { console.error('order lookup failed:', error.message); return { status: 500, body: { error: 'Something went wrong. Please try again.' } }; }
+  if (!order) { console.error(`order ${order_id} not found — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY point at the project the app writes to`); return { status: 404, body: { error: 'Order not found' } }; }
   if (actor && order.buyer_id !== actor.id && !(await isAdminUser(sb, actor.id))) {
     return { status: 403, body: { error: 'This order does not belong to you' } };
   }

@@ -111,7 +111,7 @@ async function createOrder(sb, who, service, b) {
     Object.assign(row, { user_id: null, is_guest: true, guest_phone: who.guestPhone, guest_token: guestToken, pay_channel: b.pay_channel === 'transfer' ? 'transfer' : 'card' });
   }
   const { data, error } = await sb.from('bills_transactions').insert(row).select('*').single();
-  if (error) throw bad(`Could not start the order: ${error.message}`, 500);
+  if (error) { console.error('bill order insert failed:', error.message); throw bad('Could not start the order. Please try again.', 500); }
   return { tx: data, guestToken };
 }
 

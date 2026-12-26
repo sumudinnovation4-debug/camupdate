@@ -17,6 +17,8 @@
 // admin-wallet-adjust had no caller anywhere in the frontend at the time of
 // this change, so there's nothing to update for those — just use the new
 // paths whenever you do wire them up.)
+const { withPriceOverrides } = require('../_prices');
+const vtuHandler = require('../_handlers/vtu');
 const handlers = {
   pay: require('../_handlers/wallet-pay'),
   withdraw: require('../_handlers/wallet-withdraw'),
@@ -25,16 +27,17 @@ const handlers = {
   'deposit-account': require('../_handlers/wallet-deposit-account'),   // where to send money to fund the wallet (Bachs virtual account + the user's deposit code)
   'fund-checkout': require('../_handlers/wallet-fund-checkout'),   // fund the wallet: Bachs hosted checkout, bank transfer, one-time account number per payment (no code)
   'order-checkout': require('../_handlers/wallet-order-checkout'),   // airtime/data/bills orders paid by bank transfer through a Bachs checkout (guests too)
+  'admin-data-prices': require('../_handlers/admin-data-prices'),   // SUPER ADMIN ONLY: edit data prices (admin-prices.html)
   'admin-deposits': require('../_handlers/admin-deposits'),         // SUPER ADMIN ONLY: deposits waiting for review + credit one to a user
   'admin-disburse': require('../_handlers/admin-disburse'),       // SUPER ADMIN ONLY: pay any bank account from the Bachs balance, no code
   'p2p-send': require('../_handlers/wallet-p2p-send'),
   'admin-adjust': require('../_handlers/admin-wallet-adjust'),
   // airtime & data (AzaBazaar) — one handler, picks its job from the action name
-  'vtu-plans': require('../_handlers/vtu'),
-  'vtu-create': require('../_handlers/vtu'),
-  'vtu-pay': require('../_handlers/vtu'),
-  'vtu-status': require('../_handlers/vtu'),
-  'vtu-history': require('../_handlers/vtu'),
+  'vtu-plans': withPriceOverrides('vtu-plans', vtuHandler),     // customers see the super-admin's data prices (api/_prices.js)
+  'vtu-create': withPriceOverrides('vtu-create', vtuHandler),   // …and the order the server creates carries the same price
+  'vtu-pay': vtuHandler,
+  'vtu-status': vtuHandler,
+  'vtu-history': vtuHandler,
   // cable TV + electricity (Peyflex) — open to guests except bill-pay (wallet) and bill-history
   'bill-cable-providers': require('../_handlers/bills'),
   'bill-cable-plans': require('../_handlers/bills'),
@@ -52,9 +55,7 @@ const handlers = {
 
 module.exports = async (req, res) => {
   const { action } = req.query;
-  const handler = handlers[action];
-  if (!handler) {
-    return res.status(404).json({ error: `Unknown wallet action "${action}". Valid: ${Object.keys(handlers).join(', ')}` });
-  }
+  const handler = Object.prototype.hasOwnProperty.call(handlers, String(action)) ? handlers[action] : null;   // own keys only: "constructor", "toString"… are not actions
+  if (typeof handler !== 'function') return res.status(404).json({ error: 'Not found' });                       // do not list the internal action names
   return handler(req, res);
 };

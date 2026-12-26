@@ -64,7 +64,9 @@ async function tryOrderPayment(sb, ev, eventId) {
   if (!row && !named) {
     const bt = p.payment_method_details && p.payment_method_details.bank_transfer;
     const permanent = bt && bt.virtual_account && bt.virtual_account.type === 'permanent';
-    if (!permanent) row = await guessOpenOrderCheckout(sb, amountGuess());
+    // Matching an unnamed payment to "the one open order of that amount" can give one customer's money to ANOTHER customer's order,
+    // so it is OFF unless BACHS_ALLOW_AMOUNT_GUESS=1. Hosted-checkout payments always name their checkout; the page poll settles the rest.
+    if (!permanent && process.env.BACHS_ALLOW_AMOUNT_GUESS === '1') row = await guessOpenOrderCheckout(sb, amountGuess());
   }
   if (!row) return null;
 

@@ -34,7 +34,8 @@ module.exports = async (req, res) => {
     if (!order) return res.status(404).json({ error: 'Order not found' });
 
     // who may touch this order: the guest holding its secret token, or the signed-in owner
-    const guestOk = order.is_guest && guest_token && String(order.guest_token) === String(guest_token);
+    const tokenOk = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return !!a && !!b && x.length === y.length && crypto.timingSafeEqual(x, y); };
+    const guestOk = !!order.is_guest && tokenOk(guest_token, order.guest_token);
     if (!guestOk) {
       if (!(req.headers.authorization || '').trim()) return res.status(401).json({ error: 'Please sign in again.' });
       const user = await requireUser(req, res, sb);

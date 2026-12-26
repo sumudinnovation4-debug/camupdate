@@ -150,6 +150,7 @@ window.CPPay = (function () {
 
   // --- Airtime & data (AzaBazaar) ---
   const vtuPlans  = (network) => post('wallet/vtu-plans', { network });
+  const adminDataPrices = (body) => post('wallet/admin-data-prices', body);   // super admin only
   const vtuCreate = (fields) => post('wallet/vtu-create', fields);
   const vtuPayWithWallet = (orderId) => post('wallet/vtu-pay', { order_id: orderId });
   const vtuStatus = (orderId, guestToken) => post('wallet/vtu-status', { order_id: orderId, guest_token: guestToken });
@@ -480,7 +481,7 @@ window.CPPay = (function () {
     payEscrowOrder, confirmReceived, cancelAndRefundEscrow, swiftAutoRelease,
     payFoodOrder, releaseFoodOrder, cancelAndRefundFood,
     payWithWallet, chooseAndPay,
-    vtuPlans, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
+    vtuPlans, adminDataPrices, vtuCreate, vtuPayWithWallet, vtuPayWithPaystack, vtuStatus, vtuHistory,
     billProviders, billPlans, billVerify, billCreate, billPayWithWallet, billPayWithPaystack, billStatus, billHistory,
     resolveAccount, saveBankAccount, listBanks,
     getWalletBalance, fundWallet, depositAccount, fundCheckout, fundCheckoutStatus, fundCheckoutList, payOrderWithBachs, orderCheckoutStatus, getPendingBachs, clearPendingBachs, p2pSend, withdraw, withdrawOtpSend, syncWithdrawals, getTransactions,

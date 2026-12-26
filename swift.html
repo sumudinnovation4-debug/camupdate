@@ -1263,7 +1263,7 @@ img { max-width: 100%; display: block; }
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
 <script src="/pwa.js"></script>
-<link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="theme.css?v=3">
 </head>
 <body>
 
@@ -1314,7 +1314,7 @@ img { max-width: 100%; display: block; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="config.js?v=2"></script>
+<script src="config.js?v=4"></script>
 <script src="payments.js?v=10"></script>
 <script>
 // Shared Supabase client — loaded on every page after the Supabase UMD script.
@@ -1617,18 +1617,18 @@ function mapsDirectionsUrl(lat, lng) {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
 
-// Map look: CARTO "Voyager" (light) / "Dark Matter" (dark) tiles — clean, big readable roads like the
-// rideshare apps. Free, no key. Follows the app theme.
+// Map tiles: CARTO needs a free key (set CP_CARTO_KEY in config.js). With no key we use plain OpenStreetMap.
 const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
+const osmTiles = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: isDarkTheme() ? 'cp-dark-tiles' : '', attribution: '&copy; OpenStreetMap' });
 function baseTiles() {
+  const key = window.CP_CARTO_KEY;
+  if (!key) return osmTiles();
   const path = isDarkTheme() ? 'dark_all' : 'rastertiles/voyager';
-  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' });
-  // If CARTO's tile server errors out ("API not found", blocked, rate-limited), quietly swap to plain OpenStreetMap tiles.
+  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`, { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' });
   let swapped = false;
   carto.on('tileerror', () => {
     if (swapped || !carto._map) return; swapped = true;
-    const map = carto._map; map.removeLayer(carto);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '&copy; OpenStreetMap' }).addTo(map);
+    const map = carto._map; map.removeLayer(carto); osmTiles().addTo(map);
   });
   return carto;
 }

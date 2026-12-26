@@ -41,3 +41,7 @@
   --on-accent: #1A1200;
 }
 html { background: var(--bg); }
+
+/* maps stay under the bottom bar; darken the no-key map in dark mode */
+.leaflet-container { isolation: isolate; z-index: 0; }
+.cp-dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }

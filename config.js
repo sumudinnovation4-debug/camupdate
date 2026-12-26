@@ -101,3 +101,6 @@ window.CP_getIceServers = async function () {
   console.warn('No TURN credentials in config.js — calls will fail for users behind strict NAT/firewalls.');
   return stun;
 };
+
+// Free map key from https://carto.com/basemaps/apikey (a public key, fine to keep here).
+window.CP_CARTO_KEY = "cb1_5vh6_1_e67b590487c04ba2ad38e808";

@@ -1491,7 +1491,7 @@ function setLoading(form, loading, label) {
 // ?ref=CODE on the URL (index.html?ref=CODE or auth.html?ref=CODE).
 (function prefillReferralCode() {
   const urlCode = new URLSearchParams(window.location.search).get('ref');
-  if (urlCode) sessionStorage.setItem('ref_code', urlCode);
+  if (urlCode) localStorage.setItem('ref_code', urlCode);
 })();
 
 // ---- Login mode toggle (phone / email) ----

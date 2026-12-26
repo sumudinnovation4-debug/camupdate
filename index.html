@@ -583,7 +583,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // Referral links (index.html?ref=CODE): remember the code so onboarding can use it.
 (function () {
-  try { var c = new URLSearchParams(location.search).get('ref'); if (c) sessionStorage.setItem('ref_code', c); } catch (e) {}
+  try { var c = new URLSearchParams(location.search).get('ref'); if (c) localStorage.setItem('ref_code', c); } catch (e) {}
 })();
 </script>
 <script src="cookies.js?v=1" defer></script>

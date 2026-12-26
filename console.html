@@ -90,11 +90,11 @@ function pager(st, total, size, rerender) {
 }
 function bindPager(st, rerender) { document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { st.page += +b.dataset.pg; rerender(); }); }
 
-const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['disburse', 'Send money'], ['deposits', 'Deposits'], ['prices', 'Data prices'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
-const SUPER_ONLY = new Set(['money', 'disburse', 'deposits', 'prices', 'broadcast', 'settings', 'audit']);
+const TABS = [['overview', 'Overview'], ['users', 'Users'], ['orders', 'Orders'], ['money', 'Money'], ['disburse', 'Send money'], ['deposits', 'Deposits'], ['prices', 'Data prices'], ['lead', 'Ambassadors & runners'], ['moderation', 'Moderation'], ['broadcast', 'Broadcast'], ['settings', 'Settings'], ['audit', 'Audit log']];
+const SUPER_ONLY = new Set(['money', 'disburse', 'deposits', 'prices', 'lead', 'broadcast', 'settings', 'audit']);
 function drawNav() {
   $('#nav').innerHTML = TABS.filter(t => ME.super || !SUPER_ONLY.has(t[0])).map(t => `<button class="${t[0] === TAB ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
-  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { if (b.dataset.t === 'prices') { location.href = 'admin-prices.html'; return; } TAB = b.dataset.t; drawNav(); render(); });
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { if (b.dataset.t === 'lead') { location.href = 'campus-lead.html'; return; } if (b.dataset.t === 'prices') { location.href = 'admin-prices.html'; return; } TAB = b.dataset.t; drawNav(); render(); });
 }
 function render() {
   $('#view').innerHTML = '<p class="mu">Loading…</p>';

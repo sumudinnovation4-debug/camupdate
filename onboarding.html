@@ -1060,8 +1060,8 @@ uniChange.addEventListener('click', () => {
 
 (function prefillReferralCode() {
   const urlCode = new URLSearchParams(window.location.search).get('ref');
-  if (urlCode) sessionStorage.setItem('ref_code', urlCode);
-  const stored = sessionStorage.getItem('ref_code');
+  if (urlCode) localStorage.setItem('ref_code', urlCode);
+  const stored = localStorage.getItem('ref_code');
   if (stored) document.getElementById('onboardRefCode').value = stored;
 })();
 
@@ -1087,27 +1087,12 @@ document.getElementById('onboardingForm').addEventListener('submit', async (e) =
     return;
   }
 
-  // If a referral code was entered, look up the ambassador and link this
-  // profile to them permanently — mirrors the same flow in auth.html.
-  let ambassadorId = null;
   const refCode = document.getElementById('onboardRefCode').value.trim();
-  if (refCode) {
-    const { data: ambassador } = await window.sb.from('ambassadors').select('id').eq('referral_code', refCode).eq('status', 'approved').maybeSingle();
-    if (ambassador) {
-      ambassadorId = ambassador.id;
-      sessionStorage.removeItem('ref_code');
-      await window.sb.from('ambassador_referrals').insert({
-        ambassador_id: ambassador.id, student_user_id: userId, student_name: window.CP_PROFILE?.full_name || null,
-        student_email: session?.user?.email || null, student_school: uniLockedName.textContent, status: 'verified', created_at: new Date().toISOString(),
-      });
-    }
-  }
 
   const { error } = await window.sb.from('profiles').update({
     username,
     university_id: uniIdField.value,
     institution_name: uniLockedName.textContent,
-    referred_by_ambassador_id: ambassadorId,
     onboarding_completed: true,
   }).eq('id', userId);
 
@@ -1115,6 +1100,8 @@ document.getElementById('onboardingForm').addEventListener('submit', async (e) =
   btn.textContent = 'Confirm & continue';
 
   if (error) { console.error('Onboarding save error:', error); alert(`Could not save: ${error.message}`); return; }
+
+  if (refCode) { const { data: ok, error: re } = await window.sb.rpc('cp_apply_referral', { code: refCode }); if (re) console.error('referral:', re.message); else if (ok) localStorage.removeItem('ref_code'); }
 
   // Move to the profile-completion steps instead of going straight to home —
   // these are all skippable, so nobody gets stuck here.

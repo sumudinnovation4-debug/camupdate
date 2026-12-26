@@ -2660,6 +2660,8 @@ function bindApplyForm() {
     const note = document.getElementById('applyNote').value.trim();
     if (!phone) return;
 
+    if (!(await window.saveRunnerKyc(myUserId, myUniversityId))) return;
+
     const btn = e.target.querySelector('.form-submit');
     btn.disabled = true; btn.textContent = 'Submitting…';
 
@@ -2698,5 +2700,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="cookies.js?v=1" defer></script>
+<script src="runner-kyc.js?v=1"></script>
 </body>
 </html>

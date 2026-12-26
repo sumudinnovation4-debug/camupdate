@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="en"><head><script src="theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Campus Lead</title><link rel="stylesheet" href="style.css">
+<style>main{max-width:640px;margin:auto;padding:14px}.c{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}button,input{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);margin:3px}</style></head><body><main>
+<a href="index.html">← Back</a><h2>Campus Lead</h2><nav><button data-t="runners">Runners</button><button data-t="students">Students</button><button data-t="earnings" id="et" hidden>Earnings</button></nav><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://zgzamthhfykhjaldosvb.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnemFtdGhoZnlraGphbGRvc3ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0Nzc2NjksImV4cCI6MjA5NDA1MzY2OX0.YpH9Zn2a2XVDZnZIlWd4d4CxhUbkURZ_H7Yegw9vih4');
+const v=document.getElementById('v'),esc=s=>String(s??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let tab='runners',sup=false,q='';
+const call=async(act,target=null,arg='')=>{const{data,error}=await sb.rpc('cp_lead',{act,target,arg});if(error)throw error;return data};
+const btn=(a,id,l,arg='')=>`<button data-a="${a}" data-id="${esc(id)}" data-arg="${arg}">${l}</button>`;
+async function show(){try{const d=await call(tab,null,tab==='students'?q:'');let h=tab==='students'?`<input id="q" placeholder="Search name" value="${esc(q).replace('—','')}"><button id="go">Search</button>`:'';
+h+=d.map(x=>tab==='runners'?`<div class="c"><b>${esc(x.full_name)}</b> · ${esc(x.status)}<br>Phone ${esc(x.phone)} · ${esc(x.transport_type)}<br>NIN ${esc(x.nin)}<br>Matric ${esc(x.matric)} · ${esc(x.school_email)}<br>${esc(x.address)}<br>Next of kin: ${esc(x.kin_name)} ${esc(x.kin_phone)}<br>${x.id_path?btn('file',x.id_path,'School ID')+btn('file',x.selfie_path,'Photo'):'<b>No ID details yet</b><br>'}${btn('decide',x.id,'Approve','approved')}${btn('decide',x.id,'Decline / suspend','declined')}</div>`
+:tab==='students'?`<div class="c"><b>${esc(x.full_name)}</b> @${esc(x.username)}${x.amb==='approved'?' · '+esc(x.tier)+' ambassador':''}<br>${btn('verify',x.id,x.is_verified?'Unverify':'Verify',x.is_verified?'no':'yes')}${btn('referral',x.id,sup?'Referral only':'Make ambassador')}${sup?btn('full',x.id,'Full ambassador')+btn('revoke',x.id,'Revoke'):''}</div>`
+:`<div class="c"><b>${esc(x.full_name)}</b><br>₦${esc(x.naira)} from ${esc(x.withdrawals)} withdrawals</div>`).join('')||'<p>Nothing yet.</p>';v.innerHTML=h}catch(e){v.textContent=e.message}}
+document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const{t,a,id,arg}=b.dataset;
+if(t){tab=t;return show()}if(b.id==='go'){q=document.getElementById('q').value;return show()}
+if(a==='file'){const w=open('','_blank');const{data,error}=await sb.storage.from('runner-kyc').createSignedUrl(id,120);if(error){w?.close();return alert(error.message)}if(w)w.location=data.signedUrl;return}
+if(a&&confirm(b.textContent+'?')){try{await call(a,id,arg);show()}catch(x){alert(x.message)}}};
+(async()=>{const{data:{session}}=await sb.auth.getSession();if(!session)return location.href='auth.html';const{data}=await sb.from('profiles').select('is_super_admin').eq('id',session.user.id).maybeSingle();sup=!!data?.is_super_admin;document.getElementById('et').hidden=!sup;show()})();
+</script></body></html>
